@@ -9,6 +9,9 @@ import tcucl.back_tcucl.entity.onglet.dechet.DechetOnglet;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class DechetOngletDto {
 
+    public java.util.Map<String, Double> quantites;
+    public java.util.List<tcucl.back_tcucl.entity.onglet.dechet.CategorieDechet> categories;
+
     private Long id;
     private Boolean estTermine;
     private String note;
@@ -23,6 +26,7 @@ public class DechetOngletDto {
     }
 
     public DechetOngletDto(DechetOnglet entity) {
+        this.quantites = entity.getQuantites();
         this.id = entity.getId();
         this.estTermine = entity.getEstTermine();
         this.note = entity.getNote();

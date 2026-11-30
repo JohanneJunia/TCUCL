@@ -27,6 +27,9 @@ export class DechetSaisieDonneesPageComponent implements OnInit {
   private mapper = inject(DechetDataMapperService);
   private statusService = inject(OngletStatusService);
 
+  categories: {code: string; categorie: string; traitement: string}[] = [];
+  quantites: Record<string, number> = {};
+  erreurCalcul = false;
   items: DechetData[] = [];
   resultat: DechetResultat | null = null;
 
@@ -79,6 +82,8 @@ export class DechetSaisieDonneesPageComponent implements OnInit {
 
     this.http.get<any>(ApiEndpoints.DechetsOnglet.getById(id), { headers }).subscribe({
       next: data => {
+        this.categories = data.categories ?? [];
+        this.quantites = data.quantites ?? {};
         this.items = this.mapper.parseData(data);
         this.estTermine = data.estTermine ?? false;
         this.statusService.setStatus(ONGLET_KEYS.Dechets, this.estTermine);
@@ -98,9 +103,10 @@ export class DechetSaisieDonneesPageComponent implements OnInit {
 
     this.http.get<DechetResultat>(ApiEndpoints.DechetsOnglet.resultat(id), { headers }).subscribe({
       next: data => {
+        this.erreurCalcul = false;
         this.resultat = data;
       },
-      error: err => console.error('Erreur chargement résultat déchets:', err),
+      error: () => { this.erreurCalcul = true; this.resultat = null; },
     });
   }
 
@@ -114,7 +120,7 @@ export class DechetSaisieDonneesPageComponent implements OnInit {
       Authorization: `Bearer ${token}`,
     };
 
-    const payload = { ...this.mapper.buildPayload(this.items), estTermine: this.estTermine };
+    const payload = { ...this.mapper.buildPayload(this.items), quantites: this.quantites, estTermine: this.estTermine };
 
     this.http.patch(ApiEndpoints.DechetsOnglet.update(id), payload, { headers }).subscribe({
       next: () => {

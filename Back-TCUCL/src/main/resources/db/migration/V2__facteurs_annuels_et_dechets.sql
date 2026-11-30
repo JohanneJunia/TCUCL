@@ -4,3 +4,17 @@ CREATE INDEX facteurs_par_annee ON facteurs_emission(annee_validite, categorie, 
 
 CREATE UNIQUE INDEX facteurs_version_unique ON facteurs_emission(annee_validite, categorie, type, unite)
     WHERE annee_validite > 0;
+
+CREATE TABLE categorie_dechet (
+    code varchar(255) PRIMARY KEY,
+    categorie varchar(255) NOT NULL,
+    traitement varchar(255) NOT NULL,
+    UNIQUE(categorie, traitement)
+);
+
+CREATE TABLE dechet_quantite (
+    onglet_id bigint NOT NULL REFERENCES dechet_onglet(id) ON DELETE CASCADE,
+    code varchar(255) NOT NULL REFERENCES categorie_dechet(code),
+    tonnes double precision NOT NULL CHECK (tonnes >= 0),
+    PRIMARY KEY (onglet_id, code)
+);
