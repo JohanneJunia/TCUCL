@@ -29,11 +29,14 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
     }
 
     @Override
-    public void importFacteurEmissionFromExcel(MultipartFile file) {
+    @org.springframework.transaction.annotation.Transactional
+    public void importFacteurEmissionFromExcel(MultipartFile file, int annee) {
+        if (annee < 1900 || annee > 9999) throw new IllegalArgumentException("Année invalide");
+        int imported = 0;
         try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
 
-            facteurEmissionManager.deleteAll();
+            facteurEmissionManager.deleteByAnneeValidite(annee);
 
             for (int i = 3; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
@@ -53,6 +56,7 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                     }
 
                     FacteurEmission fe = new FacteurEmission();
+                    fe.setAnneeValidite(annee);
                     fe.setCategorie(categorie.strip());
                     fe.setType(type.strip());
                     fe.setFacteurEmission(facteur);
@@ -60,23 +64,25 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                     // fe.setPourcentage(pourcentage); // si applicable
 
                     facteurEmissionManager.save(fe);
+                    imported++;
 
                 } catch (Exception e) {
-                    System.err.printf("Erreur à la ligne %d : %s%n", i + 1, e.getMessage());
+                    throw new IllegalArgumentException("Facteur invalide ligne " + (i + 1), e);
                 }
             }
 
-        } catch (Exception e) {
-            e.printStackTrace();
+            if (imported == 0) throw new IllegalArgumentException("Aucun facteur à importer");
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("Classeur illisible", e);
         }
     }
     @Override
-    public FacteurEmission findByCategorieAndTypeAndUnite(String categorie, String type, String unite){
+    public FacteurEmission findByCategorieAndTypeAndUnite(int annee, String categorie, String type, String unite){
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
         String cleanUnite = unite != null ? unite.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndTypeAndUnite(cleanCat, cleanType, cleanUnite);
+            return facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
         } catch (NonTrouveGeneralCustomException e) {
             log.warn("Facteur d'émission introuvable pour categorie={} type={} unite={}, fallback à 0", cleanCat, cleanType, cleanUnite);
             FacteurEmission facteurEmission = new FacteurEmission();
@@ -89,11 +95,11 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
     }
 
     @Override
-    public FacteurEmission findByCategorieAndType(String categorie, String type) {
+    public FacteurEmission findByCategorieAndType(int annee, String categorie, String type) {
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndType(cleanCat, cleanType);
+            return facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
         } catch (NonTrouveGeneralCustomException e) {
             log.warn("Facteur d'émission introuvable pour categorie={} type={}, fallback à 0", cleanCat, cleanType);
             FacteurEmission facteurEmission = new FacteurEmission();
@@ -152,7 +158,7 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
 
         } catch (Exception e) {
             System.err.println("Erreur de conversion/évaluation : " + e.getMessage());
-            return 0.0f;
+            throw new IllegalArgumentException("Valeur de facteur invalide", e);
         }
     }
 

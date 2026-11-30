@@ -57,6 +57,7 @@ public class NumeriqueOngletServiceImpl implements NumeriqueOngletService {
     @Override
     public NumeriqueResultatDto getNumeriqueResultat(Long ongletId) {
         NumeriqueOnglet onglet = numeriqueOngletManager.getNumeriqueOngletById(ongletId);
+        int anneeBilan = onglet.getAnnee().getAnneeValeur();
         NumeriqueResultatDto resultat = new NumeriqueResultatDto();
 
         AtomicReference<Float> sumEgesEquipementsNumeriques = new AtomicReference<>(0f);
@@ -71,7 +72,7 @@ public class NumeriqueOngletServiceImpl implements NumeriqueOngletService {
                                 ? equipement.getEmissionsReellesParProduitKgCO2e() : 0f;
                     } else if (equipement.getEquipement() != null) {
                         try {
-                            facteurEmission = facteurEmissionService.findByCategorieAndType(
+                            facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan,
                                     FacteurEmissionParametre.NUMERIQUE,
                                     equipement.getEquipement().getLibelle()
                             ).getFacteurEmission();

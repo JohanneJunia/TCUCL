@@ -35,6 +35,7 @@ public class AutreImmobilisationOngletServiceImpl implements AutreImmobilisation
     @Override
     public AutreImmobilisationResultatDto getAutreImmobilisationResultat(Long ongletId) {
         AutreImmobilisationOnglet autreImmobilisationOnglet = autreImmobilisationOngletManager.getAutreImmobilisationOngletById(ongletId);
+        int anneeBilan = autreImmobilisationOnglet.getAnnee().getAnneeValeur();
         AutreImmobilisationResultatDto autreImmobilisationResultatDto = new AutreImmobilisationResultatDto();
 
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getInstallationComplete_IsEmissionGESConnues())){
@@ -46,14 +47,14 @@ public class AutreImmobilisationOngletServiceImpl implements AutreImmobilisation
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getPanneaux_IsEmissionGESConnues())){
             autreImmobilisationResultatDto.setPanneaux(autreImmobilisationOnglet.getPanneaux_EmissionDeGes());
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.PHOTOVOLTAIQUE, "Panneaux");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.PHOTOVOLTAIQUE, "Panneaux");
             autreImmobilisationResultatDto.setPanneaux((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getPanneaux_PuissanceTotale() * 25 / (autreImmobilisationOnglet.getPanneaux_DureeDeVie() * 1000)));
         }
 
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getOnduleur_IsEmissionGESConnues())){
             autreImmobilisationResultatDto.setOnduleurs(autreImmobilisationOnglet.getOnduleur_EmissionDeGes());
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.PHOTOVOLTAIQUE, "Onduleurs");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.PHOTOVOLTAIQUE, "Onduleurs");
             autreImmobilisationResultatDto.setOnduleurs((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getOnduleur_PuissanceTotale() * 25 / (autreImmobilisationOnglet.getOnduleur_DureeDeVie() * 1000)));
         }
 
@@ -65,28 +66,28 @@ public class AutreImmobilisationOngletServiceImpl implements AutreImmobilisation
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getGroupesElectrogenes_IsEmissionConnue())){
             autreImmobilisationResultatDto.setGroupesElectrogenes(autreImmobilisationOnglet.getGroupesElectrogenes_EmissionReelle() * autreImmobilisationOnglet.getGroupesElectrogenes_Nombre() / (autreImmobilisationOnglet.getGroupesElectrogenes_DureeAmortissement() * 1000));
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Groupes électrogènes");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Groupes électrogènes");
             autreImmobilisationResultatDto.setGroupesElectrogenes((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getGroupesElectrogenes_Nombre() * autreImmobilisationOnglet.getGroupesElectrogenes_PoidsDuProduit() / (autreImmobilisationOnglet.getGroupesElectrogenes_DureeAmortissement() * 1000)));
         }
 
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getMoteurElectrique_IsEmissionConnue())){
             autreImmobilisationResultatDto.setMoteurElectrique(autreImmobilisationOnglet.getMoteurElectrique_EmissionReelle() * autreImmobilisationOnglet.getMoteurElectrique_Nombre() / (autreImmobilisationOnglet.getMoteurElectrique_DureeAmortissement() * 1000));
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Moteur électrique");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Moteur électrique");
             autreImmobilisationResultatDto.setMoteurElectrique((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getMoteurElectrique_Nombre() * autreImmobilisationOnglet.getMoteurElectrique_PoidsDuProduit() / (autreImmobilisationOnglet.getMoteurElectrique_DureeAmortissement() * 1000)));
         }
 
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getAutresMachinesKg_IsEmissionConnue())){
             autreImmobilisationResultatDto.setAutresMachinesEnKgDeMachine(autreImmobilisationOnglet.getAutresMachinesKg_EmissionReelle() * autreImmobilisationOnglet.getAutresMachinesKg_Nombre() / (autreImmobilisationOnglet.getAutresMachinesKg_DureeAmortissement() * 1000));
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Autres machines en kg de machines");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Autres machines en kg de machines");
             autreImmobilisationResultatDto.setAutresMachinesEnKgDeMachine((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getAutresMachinesKg_Nombre() * autreImmobilisationOnglet.getAutresMachinesKg_PoidsDuProduit() / (autreImmobilisationOnglet.getAutresMachinesKg_DureeAmortissement() * 1000)));
         }
 
         if (Boolean.TRUE.equals(autreImmobilisationOnglet.getAutresMachinesEur_IsEmissionConnue())){
             autreImmobilisationResultatDto.setAutresMachineEnEurosDachats(autreImmobilisationOnglet.getAutresMachinesEur_EmissionReelle() * autreImmobilisationOnglet.getAutresMachinesEur_Nombre() / (autreImmobilisationOnglet.getAutresMachinesEur_DureeAmortissement() * 1000));
         } else {
-            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Autres machines en € d'achats");
+            FacteurEmission facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.AUTRES_IMMOBILISATIONS, "Autres machines en € d'achats");
             autreImmobilisationResultatDto.setAutresMachineEnEurosDachats((facteurEmission.getFacteurEmission() * autreImmobilisationOnglet.getAutresMachinesEur_Nombre() / (autreImmobilisationOnglet.getAutresMachinesEur_DureeAmortissement() * 1000)));
         }
 

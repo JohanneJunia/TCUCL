@@ -40,6 +40,7 @@ public class EnergieOngletServiceImpl implements EnergieOngletService {
     @Override
     public EnergieResultatDto getEnergieResultat(Long ongletId) {
         EnergieOnglet energieOnglet = energieOngletManager.getEnergieOngletById(ongletId);
+        int anneeBilan = energieOnglet.getAnnee().getAnneeValeur();
         EnergieResultatDto energieResultatDto = new EnergieResultatDto();
 
         float consoGaz = energieOnglet.getConsoGaz() != null ? energieOnglet.getConsoGaz() : 0f;
@@ -52,21 +53,21 @@ public class EnergieOngletServiceImpl implements EnergieOngletService {
 
         FacteurEmission facteurEmission;
         if (energieOnglet.getUniteGaz() != null) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.GAZ, energieOnglet.getUniteGaz().getLibelle());
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.GAZ, energieOnglet.getUniteGaz().getLibelle());
             energieResultatDto.setConsoGaz(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoGaz) / 1000 : 0f);
         } else {
             energieResultatDto.setConsoGaz(0f);
         }
 
         if (energieOnglet.getUniteFioul() != null) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.FIOUL, energieOnglet.getUniteFioul().getLibelle());
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.FIOUL, energieOnglet.getUniteFioul().getLibelle());
             energieResultatDto.setConsoFioul(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoFioul) / 1000 : 0f);
         } else {
             energieResultatDto.setConsoFioul(0f);
         }
 
         if (energieOnglet.getUniteBois() != null) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.BOIS_GRANULE_FRANCAIS, energieOnglet.getUniteBois().getLibelle());
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.BOIS_GRANULE_FRANCAIS, energieOnglet.getUniteBois().getLibelle());
             energieResultatDto.setConsoBois(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoBois) / 1000 : 0f);
         } else {
             energieResultatDto.setConsoBois(0f);
@@ -74,26 +75,26 @@ public class EnergieOngletServiceImpl implements EnergieOngletService {
 
         energieResultatDto.setConsoReseauVille(0f);
         if (energieOnglet.getNomReseauVille() == EnumEnergie_NomReseauVille.LILLE) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LILLE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LILLE_.MWh_PCS);
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LILLE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LILLE_.MWh_PCS);
             energieResultatDto.setConsoReseauVille(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoReseauVille) / 1000 : 0f);
         } else if (energieOnglet.getNomReseauVille() == EnumEnergie_NomReseauVille.LAMBERSAART) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LAMBERSART, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LAMBERSART_.MWh_PCS);
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LAMBERSART, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LAMBERSART_.MWh_PCS);
             energieResultatDto.setConsoReseauVille(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoReseauVille) / 1000 : 0f);
         } else if (energieOnglet.getNomReseauVille() == EnumEnergie_NomReseauVille.LOMME) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LOMME_CAPINGHEM, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LOMME_CAPINGHEM_.MWh_PCS);
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LOMME_CAPINGHEM, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_LOMME_CAPINGHEM_.MWh_PCS);
             energieResultatDto.setConsoReseauVille(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoReseauVille) / 1000 : 0f);
         } else if (energieOnglet.getNomReseauVille() == EnumEnergie_NomReseauVille.ROUBAIX) {
-            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_ROUBAIX, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_ROUBAIX_.MWh_PCS);
+            facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_ROUBAIX, FacteurEmissionParametre.ENERGIE_.RESEAU_DE_CHALEUR_ROUBAIX_.MWh_PCS);
             energieResultatDto.setConsoReseauVille(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoReseauVille) / 1000 : 0f);
         }
 
-        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_USAGE_CHAUFFAGE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_USAGE_CHAUFFAGE_.MWh_PCS);
+        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_USAGE_CHAUFFAGE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_USAGE_CHAUFFAGE_.MWh_PCS);
         energieResultatDto.setConsoElecChauffage(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoElecChauffage) / 1000 : 0f);
 
-        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_TOUS_USAGE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_TOUS_USAGE_.MWh_PCS);
+        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_TOUS_USAGE, FacteurEmissionParametre.ENERGIE_.ELECTRICITE_TOUS_USAGE_.MWh_PCS);
         energieResultatDto.setConsoElecSpecifique(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoElecSpecifique) / 1000 : 0f);
 
-        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.EAU, FacteurEmissionParametre.ENERGIE_.EAU_.M3);
+        facteurEmission = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan, FacteurEmissionParametre.ENERGIE, FacteurEmissionParametre.ENERGIE_.EAU, FacteurEmissionParametre.ENERGIE_.EAU_.M3);
         energieResultatDto.setConsoEau(facteurEmission != null && facteurEmission.getFacteurEmission() != null ? (facteurEmission.getFacteurEmission() * consoEau) / 1000 : 0f);
 
         energieResultatDto.setTotalPosteFluides(

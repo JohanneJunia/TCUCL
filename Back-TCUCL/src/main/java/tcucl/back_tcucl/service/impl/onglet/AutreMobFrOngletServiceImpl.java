@@ -33,9 +33,10 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
     @Override
     public AutreMobFrResultatDto getAutreMobFrResultat(Long ongletId) {
         AutreMobFrOnglet autreMobFrOnglet = autreMobFrOngletManager.getAutreMobFrOngletById(ongletId);
+        int anneeBilan = autreMobFrOnglet.getAnnee().getAnneeValeur();
         AutreMobFrResultatDto autreMobFrResultatDto = new AutreMobFrResultatDto();
 
-        Float facteurEmissionVoitureThermique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVoitureThermique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_.VOITURE_THERMIQUE).getFacteurEmission();
         Float egesVoitureThermiqueSalarie = autreMobFrOnglet.getSalarieDistanceTotale_VoitureThermique() * facteurEmissionVoitureThermique / 1000f;
@@ -43,7 +44,7 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
         Float egesVoitureThermique = egesVoitureThermiqueSalarie + egesVoitureThermiqueEtudiant;
         autreMobFrResultatDto.setEmissionGesVoitureThermique(egesVoitureThermique);
 
-        Float facteurEmissionVoitureElectrique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVoitureElectrique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_.VOITURE_ELECTRIQUE).getFacteurEmission();
         Float egesVoitureElectriqueSalarie = autreMobFrOnglet.getSalarieDistanceTotale_VoitureElectrique() * facteurEmissionVoitureElectrique / 1000f;
@@ -51,7 +52,7 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
         Float egesVoitureElectrique = egesVoitureElectriqueSalarie + egesVoitureElectriqueEtudiant;
         autreMobFrResultatDto.setEmissionGesVoitureElectrique(egesVoitureElectrique);
 
-        Float facteurEmissionAvion = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionAvion = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE_.AVION_FRANCE).getFacteurEmission();
         Float egesAvionSalarie = autreMobFrOnglet.getSalarieDistanceTotale_Avion() * facteurEmissionAvion / 1000f;
@@ -59,7 +60,7 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
         Float egesAvion = egesAvionSalarie + egesAvionEtudiant;
         autreMobFrResultatDto.setEmissionGesAvion(egesAvion);
 
-        Float facteurEmissionFranceTrainRegional = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionFranceTrainRegional = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE_.TRAIN_FRANCE_TER).getFacteurEmission();
         Float egesFranceTrainRegionalSalarie = autreMobFrOnglet.getSalarieDistanceTotale_France_TrainRegional() * facteurEmissionFranceTrainRegional / 1000f;
@@ -67,7 +68,7 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
         Float egesFranceTrainRegional = egesFranceTrainRegionalSalarie + egesFranceTrainRegionalEtudiant;
         autreMobFrResultatDto.setEmissionGesFranceTrainRegional(egesFranceTrainRegional);
 
-        Float facteurEmissionFranceTrainGrandesLignes = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionFranceTrainGrandesLignes = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE_.TRAIN_FRANCE_TGV).getFacteurEmission();
         Float egesFranceTrainGrandesLignesSalarie = autreMobFrOnglet.getSalarieDistanceTotale_France_TrainGrandesLignes() * facteurEmissionFranceTrainGrandesLignes / 1000f;
@@ -75,7 +76,7 @@ public class AutreMobFrOngletServiceImpl implements AutreMobFrOngletService {
         Float egesFranceTrainGrandesLignes = egesFranceTrainGrandesLignesSalarie + egesFranceTrainGrandesLignesEtudiant;
         autreMobFrResultatDto.setEmissionGesFranceTrainGrandesLignes(egesFranceTrainGrandesLignes);
 
-        Float facteurEmissionAutocar = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionAutocar = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
                 FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE_.AUTOCAR).getFacteurEmission();
         Float egesAutocarSalarie = autreMobFrOnglet.getSalarieDistanceTotale_Autocar() * facteurEmissionAutocar / 1000f;
