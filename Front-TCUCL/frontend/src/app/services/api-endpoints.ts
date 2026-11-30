@@ -121,6 +121,8 @@ export const ApiEndpoints = {
   SyntheseEges: {
     getByEntite: (entiteId: number, annee: number) =>
       `${BASE_URL}/synthese-eges/${entiteId}?annee=${annee}`,
+    getConsolide: (annee: number) =>
+      `${BASE_URL}/synthese-eges/consolide?annee=${annee}`,
     exportExcel: (entiteId: number, annee: number) =>
       `${BASE_URL}/synthese-eges/${entiteId}/export-excel?annee=${annee}`
   },

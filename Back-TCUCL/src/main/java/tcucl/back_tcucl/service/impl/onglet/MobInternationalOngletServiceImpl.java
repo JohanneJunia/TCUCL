@@ -537,6 +537,14 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                     formationContinueTrain = getCellValueAsInteger(row.getCell(8)); //A dupliquer si ajout de colonne avec le bon n° de colonne
                 }
 
+                boolean isLigneVide = (prosAvion == 0 && prosTrain == 0
+                        && stagesEtudiantsAvion == 0 && stagesEtudiantsTrain == 0
+                        && semestresEtudiantsAvion == 0 && semestresEtudiantsTrain == 0
+                        && formationContinueAvion == 0 && formationContinueTrain == 0);
+                if (isLigneVide) {
+                    continue;
+                }
+
                 // Si nous sommes en mode ajout  et que le pays existe déjà,
                 // on met à jour les valeurs en sommant l'excel et les valeurs en base
                 if (modeAjout && voyagesParPays.containsKey(pays)) {
@@ -547,12 +555,14 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                     existing.setStagesEtudiantsTrain(existing.getStagesEtudiantsTrain() + stagesEtudiantsTrain);
                     existing.setSemestresEtudiantsAvion(existing.getSemestresEtudiantsAvion() + semestresEtudiantsAvion);
                     existing.setSemestresEtudiantsTrain(existing.getSemestresEtudiantsTrain() + semestresEtudiantsTrain);
+                    existing.setFormationContinueAvion((existing.getFormationContinueAvion() != null ? existing.getFormationContinueAvion() : 0) + formationContinueAvion);
+                    existing.setFormationContinueTrain((existing.getFormationContinueTrain() != null ? existing.getFormationContinueTrain() : 0) + formationContinueTrain);
                     continue;
                 }
 
                 // Si nous ne sommes pas en mode ajout, OU que le pays n'existe pas encore,
                 // on crée un nouveau voyage
-                Voyage voyage = new Voyage(pays, prosAvion, prosTrain, stagesEtudiantsAvion, stagesEtudiantsTrain, semestresEtudiantsAvion, semestresEtudiantsTrain, formationContinueTrain, formationContinueTrain); // ajouter les valeurs de la nouvelle colonne
+                Voyage voyage = new Voyage(pays, prosAvion, prosTrain, stagesEtudiantsAvion, stagesEtudiantsTrain, semestresEtudiantsAvion, semestresEtudiantsTrain, formationContinueAvion, formationContinueTrain);
 
                 voyagesById.add(voyage);
             }
@@ -565,8 +575,66 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
 
             mobInternationalOngletManager.save(mobInternationalOngletById);
 
+        } catch (ValidationCustomException e) {
+            throw e;
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new RuntimeException("Erreur lors de l'import du fichier Excel des mobilités internationales : " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public byte[] genererModeleExcel() {
+        try (Workbook workbook = new XSSFWorkbook();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Mobilite internationale");
+
+            Row infoRow = sheet.createRow(0);
+            infoRow.createCell(0).setCellValue("Modèle d'import - Mobilité internationale (1 déplacement = 1 aller simple). Ne pas modifier les noms de pays en colonne A.");
+
+            Row groupRow = sheet.createRow(1);
+            groupRow.createCell(0).setCellValue("Destination");
+            groupRow.createCell(1).setCellValue("Semestres étudiants");
+            groupRow.createCell(3).setCellValue("Stages étudiants");
+            groupRow.createCell(5).setCellValue("Déplacements professionnels");
+            groupRow.createCell(7).setCellValue("Formation continue");
+            groupRow.createCell(9).setCellValue("Information (non importée)");
+
+            Row headerRow = sheet.createRow(2);
+            String[] headers = {
+                "Pays de destination",
+                "Semestres - Avion",
+                "Semestres - Train",
+                "Stages - Avion",
+                "Stages - Train",
+                "Pros - Avion",
+                "Pros - Train",
+                "Formation continue - Avion",
+                "Formation continue - Train",
+                "Accessible en train ?"
+            };
+            for (int c = 0; c < headers.length; c++) {
+                headerRow.createCell(c).setCellValue(headers[c]);
+            }
+
+            EnumMobInternationale_Pays[] allPays = EnumMobInternationale_Pays.values();
+            for (int idx = 0; idx < allPays.length; idx++) {
+                EnumMobInternationale_Pays p = allPays[idx];
+                Row r = sheet.createRow(idx + 3);
+                r.createCell(0).setCellValue(p.getLibelle());
+                for (int c = 1; c <= 8; c++) {
+                    r.createCell(c).setCellValue(0);
+                }
+                r.createCell(9).setCellValue(Boolean.TRUE.equals(p.getIsAccessibleEnTrain()) ? "Oui (train autorisé)" : "Non (avion uniquement)");
+            }
+
+            for (int c = 0; c < headers.length; c++) {
+                sheet.autoSizeColumn(c);
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur lors de la génération du modèle Excel", e);
         }
     }
 

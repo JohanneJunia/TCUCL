@@ -15,6 +15,7 @@ import java.util.Objects;
 public class SyntheseEGESServiceImpl implements SyntheseEGESService {
 
     private final AnneeService anneeService;
+    private final EntiteService entiteService;
     private final GeneralOngletService generalOngletService;
     private final EnergieOngletService energieOngletService;
     private final AchatOngletService achatOngletService;
@@ -30,6 +31,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
     private final VehiculeOngletService vehiculeOngletService;
 
     public SyntheseEGESServiceImpl(AnneeService anneeService,
+                                   EntiteService entiteService,
                                    GeneralOngletService generalOngletService,
                                    EnergieOngletService energieOngletService,
                                    AchatOngletService achatOngletService,
@@ -44,6 +46,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                                    ParkingVoirieOngletService parkingVoirieOngletService,
                                    VehiculeOngletService vehiculeOngletService) {
         this.anneeService = anneeService;
+        this.entiteService = entiteService;
         this.generalOngletService = generalOngletService;
         this.energieOngletService = energieOngletService;
         this.achatOngletService = achatOngletService;
@@ -403,4 +406,60 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
     private float safeFloat(Float v) {
         return (v != null && Float.isFinite(v)) ? v : 0.0f;
     }
+
+    @Override
+    public tcucl.back_tcucl.dto.SyntheseConsolideeDto getSyntheseConsolidee(Integer annee) {
+        tcucl.back_tcucl.dto.SyntheseConsolideeDto consolide = new tcucl.back_tcucl.dto.SyntheseConsolideeDto();
+        consolide.setAnnee(annee);
+        SyntheseEGESResultatDto total = new SyntheseEGESResultatDto();
+        float fug = 0f, nrj = 0f, dom = 0f, mobFr = 0f, mobInt = 0f, bat = 0f, num = 0f, immob = 0f, achat = 0f, dechet = 0f, global = 0f;
+        int effectif = 0;
+
+        var toutesEntites = entiteService.getAllEntites();
+        for (var entite : toutesEntites) {
+            if (entite.getType() != null && entite.getType().toUpperCase().contains("SUPERADMIN")) {
+                continue;
+            }
+            SyntheseEGESResultatDto res = getSyntheseEGESResultat(entite.getId(), annee);
+            tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto item = new tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto();
+            item.setEntiteId(entite.getId());
+            item.setEntiteNom(entite.getNom());
+            item.setEntiteType(entite.getType());
+            item.setSynthese(res);
+            consolide.getEntites().add(item);
+
+            fug += safeFloat(res.getEmissionFugitivesGlobal());
+            nrj += safeFloat(res.getEnergieGlobal());
+            dom += safeFloat(res.getMobiliteDomicileTravailGlobal());
+            mobFr += safeFloat(res.getAutreMobiliteFrGlobal());
+            mobInt += safeFloat(res.getMobiliteInternationalGlobal());
+            bat += safeFloat(res.getBatimentParkingGlobal());
+            num += safeFloat(res.getNumeriqueGlobal());
+            immob += safeFloat(res.getAutreImmobilisationGlobal());
+            achat += safeFloat(res.getAchatGlobal());
+            dechet += safeFloat(res.getDechetGlobal());
+            global += safeFloat(res.getBilanCarboneTotalGlobal());
+            if (res.getEffectifTotal() != null) effectif += res.getEffectifTotal();
+        }
+
+        total.setEmissionFugitivesGlobal(fug);
+        total.setEnergieGlobal(nrj);
+        total.setMobiliteDomicileTravailGlobal(dom);
+        total.setAutreMobiliteFrGlobal(mobFr);
+        total.setMobiliteInternationalGlobal(mobInt);
+        total.setBatimentParkingGlobal(bat);
+        total.setNumeriqueGlobal(num);
+        total.setAutreImmobilisationGlobal(immob);
+        total.setAchatGlobal(achat);
+        total.setDechetGlobal(dechet);
+        total.setBilanCarboneTotalGlobal(global);
+        total.setEffectifTotal(effectif);
+
+        consolide.setNombreEntites(consolide.getEntites().size());
+        consolide.setEffectifTotalConsolide(effectif);
+        consolide.setBilanCarboneTotalConsolide(global);
+        consolide.setTotalParPoste(total);
+        return consolide;
+    }
+
 }

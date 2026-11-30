@@ -17,7 +17,6 @@
   transition: background-color 0.3s;
 }
 
-
 .termine-button {
   margin-left: 1rem;
   background-color: #28a745;
@@ -39,11 +38,11 @@
 }
 
 .termine-button.incomplete {
-  background-color: #dc3545;
+  background-color: #6c757d;
 }
 
 .termine-button.incomplete:hover {
-  background-color: #c82333;
+  background-color: #5a6268;
 }
 
 .save-button:hover {

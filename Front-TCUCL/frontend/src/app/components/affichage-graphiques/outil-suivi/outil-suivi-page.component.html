@@ -445,10 +445,22 @@
         Année {{ y }}
       </span>
       <span style="margin-left:auto; display:inline-flex; align-items:center; gap:8px;">
-        <label for="pctMode" style="font-size:12px; color:#555;">Référence % :</label>
+        <label for="pctMode" style="font-size:12px; color:#555; display:inline-flex; align-items:center; gap:4px;">
+          Référence % :
+          <span
+            style="cursor:help; display:inline-flex; align-items:center; color:#2c3e50;"
+            title="Mode de calcul de l'écart en pourcentage affiché à droite des barres :&#10;• Moyenne des années sélectionnées : compare chaque année à la moyenne des émissions des années cochées (y compris l'année en cours).&#10;• Première année sélectionnée : compare chaque année par rapport à la première année chronologique sélectionnée (année de référence)."
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="#2c3e50"></circle>
+              <rect x="11" y="10" width="2" height="6" fill="white"></rect>
+              <circle cx="12" cy="8" r="1" fill="white"></circle>
+            </svg>
+          </span>
+        </label>
         <select id="pctMode" [(ngModel)]="comp4PercentMode" style="padding:4px 6px; border:1px solid #d0d7de; border-radius:6px; font-size:12px;">
-          <option value="vs_mean">Moyenne (sélection)</option>
-          <option value="vs_first">Première année</option>
+          <option value="vs_mean">Moyenne des années sélectionnées</option>
+          <option value="vs_first">Première année sélectionnée</option>
         </select>
       </span>
     </div>
