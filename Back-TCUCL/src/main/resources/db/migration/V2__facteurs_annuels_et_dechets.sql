@@ -12,7 +12,8 @@ CREATE TABLE categorie_dechet (
     UNIQUE(categorie, traitement)
 );
 INSERT INTO categorie_dechet VALUES
- ('BIO_COMPOST', 'Biodéchets', 'Compostage');
+ ('BIO_COMPOST', 'Biodéchets', 'Compostage'),
+ ('DANG_INCIN', 'Déchets dangereux', 'Incinération');
 
 CREATE TABLE dechet_quantite (
     onglet_id bigint NOT NULL REFERENCES dechet_onglet(id) ON DELETE CASCADE,
