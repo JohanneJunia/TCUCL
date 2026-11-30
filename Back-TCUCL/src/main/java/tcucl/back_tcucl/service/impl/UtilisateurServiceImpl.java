@@ -57,27 +57,27 @@ public class UtilisateurServiceImpl implements UtilisateurService {
 
     @Override
     public void modifierUtilisateurParUtilisateur(Long utilisateurId, ModificationUtilisateurParUtilisateurDto modificationUtilisateurParUtilisateurDto){
-        if(utilisateurManager.isEmailDejaPris(modificationUtilisateurParUtilisateurDto.getEmail()))
-        {
-            throw new EmailDejaPrisException(modificationUtilisateurParUtilisateurDto.getEmail());
-        }
         Utilisateur utilisateur = utilisateurManager.getUtilisateurParId(utilisateurId);
+        String email = normaliserEmail(modificationUtilisateurParUtilisateurDto.getEmail());
+        if (!email.equals(normaliserEmail(utilisateur.getEmail())) && utilisateurManager.isEmailDejaPris(email)) {
+            throw new EmailDejaPrisException(email);
+        }
         utilisateur.setNom(modificationUtilisateurParUtilisateurDto.getNom());
         utilisateur.setPrenom(modificationUtilisateurParUtilisateurDto.getPrenom());
-        utilisateur.setEmail(modificationUtilisateurParUtilisateurDto.getEmail());
+        utilisateur.setEmail(email);
         utilisateurManager.save(utilisateur);
     }
 
     @Override
     public void modifierUtilisateurParAdmin(Long utilisateurId, ModificationUtilisateurParAdminDto modificationUtilisateurParAdminDto) {
-        if(utilisateurManager.isEmailDejaPris(modificationUtilisateurParAdminDto.getEmail()))
-        {
-            throw new EmailDejaPrisException(modificationUtilisateurParAdminDto.getEmail());
-        }
         Utilisateur utilisateur = utilisateurManager.getUtilisateurParId(utilisateurId);
+        String email = normaliserEmail(modificationUtilisateurParAdminDto.getEmail());
+        if (!email.equals(normaliserEmail(utilisateur.getEmail())) && utilisateurManager.isEmailDejaPris(email)) {
+            throw new EmailDejaPrisException(email);
+        }
         utilisateur.setNom(modificationUtilisateurParAdminDto.getNom());
         utilisateur.setPrenom(modificationUtilisateurParAdminDto.getPrenom());
-        utilisateur.setEmail(modificationUtilisateurParAdminDto.getEmail());
+        utilisateur.setEmail(email);
         utilisateur.setEstAdmin(modificationUtilisateurParAdminDto.isEstAdmin());
         utilisateurManager.save(utilisateur);
     }
@@ -95,15 +95,13 @@ public class UtilisateurServiceImpl implements UtilisateurService {
     @Override
     public void inscrireUtilisateur(InscriptionDto_SuperAdmin inscriptionDto_superAdmin){
         //Est ce que le mail est déjà pris
-        String email = inscriptionDto_superAdmin.getEmail();
+        String email = normaliserEmail(inscriptionDto_superAdmin.getEmail());
         if (utilisateurManager.isEmailDejaPris(email)){
             throw new EmailDejaPrisException(email);
         }
 
         //Génération du mot de passe aléatoire
         String mdpAleatoire = genererMdpAleatoire();
-        // todo_toProd Supprimer ce log en prod
-        logger.info("Mot de passe généré: " + mdpAleatoire);  // Log du mot de passe généré
 
         //Création de l'utilisateur
         Utilisateur nouvelUtilisateur = new Utilisateur(
@@ -117,13 +115,14 @@ public class UtilisateurServiceImpl implements UtilisateurService {
                 inscriptionDto_superAdmin.isEstSuperAdmin(),
                 entiteService.getEntiteById(inscriptionDto_superAdmin.getEntiteId()));
 
-        //envoi du mail
+        utilisateurManager.save(nouvelUtilisateur);
+
+        // Envoi après le retour de la sauvegarde.
         emailService.sendSimpleEmail(
                 inscriptionDto_superAdmin.getPrenom(),
                 inscriptionDto_superAdmin.getNom(),
                 email,
                 mdpAleatoire);
-        utilisateurManager.save(nouvelUtilisateur);
     }
 
 
@@ -180,5 +179,8 @@ public class UtilisateurServiceImpl implements UtilisateurService {
             password.append(characters.charAt(random.nextInt(characters.length())));
         }
         return password.toString();
+    }
+    private static String normaliserEmail(String email) {
+        return email.strip().toLowerCase(java.util.Locale.ROOT);
     }
 }
