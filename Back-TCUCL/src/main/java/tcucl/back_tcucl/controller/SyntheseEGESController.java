@@ -21,4 +21,11 @@ public class SyntheseEGESController {
     public ResponseEntity<?> getSyntheseEGESResultat(@PathVariable(value = "entiteId") Long entiteId, @RequestParam(name = "annee") Integer annee) {
         return ResponseEntity.ok(syntheseEGESService.getSyntheseEGESResultat(entiteId, annee));
     }
+
+    @GetMapping("/consolide")
+    @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
+    public ResponseEntity<?> getSyntheseConsolidee(@RequestParam(name = "annee") Integer annee) {
+        return ResponseEntity.ok(syntheseEGESService.getSyntheseConsolidee(annee));
+    }
+
 }

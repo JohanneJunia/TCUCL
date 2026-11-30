@@ -138,10 +138,24 @@ button {
   }
 
   input[type="number"] {
-    width: 130px;
-    min-width: 8ch;
-    padding: 0.4rem;
+    width: 100%;
+    max-width: 85px;
+    min-width: 55px;
+    padding: 0.35rem;
     text-align: right;
+    box-sizing: border-box;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+  }
+
+  button {
+    margin-top: 0;
+    padding: 0.4rem 0.65rem;
+    background-color: #e74c3c;
+
+    &:hover {
+      background-color: #c0392b;
+    }
   }
 }
 
@@ -193,4 +207,47 @@ h2 {
 
 .btn-space {
   margin-right: 1rem;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.total-highlight {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #e8f5e9;
+  border: 1px solid #c8e6c9;
+  border-radius: 8px;
+  padding: 0.85rem 1.2rem;
+  margin-bottom: 1.2rem;
+
+  .total-label {
+    font-weight: 600;
+    color: #1b5e20;
+  }
+
+  .total-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #2e7d32;
+  }
+}
+
+.import-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+
+  p {
+    width: 100%;
+    margin-bottom: 0.25rem;
+  }
+
+  button {
+    margin-top: 0;
+  }
 }

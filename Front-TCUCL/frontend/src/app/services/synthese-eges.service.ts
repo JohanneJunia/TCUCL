@@ -54,6 +54,22 @@ export interface SyntheseEgesResult {
   [key: string]: number | null | undefined;
 }
 
+export interface EntiteSyntheseItem {
+  entiteId: number;
+  entiteNom: string;
+  entiteType: string;
+  synthese: SyntheseEgesResult;
+}
+
+export interface SyntheseConsolidee {
+  annee: number;
+  nombreEntites: number;
+  effectifTotalConsolide: number;
+  bilanCarboneTotalConsolide: number;
+  totalParPoste: SyntheseEgesResult;
+  entites: EntiteSyntheseItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class SyntheseEgesService {
   constructor(private http: HttpClient, private auth: AuthService) {}
@@ -67,6 +83,19 @@ export class SyntheseEgesService {
     };
     return this.http.get<SyntheseEgesResult>(
       ApiEndpoints.SyntheseEges.getByEntite(entiteId, annee),
+      { headers }
+    );
+  }
+
+  getSyntheseConsolidee(annee: number): Observable<SyntheseConsolidee> | undefined {
+    const token = this.auth.getToken();
+    if (!token) return undefined;
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    };
+    return this.http.get<SyntheseConsolidee>(
+      ApiEndpoints.SyntheseEges.getConsolide(annee),
       { headers }
     );
   }

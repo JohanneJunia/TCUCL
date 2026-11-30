@@ -1,4 +1,4 @@
-import {Component, inject, Input, OnInit} from '@angular/core';
+import {Component, ElementRef, inject, Input, OnDestroy, OnInit, ViewChild} from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +9,7 @@ import { AuthService } from '../../services/auth.service';
 import { ONGLET_KEYS } from '../../constants/onglet-keys';
 import { MatIcon } from '@angular/material/icon';
 import { BilanParSecteurComponent } from '../bilan-par-secteur/bilan-par-secteur.component';
-import { SyntheseEgesService } from '../../services/synthese-eges.service';
+import { SyntheseEgesService, SyntheseConsolidee } from '../../services/synthese-eges.service';
 import {UserService} from '../../services/user.service';
 
 
@@ -25,7 +25,10 @@ type YearRange = { label: string; value: number };
   styleUrls: ['./dashboard.component.scss'],
   imports: [CommonModule, FormsModule, BilanParSecteurComponent]
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
+  @ViewChild('consolideCanvas') consolideCanvas?: ElementRef<HTMLCanvasElement>;
+  private consolideChart: any = null;
+  private ChartCtor: any = null;
   private userService = inject(UserService);
 
   isSuperAdmin = this.userService.isSuperAdmin;
@@ -35,6 +38,9 @@ export class DashboardComponent implements OnInit {
   sectors: { label: string, value: number }[] = [];
   total = 0;
   establishmentName = '';
+  consolideData?: SyntheseConsolidee;
+  superAdminTab: 'consolide' | 'saisie' = 'consolide';
+  consolideSectors: { label: string, value: number }[] = [];
   selectedYearLabel = '';
 
   onglets = [
@@ -76,7 +82,8 @@ export class DashboardComponent implements OnInit {
   statuses: Record<string, boolean> = {};
 
   ngOnInit(): void {
-    this.fetchSectors();
+    if (this.isSuperAdmin()) { this.fetchConsolide(); }
+    if (this.entiteId) { this.fetchSectors(); }
     this.currentYear = this.yearService.getCurrentAcademicYear();
     this.years = Array.from({ length: this.currentYear - 2018 }, (_, i) => {
       const end = this.currentYear - i;
@@ -131,7 +138,8 @@ export class DashboardComponent implements OnInit {
     this.updateSelectedYearLabel();
     this.loadOngletIds();
     this.loadOngletStatuses();
-    this.fetchSectors();
+    if (this.isSuperAdmin()) { this.fetchConsolide(); }
+    if (this.entiteId) { this.fetchSectors(); }
   }
 
   private updateSelectedYearLabel(): void {
@@ -229,4 +237,150 @@ export class DashboardComponent implements OnInit {
       }
     });
   }
+
+  fetchConsolide(): void {
+    this.syntheseService.getSyntheseConsolidee(this.selectedYear)?.subscribe({
+      next: data => {
+        this.consolideData = data;
+        const t = data.totalParPoste || ({} as any);
+        this.consolideSectors = [
+          { label: 'Emissions fugitives', value: Number(t.emissionFugitivesGlobal ?? 0) },
+          { label: 'Energie', value: Number(t.energieGlobal ?? 0) },
+          { label: 'Déplacements domicile - travail', value: Number(t.mobiliteDomicileTravailGlobal ?? 0) },
+          { label: 'Autres déplacements France', value: Number(t.autreMobiliteFrGlobal ?? 0) },
+          { label: 'Déplacements internationaux', value: Number(t.mobiliteInternationalGlobal ?? 0) },
+          { label: 'Bâtiments, mobilier et parkings', value: Number(t.batimentParkingGlobal ?? 0) },
+          { label: 'Numérique', value: Number(t.numeriqueGlobal ?? 0) },
+          { label: 'Autres immobilisations', value: Number(t.autreImmobilisationGlobal ?? 0) },
+          { label: 'Achats', value: Number(t.achatGlobal ?? 0) },
+          { label: 'Déchets', value: Number(t.dechetGlobal ?? 0) }
+        ];
+        this.renderConsolideChart();
+      },
+      error: err => console.error('Erreur synthèse consolidée Super Admin', err)
+    });
+  }
+
+  consolideChartMode: 'absolu' | 'relatif' = 'absolu';
+
+  ngOnDestroy(): void {
+    if (this.consolideChart?.destroy) {
+      this.consolideChart.destroy();
+    }
+  }
+
+  setConsolideChartMode(mode: 'absolu' | 'relatif'): void {
+    this.consolideChartMode = mode;
+    this.renderConsolideChart();
+  }
+
+  getEntityRelatif(item: any): number {
+    const total = Number(item?.synthese?.bilanCarboneTotalGlobal || 0);
+    const usagers = Number(item?.synthese?.effectifTotal || 0);
+    return usagers > 0 ? total / usagers : 0;
+  }
+
+  getGlobalRelatif(): number {
+    if (!this.consolideData) return 0;
+    const total = Number(this.consolideData.bilanCarboneTotalConsolide || 0);
+    const usagers = Number(this.consolideData.effectifTotalConsolide || 0);
+    return usagers > 0 ? total / usagers : 0;
+  }
+
+  async renderConsolideChart(): Promise<void> {
+    if (!this.consolideData?.entites?.length) return;
+    if (!this.ChartCtor) {
+      const mod = await import('chart.js/auto');
+      this.ChartCtor = mod.default || (mod as any);
+    }
+    setTimeout(() => {
+      const canvas = this.consolideCanvas?.nativeElement || (document.getElementById('consolide-entities-chart') as HTMLCanvasElement | null);
+      if (!canvas || !this.ChartCtor || !this.consolideData) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      if (this.consolideChart?.destroy) {
+        this.consolideChart.destroy();
+      }
+
+      const entites = this.consolideData.entites;
+      const labels = entites.map((e: any) => e.entiteNom);
+      const isRelatif = this.consolideChartMode === 'relatif';
+      const div = (item: any, val: number) => {
+        if (!isRelatif) return Number(val.toFixed(2));
+        const u = Number(item?.synthese?.effectifTotal || 0);
+        return u > 0 ? Number((val / u).toFixed(3)) : 0;
+      };
+
+      const categories = [
+        {
+          label: 'Énergie & Fugitives',
+          color: '#E69F00',
+          getValue: (s: any) => Number(s.energieGlobal || 0) + Number(s.emissionFugitivesGlobal || 0)
+        },
+        {
+          label: 'Mobilités',
+          color: '#0072B2',
+          getValue: (s: any) => Number(s.mobiliteDomicileTravailGlobal || 0) + Number(s.autreMobiliteFrGlobal || 0) + Number(s.mobiliteInternationalGlobal || 0)
+        },
+        {
+          label: 'Bâtiments & Parkings',
+          color: '#F0E442',
+          getValue: (s: any) => Number(s.batimentParkingGlobal || 0)
+        },
+        {
+          label: 'Numérique & Immobilisations',
+          color: '#009E73',
+          getValue: (s: any) => Number(s.numeriqueGlobal || 0) + Number(s.autreImmobilisationGlobal || 0)
+        },
+        {
+          label: 'Achats & Déchets',
+          color: '#CC79A7',
+          getValue: (s: any) => Number(s.achatGlobal || 0) + Number(s.dechetGlobal || 0)
+        }
+      ];
+
+      const datasets = categories.map(cat => ({
+        label: cat.label,
+        data: entites.map((item: any) => div(item, cat.getValue(item.synthese || {}))),
+        backgroundColor: cat.color,
+        borderRadius: 4,
+        maxBarThickness: 64
+      }));
+
+      const unit = isRelatif ? 'tCO₂e / usager' : 'tCO₂e';
+
+      this.consolideChart = new this.ChartCtor(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              title: { display: true, text: isRelatif ? 'Émissions par usager (tCO₂e/usager)' : 'Émissions totales (tCO₂e)' }
+            }
+          },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: {
+              callbacks: {
+                label: (context: any) => `${context.dataset.label} : ${context.parsed.y} ${unit}`
+              }
+            }
+          }
+        }
+      });
+    }, 0);
+  }
+
+  onSuperAdminYearChange(year: number): void {
+    this.selectedYear = Number(year);
+    this.selectedYearLabel = `${this.selectedYear - 1}-${this.selectedYear}`;
+    this.fetchConsolide();
+  }
+
 }
