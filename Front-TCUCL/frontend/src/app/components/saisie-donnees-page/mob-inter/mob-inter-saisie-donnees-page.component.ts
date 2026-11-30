@@ -43,7 +43,9 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
       + (Number(r.emissionGesStagesHorsEurope) || 0)
       + (Number(r.emissionGesSemestresEtudiantsEuropeTrain) || 0)
       + (Number(r.emissionGesSemestresEtudiantsEuropeAvion) || 0)
-      + (Number(r.emissionGesSemestresEtudiantsHorsEurope) || 0);
+      + (Number(r.emissionGesSemestresEtudiantsHorsEurope) || 0)
+      + (Number(r.emissionGesFormationContinueEurope) || 0)
+      + (Number(r.emissionGesFormationContinueHorsEurope) || 0);
   }
 
   /**
@@ -212,14 +214,14 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
     formData.append('file', this.selectedFile);
     formData.append('rajouter', String(this.rajouter));
 
-    this.http.post(ApiEndpoints.mobInternationaleOnglet.import(id), formData, {headers})
+    this.http.post(ApiEndpoints.mobInternationaleOnglet.import(id), formData, {headers, responseType: 'text'})
       .subscribe({
-        next: () => {
-          alert('Import réussi');
-          // Recharge les données si nécessaire
+        next: rapport => {
+          alert(rapport);
+          this.rafraichirDonnees();
         },
-        error: () => {
-          alert('Échec de l’import');
+        error: err => {
+          alert(err.status === 400 ? err.error : 'Échec de l’import');
         }
       });
   }

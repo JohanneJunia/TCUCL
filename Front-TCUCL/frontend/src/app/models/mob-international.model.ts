@@ -8,6 +8,8 @@ export interface Voyage {
   stagesEtudiantsAvion: number | null;
   stagesEtudiantsTrain: number | null;
   semestresEtudiantsAvion: number | null;
+  formationContinueTrain?: number | null;
+  formationContinueAvion?: number | null;
   semestresEtudiantsTrain: number | null;
   dateAjoutEnBase?: string | null;
 }

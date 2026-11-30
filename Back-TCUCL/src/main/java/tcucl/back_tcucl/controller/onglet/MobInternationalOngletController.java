@@ -68,8 +68,11 @@ public class MobInternationalOngletController {
     public ResponseEntity<?> importVoyagesFromExcel(@PathVariable(name = "ongletId") Long ongletId,
                                                     @RequestParam("file") MultipartFile file,
                                                     @RequestParam(name = "rajouter", defaultValue = "false") boolean rajouter) {
-        mobInternationalOngletService.importVoyagesFromExcel(ongletId, file, rajouter);
-        return ResponseEntity.ok(REST_MESSAGE_IMPORT_VOYAGE);
+        try {
+            return ResponseEntity.ok(mobInternationalOngletService.importVoyagesFromExcel(ongletId, file, rajouter));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping(REST_RESULTAT)

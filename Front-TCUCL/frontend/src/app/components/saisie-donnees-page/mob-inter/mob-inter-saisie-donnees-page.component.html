@@ -40,20 +40,23 @@
               <th>Pro</th>
               <th>Stage étudiant</th>
               <th>Semestre étudiant</th>
+              <th>Formation continue</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>Avion</td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.prosAvion" /></td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.stagesEtudiantsAvion" /></td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.semestresEtudiantsAvion" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.prosAvion = $event ?? 0" [ngModel]="nouveauVoyage.prosAvion" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.stagesEtudiantsAvion = $event ?? 0" [ngModel]="nouveauVoyage.stagesEtudiantsAvion" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.semestresEtudiantsAvion = $event ?? 0" [ngModel]="nouveauVoyage.semestresEtudiantsAvion" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.formationContinueAvion = $event ?? 0" [ngModel]="nouveauVoyage.formationContinueAvion" /></td>
             </tr>
             <tr>
               <td>Train / Bus</td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.prosTrain" /></td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.stagesEtudiantsTrain" /></td>
-              <td><input type="number" [(ngModel)]="nouveauVoyage.semestresEtudiantsTrain" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.prosTrain = $event ?? 0" [ngModel]="nouveauVoyage.prosTrain" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.stagesEtudiantsTrain = $event ?? 0" [ngModel]="nouveauVoyage.stagesEtudiantsTrain" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.semestresEtudiantsTrain = $event ?? 0" [ngModel]="nouveauVoyage.semestresEtudiantsTrain" /></td>
+              <td><input type="number" (ngModelChange)="nouveauVoyage.formationContinueTrain = $event ?? 0" [ngModel]="nouveauVoyage.formationContinueTrain" /></td>
             </tr>
           </tbody>
         </table>
@@ -72,6 +75,7 @@
             <th>Pro</th>
             <th>Stage étudiant</th>
             <th>Semestre étudiant</th>
+              <th>Formation continue</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -83,6 +87,7 @@
               <td><input type="number" [value]="destination.prosTrain" readonly /></td>
               <td><input type="number" [value]="destination.stagesEtudiantsTrain" readonly /></td>
               <td><input type="number" [value]="destination.semestresEtudiantsTrain" readonly /></td>
+              <td><input type="number" [value]="destination.formationContinueTrain" readonly /></td>
               <td rowspan="2">
                 <button (click)="supprimerVoyage(i)">🗑️</button>
               </td>
@@ -92,6 +97,7 @@
               <td><input type="number" [value]="destination.prosAvion" readonly /></td>
               <td><input type="number" [value]="destination.stagesEtudiantsAvion" readonly /></td>
               <td><input type="number" [value]="destination.semestresEtudiantsAvion" readonly /></td>
+              <td><input type="number" [value]="destination.formationContinueAvion" readonly /></td>
             </tr>
           </ng-container>
         </tbody>
