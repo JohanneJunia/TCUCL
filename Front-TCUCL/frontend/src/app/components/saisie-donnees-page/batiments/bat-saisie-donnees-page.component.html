@@ -36,7 +36,7 @@ Les bâtiments qui ont été renseignées les années précédentes sont encore 
 
     <label *ngIf="nouveauBatiment.acvBatimentRealisee === true">
       Émissions de GES issues de l'ACV, sur toute la durée de vie (tCO₂e) <span class="requis">*</span>
-      <input type="number" min="0" [(ngModel)]="nouveauBatiment.emissionsGesReellesTCO2"/>
+      <input type="number" min="0" (ngModelChange)="nouveauBatiment.emissionsGesReellesTCO2 = $event ?? 0" [ngModel]="nouveauBatiment.emissionsGesReellesTCO2"/>
       <small class="aide">La valeur est répartie sur {{ DUREE_AMORTISSEMENT_BATIMENT }} ans dans le calcul.</small>
     </label>
 
@@ -60,7 +60,7 @@ Les bâtiments qui ont été renseignées les années précédentes sont encore 
 
     <label>Surface (m²)
       <span class="requis" *ngIf="nouveauBatiment.acvBatimentRealisee === false">*</span>
-      <input type="number" min="0" [(ngModel)]="nouveauBatiment.surfaceEnM2"/>
+      <input type="number" min="0" (ngModelChange)="nouveauBatiment.surfaceEnM2 = $event ?? 0" [ngModel]="nouveauBatiment.surfaceEnM2"/>
     </label>
 
     <label>Type de structure
@@ -167,11 +167,11 @@ Merci de ne renseigner que vos travaux de l'année, l'outil réintègre automati
     </label>
 
     <label>Surface (m²) <span class="requis">*</span>
-      <input type="number" min="0" [(ngModel)]="nouvelleReno.surfaceConcernee"/>
+      <input type="number" min="0" (ngModelChange)="nouvelleReno.surfaceConcernee = $event ?? 0" [ngModel]="nouvelleReno.surfaceConcernee"/>
     </label>
 
     <label>Durée amortissement (années) <span class="requis">*</span>
-      <input type="number" min="1" [(ngModel)]="nouvelleReno.dureeAmortissement"/>
+      <input type="number" min="1" (ngModelChange)="nouvelleReno.dureeAmortissement = $event ?? 0" [ngModel]="nouvelleReno.dureeAmortissement"/>
     </label>
 
     <ul class="erreurs-formulaire" *ngIf="erreursEntretien.length > 0" role="alert">
@@ -235,15 +235,15 @@ Merci de ne renseigner que vos travaux de l'année, l'outil réintègre automati
     </label>
 
     <label>Nombre <span class="requis">*</span>
-      <input type="number" min="1" [(ngModel)]="nouveauMobilier.quantite"/>
+      <input type="number" min="1" (ngModelChange)="nouveauMobilier.quantite = $event ?? 0" [ngModel]="nouveauMobilier.quantite"/>
     </label>
 
     <label>Poids (kg) :
-      <input type="number" min="0" [(ngModel)]="nouveauMobilier.poidsDuProduit"/>
+      <input type="number" min="0" (ngModelChange)="nouveauMobilier.poidsDuProduit = $event ?? 0" [ngModel]="nouveauMobilier.poidsDuProduit"/>
     </label>
 
     <label>Durée amortissement (années) <span class="requis">*</span>
-      <input type="number" min="1" [(ngModel)]="nouveauMobilier.dureeAmortissement"/>
+      <input type="number" min="1" (ngModelChange)="nouveauMobilier.dureeAmortissement = $event ?? 0" [ngModel]="nouveauMobilier.dureeAmortissement"/>
     </label>
 
     <ul class="erreurs-formulaire" *ngIf="erreursMobilier.length > 0" role="alert">

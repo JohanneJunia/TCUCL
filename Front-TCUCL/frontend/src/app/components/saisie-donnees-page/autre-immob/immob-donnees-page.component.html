@@ -58,7 +58,7 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvInstallationGESReel"
+                  (ngModelChange)="items.pvInstallationGESReel = $event ?? 0" [ngModel]="items.pvInstallationGESReel"
                   (blur)="updateData()"
                   [disabled]="
                     items.pvInstallationGESConnu === false ||
@@ -72,14 +72,14 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvPanneauxPuissance"
+                  (ngModelChange)="items.pvPanneauxPuissance = $event ?? 0" [ngModel]="items.pvPanneauxPuissance"
                   (blur)="updateData()"
                 />
               </td>
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvPanneauxDuree"
+                  (ngModelChange)="items.pvPanneauxDuree = $event ?? 0" [ngModel]="items.pvPanneauxDuree"
                   (blur)="updateData()"
                 />
               </td>
@@ -97,7 +97,7 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvPanneauxGESReel"
+                  (ngModelChange)="items.pvPanneauxGESReel = $event ?? 0" [ngModel]="items.pvPanneauxGESReel"
                   (blur)="updateData()"
                   [disabled]="
                     items.pvPanneauxGESConnu === false ||
@@ -111,14 +111,14 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvOnduleursPuissance"
+                  (ngModelChange)="items.pvOnduleursPuissance = $event ?? 0" [ngModel]="items.pvOnduleursPuissance"
                   (blur)="updateData()"
                 />
               </td>
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvOnduleursDuree"
+                  (ngModelChange)="items.pvOnduleursDuree = $event ?? 0" [ngModel]="items.pvOnduleursDuree"
                   (blur)="updateData()"
                 />
               </td>
@@ -139,7 +139,7 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="items.pvOnduleursGESReel"
+                  (ngModelChange)="items.pvOnduleursGESReel = $event ?? 0" [ngModel]="items.pvOnduleursGESReel"
                   (blur)="updateData()"
                   [disabled]="
                     items.pvOnduleursGESConnu === false ||
@@ -173,21 +173,21 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="machine.nombre"
+                  (ngModelChange)="machine.nombre = $event ?? 0" [ngModel]="machine.nombre"
                   (blur)="updateData()"
                 />
               </td>
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="machine.poids"
+                  (ngModelChange)="machine.poids = $event ?? 0" [ngModel]="machine.poids"
                   (blur)="updateData()"
                 />
               </td>
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="machine.amortissement"
+                  (ngModelChange)="machine.amortissement = $event ?? 0" [ngModel]="machine.amortissement"
                   (blur)="updateData()"
                 />
               </td>
@@ -203,7 +203,7 @@
               <td>
                 <input
                   type="number"
-                  [(ngModel)]="machine.gesReel"
+                  (ngModelChange)="machine.gesReel = $event ?? 0" [ngModel]="machine.gesReel"
                   (blur)="updateData()"
                   [disabled]="
                     machine.gesConnu === false || machine.gesConnu === 'false'

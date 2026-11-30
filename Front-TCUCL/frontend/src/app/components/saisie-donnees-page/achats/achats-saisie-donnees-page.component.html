@@ -23,7 +23,7 @@
         <tbody>
           <tr *ngFor="let field of consommablesFields">
             <td>{{ field.label }}</td>
-            <td><input type="number" [(ngModel)]="items[field.key]" (blur)="updateAchat()" /></td>
+            <td><input type="number" (ngModelChange)="items[field.key] = $event ?? 0" [ngModel]="items[field.key]" (blur)="updateAchat()" /></td>
             <td>{{ field.unit }}</td>
           </tr>
         </tbody>
@@ -40,7 +40,7 @@
         <tbody>
           <tr *ngFor="let field of textileFields">
             <td>{{ field.label }}</td>
-            <td><input type="number" [(ngModel)]="items[field.key]" (blur)="updateAchat()" /></td>
+            <td><input type="number" (ngModelChange)="items[field.key] = $event ?? 0" [ngModel]="items[field.key]" (blur)="updateAchat()" /></td>
             <td>{{ field.unit }}</td>
           </tr>
         </tbody>
@@ -54,7 +54,7 @@
       <!-- Bilan carbone direct -->
       <div *ngIf="items.hasBilanCarbone">
         <label>Bilan carbone total (tCO₂e/an) :
-          <input type="number" [(ngModel)]="items.bilanCarboneTotal" (blur)="updateAchat()" />
+          <input type="number" (ngModelChange)="items.bilanCarboneTotal = $event ?? 0" [ngModel]="items.bilanCarboneTotal" (blur)="updateAchat()" />
         </label>
       </div>
       <!-- Méthodes alternatives -->
@@ -77,7 +77,7 @@
             <tbody>
               <tr *ngFor="let field of alimentsFields">
                 <td>{{ field.label }}</td>
-                <td><input type="number" [(ngModel)]="items[field.key]" (blur)="updateAchat()" /></td>
+                <td><input type="number" (ngModelChange)="items[field.key] = $event ?? 0" [ngModel]="items[field.key]" (blur)="updateAchat()" /></td>
                 <td class="readonly-cell"></td>
               </tr>
             </tbody>
@@ -103,7 +103,7 @@
               <tbody>
                 <tr *ngFor="let field of repasFields">
                   <td>{{ field.label }}</td>
-                  <td><input type="number" [(ngModel)]="items[field.key]" (blur)="updateAchat()" /></td>
+                  <td><input type="number" (ngModelChange)="items[field.key] = $event ?? 0" [ngModel]="items[field.key]" (blur)="updateAchat()" /></td>
                   <td class="readonly-cell"></td>
                 </tr>
               </tbody>
@@ -123,13 +123,13 @@
               <tbody>
                 <tr>
                   <td>Régime classique</td>
-                  <td><input type="number" [(ngModel)]="items.methodeRapideNombrePersonnesServiesRegimeClassique"
+                  <td><input type="number" (ngModelChange)="items.methodeRapideNombrePersonnesServiesRegimeClassique = $event ?? 0" [ngModel]="items.methodeRapideNombrePersonnesServiesRegimeClassique"
                       (blur)="updateAchat()" /></td>
                   <td class="readonly-cell"></td>
                 </tr>
                 <tr>
                   <td>Régime flexitarien</td>
-                  <td><input type="number" [(ngModel)]="items.methodeRapideNombrePersonnesServiesRegimeFlexitarien"
+                  <td><input type="number" (ngModelChange)="items.methodeRapideNombrePersonnesServiesRegimeFlexitarien = $event ?? 0" [ngModel]="items.methodeRapideNombrePersonnesServiesRegimeFlexitarien"
                       (blur)="updateAchat()" /></td>
                   <td class="readonly-cell"></td>
                 </tr>

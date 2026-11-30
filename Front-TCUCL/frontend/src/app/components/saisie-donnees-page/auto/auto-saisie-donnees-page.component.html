@@ -50,13 +50,13 @@
         <label>Nombre de véhicules identiques</label>
         <input
           type="number"
-          [(ngModel)]="nouveauVehicule.nombreVehiculesIdentiques"
+          (ngModelChange)="nouveauVehicule.nombreVehiculesIdentiques = $event ?? 0" [ngModel]="nouveauVehicule.nombreVehiculesIdentiques"
         />
 
         <label>Nombre de Km moyen annuel / Voiture</label>
         <input
           type="number"
-          [(ngModel)]="nouveauVehicule.nombreKilometresParVoitureMoyen"
+          (ngModelChange)="nouveauVehicule.nombreKilometresParVoitureMoyen = $event ?? 0" [ngModel]="nouveauVehicule.nombreKilometresParVoitureMoyen"
         />
       </div>
 
