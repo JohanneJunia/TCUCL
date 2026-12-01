@@ -97,7 +97,11 @@ export class SyntheseEgesService {
     };
     return this.http.get<SyntheseConsolidee>(
       ApiEndpoints.SyntheseEges.getConsolide(annee),
-      { headers }
+      { headers } 
+    );
+    }
+
+    
   exportExcel(entiteId: number, annee: number): Observable<HttpResponse<Blob>> | undefined {
     const token = this.auth.getToken();
     if (!token) return undefined;
