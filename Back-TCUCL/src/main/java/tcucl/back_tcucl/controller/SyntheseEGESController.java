@@ -41,6 +41,12 @@ public class SyntheseEGESController {
         return ResponseEntity.ok(syntheseEGESService.getSyntheseEGESResultat(entiteId, annee));
     }
 
+    @GetMapping("/consolide")
+    @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
+    public ResponseEntity<?> getSyntheseConsolidee(@RequestParam(name = "annee") Integer annee) {
+        return ResponseEntity.ok(syntheseEGESService.getSyntheseConsolidee(annee));
+    }
+
     @GetMapping(REST_ENTITE_ID + "/export-excel")
     @PreAuthorize("hasRole('ROLE_SUPERADMIN') or hasRole('ROLE_ENTITE_' + #entiteId)")
     public ResponseEntity<byte[]> exportSyntheseExcel(

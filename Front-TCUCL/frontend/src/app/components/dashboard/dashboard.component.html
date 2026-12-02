@@ -1,4 +1,23 @@
-<div class="dashboard-page" *ngIf="!isSuperAdmin()">
+<div *ngIf="isSuperAdmin()" style="display: flex; justify-content: center; gap: 0.75rem; padding: 1rem 1rem 0; background: #e6f0ff;">
+  <button
+    type="button"
+    (click)="superAdminTab = 'consolide'; renderConsolideChart()"
+    [style.background]="superAdminTab === 'consolide' ? '#1976d2' : '#ffffff'"
+    [style.color]="superAdminTab === 'consolide' ? '#ffffff' : '#1976d2'"
+    style="border: 1px solid #1976d2; padding: 0.5rem 1.2rem; border-radius: 6px; font-weight: 600; cursor: pointer;">
+    Vue globale consolidée (Super Admin)
+  </button>
+  <button
+    type="button"
+    *ngIf="entiteId"
+    (click)="superAdminTab = 'saisie'"
+    [style.background]="superAdminTab === 'saisie' ? '#1976d2' : '#ffffff'"
+    [style.color]="superAdminTab === 'saisie' ? '#ffffff' : '#1976d2'"
+    style="border: 1px solid #1976d2; padding: 0.5rem 1.2rem; border-radius: 6px; font-weight: 600; cursor: pointer;">
+    Saisie des données ({{ establishmentName || 'Mon entité' }})
+  </button>
+</div>
+<div class="dashboard-page" *ngIf="!isSuperAdmin() || superAdminTab === 'saisie'">
   <div class="dashboard dashboard-container">
     <h2>Saisie des données</h2>
 
@@ -55,7 +74,118 @@
     ></app-bilan-par-secteur>
   </div>
 </div>
-<div class="dashboard-page" *ngIf="isSuperAdmin()">
-  <div class="dashboard dashboard-superadmin dashboard-side">
+<div class="dashboard-page" *ngIf="isSuperAdmin() && superAdminTab === 'consolide'">
+  <div class="dashboard dashboard-superadmin" style="width: 100%; max-width: 1400px; margin: 0 auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; width: 100%;">
+      <div>
+        <h2 style="margin: 0;">Vue globale consolidée — Super Admin</h2>
+        <p style="margin: 0.25rem 0 0; color: #546e7a;">Synthèse multi-entités des émissions de gaz à effet de serre</p>
+      </div>
+      <div>
+        <label for="saYearSelect" style="font-weight: 600; margin-right: 0.5rem;">Année :</label>
+        <select id="saYearSelect" class="year-dropdown" [(ngModel)]="selectedYear" (ngModelChange)="onSuperAdminYearChange($event)">
+          <option *ngFor="let year of years" [value]="year.value">
+            {{ year.label }} {{ year.value === currentYear ? '(courante)' : '' }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 4 cartes KPI horizontales (Absolu + Relatif global) -->
+    <div *ngIf="consolideData" style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.75rem; width: 100%;">
+      <div style="flex: 1 1 200px; background: #f0f7ff; border: 1px solid #bbdefb; border-radius: 10px; padding: 1rem 1.25rem;">
+        <div style="font-size: 0.85rem; color: #1565c0; font-weight: 600;">Entités suivies</div>
+        <div style="font-size: 1.5rem; font-weight: 700; color: #0d47a1;">{{ consolideData.nombreEntites }}</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #f3e5f5; border: 1px solid #e1bee7; border-radius: 10px; padding: 1rem 1.25rem;">
+        <div style="font-size: 0.85rem; color: #6a1b9a; font-weight: 600;">Effectif total consolidé</div>
+        <div style="font-size: 1.5rem; font-weight: 700; color: #4a148c;">{{ consolideData.effectifTotalConsolide | number:'1.0-0' }} usagers</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 10px; padding: 1rem 1.25rem;">
+        <div style="font-size: 0.85rem; color: #2e7d32; font-weight: 600;">Bilan global (Absolu)</div>
+        <div style="font-size: 1.5rem; font-weight: 700; color: #1b5e20;">{{ consolideData.bilanCarboneTotalConsolide | number:'1.2-2' }} tCO₂e</div>
+      </div>
+      <div style="flex: 1 1 200px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 1rem 1.25rem;">
+        <div style="font-size: 0.85rem; color: #ef6c00; font-weight: 600;">Moyenne globale (Relatif)</div>
+        <div style="font-size: 1.5rem; font-weight: 700; color: #e65100;">{{ getGlobalRelatif() | number:'1.2-2' }} tCO₂e / usager</div>
+      </div>
+    </div>
+
+    <!-- Tableau comparatif par entité (Absolu + Relatif) -->
+    <div *ngIf="consolideData" style="overflow-x: auto; margin-bottom: 2rem; width: 100%;">
+      <h3>Détail consolidé par entité</h3>
+      <table style="width: 100%; border-collapse: collapse; background: #fff; font-size: 0.9rem;">
+        <thead>
+          <tr style="background: #f1f5f9; text-align: left;">
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7;">Entité</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7;">Type</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Usagers</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Énergie</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Mobilités</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Bât. & Parkings</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Numérique & Immob.</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right;">Achats & Déchets</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right; background: #e8f5e9;">Total absolu (tCO₂e)</th>
+            <th style="padding: 0.65rem; border: 1px solid #dce1e7; text-align: right; background: #fff8e1;">Total relatif (tCO₂e/usager)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of consolideData.entites">
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; font-weight: 600;">{{ item.entiteNom }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7;">{{ item.entiteType }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ (item.synthese.effectifTotal || 0) | number:'1.0-0' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ ((item.synthese.energieGlobal || 0) + (item.synthese.emissionFugitivesGlobal || 0)) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ ((item.synthese.mobiliteDomicileTravailGlobal || 0) + (item.synthese.autreMobiliteFrGlobal || 0) + (item.synthese.mobiliteInternationalGlobal || 0)) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ (item.synthese.batimentParkingGlobal || 0) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ ((item.synthese.numeriqueGlobal || 0) + (item.synthese.autreImmobilisationGlobal || 0)) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ ((item.synthese.achatGlobal || 0) + (item.synthese.dechetGlobal || 0)) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right; font-weight: 700; background: #f1f8e9;">{{ (item.synthese.bilanCarboneTotalGlobal || 0) | number:'1.2-2' }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right; font-weight: 700; background: #fffdf5; color: #e65100;">{{ getEntityRelatif(item) | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Graphique comparatif empilé par grand poste et par entité (Chart.js) -->
+    <div *ngIf="consolideData && consolideData.entites?.length" style="background: #ffffff; border: 1px solid #dce1e7; border-radius: 10px; padding: 1.25rem; margin-bottom: 2rem; width: 100%; box-sizing: border-box;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <div>
+          <h3 style="margin: 0;">Comparaison des entités par grand poste</h3>
+          <p style="margin: 0.2rem 0 0; font-size: 0.85rem; color: #64748b;">Répartition des émissions par établissement (cliquez sur un poste dans la légende pour le filtrer)</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button
+            type="button"
+            (click)="setConsolideChartMode('absolu')"
+            [style.background]="consolideChartMode === 'absolu' ? '#2e7d32' : '#f1f5f9'"
+            [style.color]="consolideChartMode === 'absolu' ? '#ffffff' : '#334155'"
+            style="border: 1px solid #cbd5e1; padding: 0.45rem 0.95rem; border-radius: 6px; font-weight: 600; cursor: pointer;">
+            Valeur absolue (tCO₂e)
+          </button>
+          <button
+            type="button"
+            (click)="setConsolideChartMode('relatif')"
+            [style.background]="consolideChartMode === 'relatif' ? '#ef6c00' : '#f1f5f9'"
+            [style.color]="consolideChartMode === 'relatif' ? '#ffffff' : '#334155'"
+            style="border: 1px solid #cbd5e1; padding: 0.45rem 0.95rem; border-radius: 6px; font-weight: 600; cursor: pointer;">
+            Valeur relative (tCO₂e / usager)
+          </button>
+        </div>
+      </div>
+
+      <div style="position: relative; height: 340px; width: 100%;">
+        <canvas #consolideCanvas id="consolide-entities-chart"></canvas>
+      </div>
+    </div>
+
+    <div *ngIf="consolideData" style="width: 100%;">
+      <app-bilan-par-secteur
+        [sectors]="consolideSectors"
+        [total]="consolideData.bilanCarboneTotalConsolide"
+        [establishmentName]='"Ensemble des entités (Consolidé)"'
+        [yearRangeLabel]="selectedYearLabel"
+        [referenceYear]="selectedYear"
+      ></app-bilan-par-secteur>
+    </div>
   </div>
 </div>

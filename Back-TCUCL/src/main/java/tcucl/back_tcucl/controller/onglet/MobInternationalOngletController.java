@@ -75,6 +75,16 @@ public class MobInternationalOngletController {
         }
     }
 
+    @GetMapping("/modele-excel")
+    @checkRoleOnglet
+    public ResponseEntity<byte[]> telechargerModeleExcel(@PathVariable(name = "ongletId") Long ongletId) {
+        byte[] content = mobInternationalOngletService.genererModeleExcel();
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=modele_mobilite_internationale.xlsx")
+                .contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(content);
+    }
+
     @GetMapping(REST_RESULTAT)
     @checkRoleOnglet
     public ResponseEntity<?> getMobInternationalResultat(@PathVariable(value = "ongletId") Long ongletId) {

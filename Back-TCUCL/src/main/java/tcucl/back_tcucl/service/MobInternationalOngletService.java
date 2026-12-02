@@ -20,5 +20,7 @@ public interface MobInternationalOngletService {
 
     MobInternationalResultatDto getMobInternationalResultat(Long OngletId);
 
-    String importVoyagesFromExcel(Long ongletId, MultipartFile file, boolean rajouter);
+    void importVoyagesFromExcel(Long ongletId, MultipartFile file, boolean rajouter);
+
+    byte[] genererModeleExcel();
 }

@@ -22,6 +22,9 @@ interface Indicator {
 export class TrajectoireComponent implements OnInit {
   indicators: Indicator[] = [];
   currentYear: number = new Date().getFullYear();
+  source2019Label: string = 'Valeurs indicatives par défaut (aucune donnée 2019 enregistrée en base pour cette entité)';
+  source2019Details: string = 'Les chiffres affichés dans la colonne 2019 sont des valeurs de référence par défaut (les valeurs à 0 ou "-" correspondent aux indicateurs non renseignés).';
+
   constructor(
     private router: Router,
     private auth: AuthService,
@@ -41,11 +44,57 @@ export class TrajectoireComponent implements OnInit {
     this.fetchRealIndicators();
   }
 
+  private parseNumeric2019(val: string | number | undefined): number {
+    if (typeof val === 'number') return val;
+    if (!val || val === '-') return 0;
+    const cleaned = String(val).replace(/\s+/g, '').replace(',', '.');
+    const parsed = Number(cleaned);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
   fetchRealIndicators(): void {
     const user = this.auth.getUserInfo()();
     const entiteId = user?.entiteId ?? user?.entiteID;
     if (!entiteId) return;
 
+    this.syntheseService.getSynthese(entiteId, 2019)?.subscribe({
+      next: (synth2019) => {
+        if (!synth2019) return;
+        let hasBddData = false;
+
+        if (synth2019.surfaceTotaleBatiments != null && Number(synth2019.surfaceTotaleBatiments) > 0) {
+          const row = this.indicators.find(i => i.label === 'Surface totale déclarée (m²)');
+          if (row) {
+            row.value2019 = Math.round(Number(synth2019.surfaceTotaleBatiments));
+            hasBddData = true;
+          }
+        }
+        if (synth2019.consoEnergieFinale != null && Number(synth2019.consoEnergieFinale) > 0) {
+          const row = this.indicators.find(i => i.label === 'Consommation d’énergie');
+          if (row) {
+            row.value2019 = Math.round(Number(synth2019.consoEnergieFinale));
+            hasBddData = true;
+          }
+        }
+        if (synth2019.intensiteCarboneParM2 != null && Number(synth2019.intensiteCarboneParM2) > 0) {
+          const row = this.indicators.find(i => i.label === 'Intensité carbone de l’énergie');
+          if (row) {
+            row.value2019 = Number(Number(synth2019.intensiteCarboneParM2).toFixed(2));
+            hasBddData = true;
+          }
+        }
+
+        if (hasBddData) {
+          this.source2019Label = 'Données historiques enregistrées en base pour l’entité (exercice 2019)';
+          this.source2019Details = 'Les valeurs 2019 proviennent de la synthèse EGES 2019 enregistrée pour votre entité (complétées par les valeurs par défaut pour les indicateurs non saisis).';
+        }
+        this.loadCurrentYearIndicators(entiteId);
+      },
+      error: () => this.loadCurrentYearIndicators(entiteId)
+    });
+  }
+
+  private loadCurrentYearIndicators(entiteId: number): void {
     this.syntheseService.getSynthese(entiteId, this.currentYear)?.subscribe({
       next: (synth) => {
         if (!synth) return;
@@ -54,7 +103,7 @@ export class TrajectoireComponent implements OnInit {
           const row = this.indicators.find(i => i.label === 'Consommation d’énergie');
           if (row) {
             row.valueCurrent = val;
-            row.evolution = this.getEvolution(3600, val);
+            row.evolution = this.getEvolution(this.parseNumeric2019(row.value2019), val);
           }
         }
         if (synth.intensiteCarboneParM2 != null) {
@@ -62,13 +111,14 @@ export class TrajectoireComponent implements OnInit {
           const row = this.indicators.find(i => i.label === 'Intensité carbone de l’énergie');
           if (row) {
             row.valueCurrent = val;
-            row.evolution = this.getEvolution(177.02, val);
+            row.evolution = this.getEvolution(this.parseNumeric2019(row.value2019), val);
           }
         }
         if (synth.surfaceTotaleBatiments != null) {
           const row = this.indicators.find(i => i.label === 'Surface totale déclarée (m²)');
           if (row) {
             row.valueCurrent = Math.round(Number(synth.surfaceTotaleBatiments));
+            row.evolution = this.getEvolution(this.parseNumeric2019(row.value2019), Number(row.valueCurrent));
           }
         }
       },

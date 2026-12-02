@@ -216,13 +216,36 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
 
     this.http.post(ApiEndpoints.mobInternationaleOnglet.import(id), formData, {headers, responseType: 'text'})
       .subscribe({
-        next: rapport => {
-          alert(rapport);
+        next: () => {
+          alert('Import réussi');
           this.rafraichirDonnees();
         },
-        error: err => {
-          alert(err.status === 400 ? err.error : 'Échec de l’import');
+        error: (err) => {
+          const msg = err?.error?.message || err?.error || 'Vérifiez le format du fichier (utilisez le modèle Excel fourni).';
+          alert('Échec de l’import : ' + msg);
         }
       });
+  }
+
+  telechargerModeleExcel(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    const token = this.authService.getToken();
+    if (!id || !token) return;
+
+    const url = ApiEndpoints.mobInternationaleOnglet.getById(id) + '/modele-excel';
+    this.http.get(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: 'blob'
+    }).subscribe({
+      next: (blob) => {
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = 'modele_mobilite_internationale.xlsx';
+        a.click();
+        window.URL.revokeObjectURL(downloadUrl);
+      },
+      error: () => alert('Impossible de télécharger le modèle Excel.')
+    });
   }
 }
