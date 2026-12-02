@@ -320,6 +320,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     const entiteId = this.selectedEntiteId;
     if (entiteId === null || entiteId === undefined) return;
 
+    const effective = this.getEffectiveReductionsByPoste();
     const dto: Trajectoire = {
       entiteId,
       referenceYear: this.startYear,
@@ -328,7 +329,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       lockGlobal: this.lockGlobal,
       postesReglages: this.postes.map(p => ({
         id: p.id,
-        reductionBasePct: this.clampPct(p.reductionBasePct)
+        reductionBasePct: Math.round(effective.get(p.id) ?? p.reductionBasePct)
       }))
     };
 
@@ -369,28 +370,30 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   private getEffectiveReductionsByPoste(): Map<string, number> {
     const map = new Map<string, number>();
 
-    if (this.lockGlobal) {
+    if (!this.lockGlobal) {
       this.postes.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct)));
       return map;
     }
 
-    // lockGlobal = false → recaler tous les postes vers la cible globale
-    const totalRef = this.postes.reduce((s, p) => s + p.emissionsReference, 0);
-    const weightedBase =
-      this.postes.reduce((s, p) => s + p.emissionsReference * (this.clampPct(p.reductionBasePct) / 100), 0) / totalRef; // fraction
-
-    const target = this.reduction / 100;
-    const factor = weightedBase > 0 ? (target / weightedBase) : 1;
-
-    this.postes.forEach(p => {
-      map.set(p.id, this.clampPct(p.reductionBasePct * factor));
-    });
+    const total = this.postes.reduce((sum, p) => sum + p.emissionsReference, 0);
+    // Ajustement commun, borné à [0, 100], pour respecter la moyenne pondérée.
+    let low = -100, high = 100;
+    for (let i = 0; total > 0 && i < 40; i++) {
+      const delta = (low + high) / 2;
+      const weighted = this.postes.reduce((sum, p) =>
+        sum + p.emissionsReference * this.clampPct(p.reductionBasePct + delta), 0);
+      if (weighted < this.reduction * total) low = delta;
+      else high = delta;
+    }
+    const delta = (low + high) / 2;
+    this.postes.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct + delta)));
     return map;
   }
 
   /** Rééquilibre les autres postes pour conserver l’objectif global (lockGlobal = true) */
   private rebalanceOthersToKeepGlobal(changedId: string): void {
     const totalRef = this.postes.reduce((s, p) => s + p.emissionsReference, 0);
+    if (totalRef <= 0) return;
     const w = (p: PosteEmission) => p.emissionsReference / totalRef;
 
     const T = this.reduction / 100; // cible globale (fraction)
@@ -457,13 +460,13 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     this.tableRows = this.postes.map(p => {
       const targetPct = effReductions.get(p.id) ?? 0;
       const startVal  = p.emissionsReference;
-      const endVal    = Math.round(p.emissionsReference * (1 - targetPct / 100));
+      const endVal    = p.emissionsReference * (1 - targetPct / 100);
 
       // Trajectoire linéaire start -> end sur la période visible
       const n = Math.max(1, this.years.length - 1);
       const values = this.years.map((_, idx) => {
         const t = n > 0 ? idx / n : 0;
-        return Math.round(startVal + (endVal - startVal) * t);
+        return startVal + (endVal - startVal) * t;
       });
 
       const { dropBetweenPct, annualRequiredPct } = this.computeDrops(values);
@@ -621,12 +624,12 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
 
       const targetPct = effReductions.get(p.id) ?? 0;
       const startVal  = p.emissionsReference;
-      const endVal    = Math.round(p.emissionsReference * (1 - targetPct / 100));
+      const endVal    = p.emissionsReference * (1 - targetPct / 100);
       const n = Math.max(1, this.years.length - 1);
 
       ds.data = this.years.map((_, i) => {
         const t = n > 0 ? i / n : 0;
-        return Math.round(startVal + (endVal - startVal) * t);
+        return startVal + (endVal - startVal) * t;
       });
     });
 

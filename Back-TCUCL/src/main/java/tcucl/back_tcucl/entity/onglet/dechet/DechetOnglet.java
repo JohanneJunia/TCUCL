@@ -21,6 +21,14 @@ public class DechetOnglet extends Onglet {
     @OneToOne(cascade = CascadeType.ALL)
     private Dechet textile = new Dechet();
 
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.CollectionTable(name = "dechet_quantite", joinColumns = @jakarta.persistence.JoinColumn(name = "onglet_id"))
+    @jakarta.persistence.MapKeyColumn(name = "code")
+    @jakarta.persistence.Column(name = "tonnes")
+    private java.util.Map<String, Double> quantites = new java.util.HashMap<>();
+
+    public java.util.Map<String, Double> getQuantites() { return quantites; }
+
     public DechetOnglet() {
         super();
     }

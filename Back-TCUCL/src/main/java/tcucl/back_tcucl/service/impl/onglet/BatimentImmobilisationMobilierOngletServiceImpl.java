@@ -210,21 +210,21 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
         if (batiment.getTypeStructure() == null) {
             return 0f;
         }
-        float facteur = valeur(facteurBatiment(batiment.getTypeBatiment(), batiment.getTypeStructure().toString()));
+        float facteur = valeur(facteurBatiment(anneeBilan, batiment.getTypeBatiment(), batiment.getTypeStructure().toString()));
         return facteur * enFloat(batiment.getSurfaceEnM2()) / (DUREE_AMORTISSEMENT_BATIMENT * 1000f);
     }
 
-    private FacteurEmission facteurBatiment(EnumBatiment_TypeBatiment type, String structure) {
+    private FacteurEmission facteurBatiment(int anneeBilan, EnumBatiment_TypeBatiment type, String structure) {
         if (type == null) return null;
         try {
             return switch (type) {
-                case BUREAUX -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_BUREAUX, structure);
-                case ENSEIGNEMENT -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_ENSEIGNEMENT, structure);
-                case EQUIPEMENT_SPORTIF -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_EQUIP_SPORTIF, structure);
-                case HOPITAL -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_HOPITAL, structure);
-                case LOGEMENT_COLLECTIF -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_LOGEMENT_COLLECTIF, structure);
-                case RESTAURATION -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_RESTAURATION, structure);
-                case AUTRE -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.BATIMENTS_AUTRES, structure);
+                case BUREAUX -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_BUREAUX, structure);
+                case ENSEIGNEMENT -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_ENSEIGNEMENT, structure);
+                case EQUIPEMENT_SPORTIF -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_EQUIP_SPORTIF, structure);
+                case HOPITAL -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_HOPITAL, structure);
+                case LOGEMENT_COLLECTIF -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_LOGEMENT_COLLECTIF, structure);
+                case RESTAURATION -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_RESTAURATION, structure);
+                case AUTRE -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.BATIMENTS_AUTRES, structure);
                 default -> null;   // NA ou type non géré
             };
         } catch (RuntimeException e) {
@@ -242,21 +242,21 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
                 || !estPosterieurA(entretien.getDateTravaux(), anneeBilan - (int) duree)) {
             return 0f;
         }
-        float facteur = valeur(facteurEntretien(entretien.getTypeBatiment(), entretien.getTypeTravaux().toString()));
+        float facteur = valeur(facteurEntretien(anneeBilan, entretien.getTypeBatiment(), entretien.getTypeTravaux().toString()));
         return facteur * enFloat(entretien.getSurfaceConcernee()) / (duree * 1000f);
     }
 
-    private FacteurEmission facteurEntretien(EnumBatiment_TypeBatiment type, String travaux) {
+    private FacteurEmission facteurEntretien(int anneeBilan, EnumBatiment_TypeBatiment type, String travaux) {
         if (type == null) return null;
         try {
             return switch (type) {
-                case BUREAUX -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_BUREAUX, travaux);
-                case ENSEIGNEMENT -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_ENSEIGNEMENT, travaux);
-                case EQUIPEMENT_SPORTIF -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_EQUIP_SPORTIF, travaux);
-                case HOPITAL -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_HOPITAL, travaux);
-                case LOGEMENT_COLLECTIF -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_LOGEMENT_COLLECTIF, travaux);
-                case RESTAURATION -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_RESTAURATION, travaux);
-                case AUTRE -> facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.ENTRETIEN_AUTRES, travaux);
+                case BUREAUX -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_BUREAUX, travaux);
+                case ENSEIGNEMENT -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_ENSEIGNEMENT, travaux);
+                case EQUIPEMENT_SPORTIF -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_EQUIP_SPORTIF, travaux);
+                case HOPITAL -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_HOPITAL, travaux);
+                case LOGEMENT_COLLECTIF -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_LOGEMENT_COLLECTIF, travaux);
+                case RESTAURATION -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_RESTAURATION, travaux);
+                case AUTRE -> facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ENTRETIEN_AUTRES, travaux);
                 default -> null;
             };
         } catch (RuntimeException e) {
@@ -279,16 +279,16 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
         String libelle = mobilier.getMobilier().getLibelle();
         try {
             if (poids != 0f) {
-                float fe = valeur(facteurEmissionService.findByCategorieAndTypeAndUnite(
+                float fe = valeur(facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                         FacteurEmissionParametre.MOBILIER, libelle, FacteurEmissionParametre.MOBILIER_.KG_CO2E_PAR_KG_PRODUIT));
                 return (quantite * poids * fe / 1000f) / duree;
             }
             if (mobilier.getMobilier() == EnumBatiment_Mobilier.AUTRE_MOBILIER_EN_EUROS
                     || mobilier.getMobilier() == EnumBatiment_Mobilier.AUTRE_MOBILIER_EN_TONNES) {
-                float fe = valeur(facteurEmissionService.findByCategorieAndType(FacteurEmissionParametre.MOBILIER, libelle));
+                float fe = valeur(facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.MOBILIER, libelle));
                 return (fe * quantite / 1000f) / duree;
             }
-            float fe = valeur(facteurEmissionService.findByCategorieAndTypeAndUnite(
+            float fe = valeur(facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                     FacteurEmissionParametre.MOBILIER, libelle, FacteurEmissionParametre.MOBILIER_.KG_CO2E_PAR_PRODUIT));
             return (fe * quantite / 1000f) / duree;
         } catch (RuntimeException e) {

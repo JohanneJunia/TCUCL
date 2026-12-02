@@ -36,11 +36,12 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
     @Override
     public MobiliteDomicileTravailResultatDto getMobiliteDomicileTravailResultat(Long ongletId) {
         MobiliteDomicileTravailOnglet mobiliteOnglet = mobiliteDomicileTravailOngletManager.getMobiliteDomicileTravailOngletById(ongletId);
+        int anneeBilan = mobiliteOnglet.getAnnee().getAnneeValeur();
         MobiliteDomicileTravailResultatDto mobiliteResultatDto = new MobiliteDomicileTravailResultatDto();
 
         Integer voitureThermiqueEtudiantKm = mobiliteOnglet.getVoitureThermiqueEtudiantKm();
         Integer voitureThermiqueSalarieKm = mobiliteOnglet.getVoitureThermiqueSalarieKm();
-        Float facteurEmissionVoitureThermique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVoitureThermique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.VOITURE_THERMIQUE)
                 .getFacteurEmission();
@@ -51,7 +52,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer voitureElectriqueEtudiantKm = mobiliteOnglet.getVoitureElectriqueEtudiantKm();
         Integer voitureElectriqueSalarieKm = mobiliteOnglet.getVoitureElectriqueSalarieKm();
-        Float facteurEmissionVoitureElectrique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVoitureElectrique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.VOITURE_ELECTRIQUE)
                 .getFacteurEmission();
@@ -62,7 +63,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer voitureHybrideEtudiantKm = mobiliteOnglet.getVoitureHybrideEtudiantKm();
         Integer voitureHybrideSalarieKm = mobiliteOnglet.getVoitureHybrideSalarieKm();
-        Float facteurEmissionVoitureHybride = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVoitureHybride = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.VOITURE_HYBRIDE)
                 .getFacteurEmission();
@@ -73,7 +74,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer motoEtudiantKm = mobiliteOnglet.getMotoEtudiantKm();
         Integer motoSalarieKm = mobiliteOnglet.getMotoSalarieKm();
-        Float facteurEmissionMoto = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionMoto = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.MOTO)
                 .getFacteurEmission();
@@ -84,7 +85,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer trainRegionalEtudiantKm = mobiliteOnglet.getTrainRegionalEtudiantKm();
         Integer trainRegionalSalarieKm = mobiliteOnglet.getTrainRegionalSalarieKm();
-        Float facteurEmissionTrainRegional = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionTrainRegional = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.TRAIN_REGIONAL)
                 .getFacteurEmission();
@@ -95,7 +96,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer busEtudiantKm = mobiliteOnglet.getBusEtudiantKm();
         Integer busSalarieKm = mobiliteOnglet.getBusSalarieKm();
-        Float facteurEmissionBus = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionBus = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.BUS)
                 .getFacteurEmission();
@@ -106,7 +107,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer metroTramwayEtudiantKm = mobiliteOnglet.getMetroTramwayEtudiantKm();
         Integer metroTramwaySalarieKm = mobiliteOnglet.getMetroTramwaySalarieKm();
-        Float facteurEmissionMetroTramway = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionMetroTramway = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.METRO_TRAMWAY)
                 .getFacteurEmission();
@@ -117,7 +118,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer veloEtudiantKm = mobiliteOnglet.getVeloEtudiantKm();
         Integer veloSalarieKm = mobiliteOnglet.getVeloSalarieKm();
-        Float facteurEmissionVelo = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVelo = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.VELO)
                 .getFacteurEmission();
@@ -128,7 +129,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer trottinetteElectriqueEtudiantKm = mobiliteOnglet.getTrottinetteElectriqueEtudiantKm();
         Integer trottinetteElectriqueSalarieKm = mobiliteOnglet.getTrottinetteElectriqueSalarieKm();
-        Float facteurEmissionTrotinetteElectrique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionTrotinetteElectrique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.TROTTINETTE_ELECTRIQUE)
                 .getFacteurEmission();
@@ -139,7 +140,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer veloElectriqueEtudiantKm = mobiliteOnglet.getVeloElectriqueEtudiantKm();
         Integer veloElectriqueSalarieKm = mobiliteOnglet.getVeloElectriqueSalarieKm();
-        Float facteurEmissionVeloElectrique = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionVeloElectrique = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.VELO_ELECTRIQUE)
                 .getFacteurEmission();
@@ -150,7 +151,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         Integer marcheAPiedEtudiantKm = mobiliteOnglet.getMarcheAPiedEtudiantKm();
         Integer marcheAPiedSalarieKm = mobiliteOnglet.getMarcheAPiedSalarieKm();
-        Float facteurEmissionMarcheAPied = facteurEmissionService.findByCategorieAndType(
+        Float facteurEmissionMarcheAPied = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL,
                         FacteurEmissionParametre.MOBILITE_DOMICILE_TRAVAIL_.MARCHE_A_PIED)
                 .getFacteurEmission();

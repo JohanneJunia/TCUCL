@@ -23,10 +23,10 @@
           <tr>
             <td><strong>Nombre de jours de déplacement (an)</strong></td>
             <td>
-              <input class="value-input" type="number" [(ngModel)]="nbJoursEtudiant" (blur)="updateData()" />
+              <input class="value-input" type="number" (ngModelChange)="nbJoursEtudiant = $event ?? 0" [ngModel]="nbJoursEtudiant" (blur)="updateData()" />
             </td>
             <td>
-              <input class="value-input" type="number" [(ngModel)]="nbJoursSalarie" (blur)="updateData()" />
+              <input class="value-input" type="number" (ngModelChange)="nbJoursSalarie = $event ?? 0" [ngModel]="nbJoursSalarie" (blur)="updateData()" />
             </td>
           </tr>
         </tbody>
@@ -44,7 +44,7 @@
             <td>{{ mode }}</td>
             <td *ngFor="let group of travelerGroups">
               <input type="number" class="value-input" [ngModel]="getValue(mode, group)"
-                (ngModelChange)="setValueTemp(mode, group, $event)" (blur)="applyValue(mode, group)" />
+                (ngModelChange)="setValueTemp(mode, group, ($event ?? 0))" (blur)="applyValue(mode, group)" />
             </td>
           </tr>
         </tbody>

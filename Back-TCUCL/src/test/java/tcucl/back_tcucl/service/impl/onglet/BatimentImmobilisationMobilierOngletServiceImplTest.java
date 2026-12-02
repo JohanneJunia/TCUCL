@@ -66,7 +66,7 @@ class BatimentImmobilisationMobilierOngletServiceImplTest {
     private void facteurBureaux(float valeur) {
         FacteurEmission fe = mock(FacteurEmission.class);
         when(fe.getFacteurEmission()).thenReturn(valeur);
-        when(facteurService.findByCategorieAndType(eq(FacteurEmissionParametre.BATIMENTS_BUREAUX), anyString()))
+        when(facteurService.findByCategorieAndType(eq(ANNEE), eq(FacteurEmissionParametre.BATIMENTS_BUREAUX), anyString()))
                 .thenReturn(fe);
     }
 

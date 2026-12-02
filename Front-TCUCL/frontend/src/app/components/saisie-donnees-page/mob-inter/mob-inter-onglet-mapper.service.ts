@@ -29,7 +29,9 @@ export class MobInterOngletMapperService {
       stagesEtudiantsAvion: v.stagesEtudiantsAvion ?? null,
       stagesEtudiantsTrain: v.stagesEtudiantsTrain ?? null,
       semestresEtudiantsAvion: v.semestresEtudiantsAvion ?? null,
+      formationContinueAvion: v.formationContinueAvion ?? null,
       semestresEtudiantsTrain: v.semestresEtudiantsTrain ?? null,
+      formationContinueTrain: v.formationContinueTrain ?? null,
       dateAjoutEnBase: v.dateAjoutEnBase ?? null,
     }));
 
@@ -63,7 +65,9 @@ export class MobInterOngletMapperService {
       stagesEtudiantsAvion: num(v.stagesEtudiantsAvion),
       stagesEtudiantsTrain: num(v.stagesEtudiantsTrain),
       semestresEtudiantsAvion: num(v.semestresEtudiantsAvion),
+      formationContinueAvion: num(v.formationContinueAvion),
       semestresEtudiantsTrain: num(v.semestresEtudiantsTrain),
+      formationContinueTrain: num(v.formationContinueTrain),
       dateAjoutEnBase: v.dateAjoutEnBase,
     };
   }

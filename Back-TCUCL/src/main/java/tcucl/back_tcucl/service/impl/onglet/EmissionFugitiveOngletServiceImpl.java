@@ -40,8 +40,14 @@ public class EmissionFugitiveOngletServiceImpl implements EmissionFugitiveOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterMachine(Long ongletId, MachineEmissionFugitiveDto machineEmissionFugitiveDto) {
-        emissionFugitiveOngletManager.ajouterMachine(ongletId, machineEmissionFugitiveDto);
+        var source = emissionFugitiveOngletManager.getEmissionFugitiveOngletById(ongletId).getAnnee();
+        for (var annee : source.getEntite().getAnnees()) {
+            if (annee.getAnneeValeur() >= source.getAnneeValeur()) {
+                emissionFugitiveOngletManager.ajouterMachine(annee.getEmissionFugitiveOnglet().getId(), machineEmissionFugitiveDto);
+            }
+        }
     }
 
     @Override
@@ -57,6 +63,7 @@ public class EmissionFugitiveOngletServiceImpl implements EmissionFugitiveOnglet
     @Override
     public EmissionFugitiveResultatDto getEmissionFugitiveResult(Long ongletId) {
         EmissionFugitiveOnglet emissionFugitiveOnglet = emissionFugitiveOngletManager.getEmissionFugitiveOngletById(ongletId);
+        int anneeBilan = emissionFugitiveOnglet.getAnnee().getAnneeValeur();
         List<MachineEmissionFugitive> machines = emissionFugitiveOnglet.getMachinesEmissionFugitive();
 
         Map<Long, Float> emissionsParMachine = machines.stream()
@@ -66,7 +73,7 @@ public class EmissionFugitiveOngletServiceImpl implements EmissionFugitiveOnglet
                             Float facteurEmission = 0f;
                             if (machine.getTypeFluide() != null && machine.getTypeFluide().getLibelle() != null) {
                                 try {
-                                    FacteurEmission fe = facteurEmissionService.findByCategorieAndType(
+                                    FacteurEmission fe = facteurEmissionService.findByCategorieAndType(anneeBilan,
                                             FacteurEmissionParametre.EMISSIONS_FUGITIVES,
                                             machine.getTypeFluide().getLibelle()
                                     );
@@ -90,7 +97,7 @@ public class EmissionFugitiveOngletServiceImpl implements EmissionFugitiveOnglet
                                     && machine.getTypeMachine().getLibelle() != null
                                     && !machine.getTypeMachine().getLibelle().isBlank()) {
                                 try {
-                                    FacteurEmission feTaux = facteurEmissionService.findByCategorieAndType(
+                                    FacteurEmission feTaux = facteurEmissionService.findByCategorieAndType(anneeBilan,
                                             FacteurEmissionParametre.EMISSIONS_FUGITIVES,
                                             machine.getTypeMachine().getLibelle()
                                     );

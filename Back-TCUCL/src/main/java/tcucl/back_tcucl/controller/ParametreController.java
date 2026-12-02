@@ -86,8 +86,8 @@ public class ParametreController {
 
     @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
     @PostMapping(REST_IMPORT_FACTEURS_EMISSION)
-    public ResponseEntity<?> importFacteurEmissionFromExcel(@RequestParam("file") MultipartFile file) {
-        facteurEmissionService.importFacteurEmissionFromExcel(file);
+    public ResponseEntity<?> importFacteurEmissionFromExcel(@RequestParam("file") MultipartFile file, @RequestParam("annee") int annee) {
+        facteurEmissionService.importFacteurEmissionFromExcel(file, annee);
         return ResponseEntity.ok(REST_MESSAGE_IMPORT_FACTEURS_EMISSION);
     }
 

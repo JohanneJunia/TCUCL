@@ -220,7 +220,7 @@ public class TrajectoireServiceImpl implements TrajectoireService {
         Map<String, Float> totals = buildTotalsFromSynthese(synth);
         skeleton.forEach(p -> {
             float val = totals.getOrDefault(p.getId(), 0f);
-            p.setEmissionsReference((int) Math.round(Math.max(0f, val)));
+            p.setEmissionsReference(Math.max(0f, val));
             int pct = reductionOverrides.getOrDefault(p.getId(), defaultReduction);
             p.setReductionBasePct(clampPct(pct));
         });
@@ -255,7 +255,7 @@ public class TrajectoireServiceImpl implements TrajectoireService {
         return new TrajectoireDto(entiteId, 2019, 2030, 32f, Boolean.FALSE, postes);
     }
 
-    private List<TrajectoirePosteDto> buildPosteSkeleton() {
+    static List<TrajectoirePosteDto> buildPosteSkeleton() {
         List<TrajectoirePosteDto> list = new ArrayList<>();
         list.add(new TrajectoirePosteDto("energie", "Énergie", 0, 0));
         list.add(new TrajectoirePosteDto("mobilite-dom-tram", "Déplacements domicile-travail", 0, 0));

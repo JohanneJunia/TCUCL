@@ -15,8 +15,8 @@ public class FacteurEmissionManagerImpl implements FacteurEmissionManager {
         this.facteurEmissionRepository = facteurEmissionRepository;
     }
     @Override
-    public void deleteAll(){
-        facteurEmissionRepository.deleteAll();
+    public void deleteByAnneeValidite(int annee){
+        facteurEmissionRepository.deleteByAnneeValidite(annee);
     }
 
     @Override
@@ -25,15 +25,15 @@ public class FacteurEmissionManagerImpl implements FacteurEmissionManager {
     }
 
     @Override
-    public FacteurEmission findByCategorieAndTypeAndUnite(String categorie, String type, String unite){
-        return facteurEmissionRepository.findByCategorieAndTypeAndUnite(categorie, type, unite)
+    public FacteurEmission findByCategorieAndTypeAndUnite(int annee, String categorie, String type, String unite){
+        return facteurEmissionRepository.findByCategorieAndTypeAndUnite(annee, categorie, type, unite)
                 .orElseThrow(() -> new NonTrouveGeneralCustomException("Ce facteur d'emission n'existe pas" +
                         " pour la categorie : " + categorie + ", le type : " + type + " et l'unité : " + unite));
     }
 
     @Override
-    public FacteurEmission findByCategorieAndType(String categorie, String type) {
-        return facteurEmissionRepository.findByCategorieAndType(categorie, type)
+    public FacteurEmission findByCategorieAndType(int annee, String categorie, String type) {
+        return facteurEmissionRepository.findByCategorieAndType(annee, categorie, type)
                 .orElseThrow(() -> new NonTrouveGeneralCustomException("Ce facteur d'emission n'existe pas" +
                         " pour la categorie : " + categorie + " et le type : " + type));
     }

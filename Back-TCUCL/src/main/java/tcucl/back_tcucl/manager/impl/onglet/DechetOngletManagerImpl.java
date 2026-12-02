@@ -104,6 +104,13 @@ public class DechetOngletManagerImpl implements DechetOngletManager {
                 textile.setQuantiteTonne(textileDto.getQuantiteTonne());
         }
 
+        if (dechetOngletDto.quantites != null) {
+            dechetOngletDto.quantites.forEach((code, tonnes) -> {
+                if (tonnes == null || !Double.isFinite(tonnes) || tonnes < 0)
+                    throw new IllegalArgumentException("Quantité de déchets invalide");
+                dechetOnglet.getQuantites().put(code, tonnes);
+            });
+        }
         dechetOngletRepository.save(dechetOnglet);
     }
 

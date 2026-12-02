@@ -30,7 +30,7 @@
           </label>
 
           <label>Surface (m²) :
-            <input type="number" [(ngModel)]="nouveauParking.nombreM2" />
+            <input type="number" (ngModelChange)="nouveauParking.nombreM2 = $event ?? 0" [ngModel]="nouveauParking.nombreM2" />
           </label>
 
           <label>Type de structure :
@@ -47,7 +47,7 @@
           </label>
 
           <label *ngIf="nouveauParking.emissionsGesConnues">Émissions de GES réelles (tCO₂e/an) :
-            <input type="number" [(ngModel)]="nouveauParking.emissionsGesReelles" />
+            <input type="number" (ngModelChange)="nouveauParking.emissionsGesReelles = $event ?? 0" [ngModel]="nouveauParking.emissionsGesReelles" />
           </label>
         </div>
 

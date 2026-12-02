@@ -44,7 +44,7 @@ export class ParamService {
 
   importerFichier(formData: FormData, headers: any) {
     return this.http.post(ApiEndpoints.Utilisateur.importerFichier(), formData, {
-      headers
+      responseType: 'text', headers
     });
   }
 }

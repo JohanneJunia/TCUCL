@@ -10,6 +10,12 @@ public class FacteurEmission {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private int anneeValidite;
+
+    public void setAnneeValidite(int anneeValidite) {
+        this.anneeValidite = anneeValidite;
+    }
+
     private String categorie;
 
     private String type;

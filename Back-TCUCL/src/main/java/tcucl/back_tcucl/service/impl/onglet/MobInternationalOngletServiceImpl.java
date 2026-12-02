@@ -72,6 +72,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
     @Override
     public MobInternationalResultatDto getMobInternationalResultat(Long OngletId) {
         MobInternationalOnglet onglet = mobInternationalOngletManager.getMobInternationalOngletById(OngletId);
+        int anneeBilan = onglet.getAnnee().getAnneeValeur();
         MobInternationalResultatDto resultat = new MobInternationalResultatDto();
 
         //Récupération de la liste de voyages
@@ -173,7 +174,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
 
 
             Float IDistanceMoyenneVolDOiseau = (float) voyage.getPays().getDistanceMoyenneVolOiseau();
-            Float JegesMoyenAvion = facteurEmissionService.findByCategorieAndType(
+            Float JegesMoyenAvion = facteurEmissionService.findByCategorieAndType(anneeBilan,
                     FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_AVION,
                     voyage.getPays().getLibelle()
             ).getFacteurEmission();
@@ -189,7 +190,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
             Float LegesMoyenTrainNombre = 0f;
             if (voyage.getPays().getIsAccessibleEnTrain()) {
                 try{
-                LegesMoyenTrainNombre = facteurEmissionService.findByCategorieAndType(
+                LegesMoyenTrainNombre = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_NOMBRE,
                         voyage.getPays().getLibelle()
                 ).getFacteurEmission();
@@ -203,7 +204,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
             Float MegesMoyenTrainDistance = 0f;
             if (voyage.getPays().getIsAccessibleEnTrain()) {
                 try {
-                    MegesMoyenTrainDistance = facteurEmissionService.findByCategorieAndType(
+                    MegesMoyenTrainDistance = facteurEmissionService.findByCategorieAndType(anneeBilan,
                             FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
                             voyage.getPays().getLibelle()
                     ).getFacteurEmission();
@@ -478,7 +479,8 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
     }
 
     @Override
-    public void importVoyagesFromExcel(Long ongletId, MultipartFile file, boolean modeAjout) {
+    @org.springframework.transaction.annotation.Transactional
+    public String importVoyagesFromExcel(Long ongletId, MultipartFile file, boolean modeAjout) {
 
         // Import de l'onglet
         MobInternationalOnglet mobInternationalOngletById = mobInternationalOngletManager.getMobInternationalOngletById(ongletId);
@@ -504,6 +506,8 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
             // Récupération de la première feuille
             Sheet sheet = workbook.getSheetAt(0);
 
+            int imported = 0;
+            var warnings = new java.util.ArrayList<String>();
             // itération sur les lignes de la feuille
             for (int i = 3; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
@@ -515,10 +519,11 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                 String nomPaysStr = getCellValueAsString(row.getCell(0));
                 EnumMobInternationale_Pays pays = EnumMobInternationale_Pays.fromLibelle(nomPaysStr);
                 if (pays == null) {
-                    System.err.println("Pays non reconnu : " + nomPaysStr);
+                    warnings.add("Ligne " + (i + 1) + " : pays inconnu " + nomPaysStr);
                     continue;
                 }
 
+                imported++;
                 //Récupération des valeurs des trajets pour la destination
                 Integer prosAvion = getCellValueAsInteger(row.getCell(5));
                 Integer stagesEtudiantsAvion = getCellValueAsInteger(row.getCell(3));
@@ -547,8 +552,10 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
 
                 // Si nous sommes en mode ajout  et que le pays existe déjà,
                 // on met à jour les valeurs en sommant l'excel et les valeurs en base
-                if (modeAjout && voyagesParPays.containsKey(pays)) {
+                if (voyagesParPays.containsKey(pays)) {
                     Voyage existing = voyagesParPays.get(pays);
+                    existing.setFormationContinueAvion(java.util.Objects.requireNonNullElse(existing.getFormationContinueAvion(), 0) + formationContinueAvion);
+                    existing.setFormationContinueTrain(java.util.Objects.requireNonNullElse(existing.getFormationContinueTrain(), 0) + formationContinueTrain);
                     existing.setProsAvion(existing.getProsAvion() + prosAvion);
                     existing.setProsTrain(existing.getProsTrain() + prosTrain);
                     existing.setStagesEtudiantsAvion(existing.getStagesEtudiantsAvion() + stagesEtudiantsAvion);
@@ -565,6 +572,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                 Voyage voyage = new Voyage(pays, prosAvion, prosTrain, stagesEtudiantsAvion, stagesEtudiantsTrain, semestresEtudiantsAvion, semestresEtudiantsTrain, formationContinueAvion, formationContinueTrain);
 
                 voyagesById.add(voyage);
+                voyagesParPays.put(pays, voyage);
             }
 
             // Check des contraintes de validation (s'il n'y a pas de valeurs train si la destination n'est pas accessible en train)
@@ -573,7 +581,9 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                 throw new ValidationCustomException(violations);
             }
 
+            if (imported == 0) throw new IllegalArgumentException("Aucune ligne importable. " + String.join("\n", warnings));
             mobInternationalOngletManager.save(mobInternationalOngletById);
+            return imported + " ligne(s) importée(s). " + String.join("\n", warnings);
 
         } catch (ValidationCustomException e) {
             throw e;
@@ -657,7 +667,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                 try {
                     yield Integer.parseInt(cell.getStringCellValue().trim());
                 } catch (NumberFormatException e) {
-                    yield 0;
+                    throw new IllegalArgumentException("Nombre invalide en " + cell.getAddress());
                 }
             }
             default -> 0;
@@ -668,7 +678,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
     private boolean isRowEmpty(Row row) {
         for (int i = 1; i < row.getLastCellNum(); i++) {
             Cell cell = row.getCell(i);
-            if (cell != null && cell.getCellType() == CellType.NUMERIC && cell.getCellType() != CellType.BLANK) {
+            if (cell != null && cell.getCellType() != CellType.BLANK && !cell.toString().isBlank()) {
                 return false;
             }
         }

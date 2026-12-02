@@ -62,6 +62,7 @@ public class ParkingVoirieOngletServiceImpl implements ParkingVoirieOngletServic
     @Override
     public ParkingVoirieResultatDto getParkingVoirieResult(Long ongletId) {
         ParkingVoirieOnglet parkingVoirieOnglet = parkingVoirieOngletManager.getParkingVoirieOngletById(ongletId);
+        int anneeBilan = parkingVoirieOnglet.getAnnee().getAnneeValeur();
         List<ParkingVoirie> parkingVoiries = parkingVoirieOnglet.getParkingVoirieList();
 
         Map<Long, Float> emissionsParParkingVoiries = parkingVoiries.stream()
@@ -70,11 +71,11 @@ public class ParkingVoirieOngletServiceImpl implements ParkingVoirieOngletServic
                         parkingVoirie -> {
                             FacteurEmission facteurEmission = null;
                             if (parkingVoirie.getType() == EnumParkingVoirie_Type.PARKING){
-                                facteurEmission = facteurEmissionService.findByCategorieAndType(
+                                facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan,
                                         FacteurEmissionParametre.PARKING_ET_VOIRIES_PARKING,
                                         parkingVoirie.getTypeStructure().toString());
                             } else if (parkingVoirie.getType() == EnumParkingVoirie_Type.VOIRIE){
-                                facteurEmission = facteurEmissionService.findByCategorieAndType(
+                                facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan,
                                         FacteurEmissionParametre.PARKING_ET_VOIRIES_VOIRIES,
                                         parkingVoirie.getTypeStructure().toString());
                             }

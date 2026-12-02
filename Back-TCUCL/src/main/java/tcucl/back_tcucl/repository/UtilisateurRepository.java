@@ -13,9 +13,11 @@ import java.util.Optional;
 @Repository
 public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> {
 
-    Boolean existsUtilisateurByEmail(String email);
+    @Query("select case when count(u) > 0 then true else false end from Utilisateur u where lower(trim(u.email)) = lower(trim(:email))")
+    Boolean existsUtilisateurByEmail(@Param("email") String email);
 
-    Optional<Utilisateur> findByEmail(String email);
+    @Query("select u from Utilisateur u where lower(trim(u.email)) = lower(trim(:email))")
+    Optional<Utilisateur> findByEmail(@Param("email") String email);
 
     Optional<Utilisateur> findById(Long id);
 
@@ -34,7 +36,7 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
             FROM Utilisateur u
             LEFT JOIN u.entite e
             LEFT JOIN e.notesPermanentes np
-            WHERE u.email = :utilisateurEmail
+            WHERE lower(trim(u.email)) = lower(trim(:utilisateurEmail))
             """)
     Optional<UtilisateurSecuriteDto> findUtilisateurSecurityDTOByEmail(@Param("utilisateurEmail") String utilisateurEmail);
 

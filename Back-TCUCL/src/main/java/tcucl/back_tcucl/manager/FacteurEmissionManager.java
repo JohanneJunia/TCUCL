@@ -4,10 +4,10 @@ import tcucl.back_tcucl.entity.facteurEmission.FacteurEmission;
 
 public interface FacteurEmissionManager {
 
-    void deleteAll();
+    void deleteByAnneeValidite(int annee);
 
     void save(FacteurEmission facteurEmission);
 
-    FacteurEmission findByCategorieAndTypeAndUnite(String categorie, String type, String unite);
-    FacteurEmission findByCategorieAndType(String categorie, String type);
+    FacteurEmission findByCategorieAndTypeAndUnite(int annee, String categorie, String type, String unite);
+    FacteurEmission findByCategorieAndType(int annee, String categorie, String type);
 }

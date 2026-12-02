@@ -13,9 +13,11 @@ import static tcucl.back_tcucl.controller.ControllerConstante.*;
 @RequestMapping(REST_API + REST_DECHET_ONGLET + REST_ONGLET_ID)
 public class DechetOngletController {
 
+    private final tcucl.back_tcucl.repository.CategorieDechetRepository categories;
     private final DechetOngletService dechetOngletService;
 
-    public DechetOngletController(DechetOngletService dechetOngletService) {
+    public DechetOngletController(DechetOngletService dechetOngletService, tcucl.back_tcucl.repository.CategorieDechetRepository categories) {
+        this.categories = categories;
         this.dechetOngletService = dechetOngletService;
     }
 
@@ -24,6 +26,7 @@ public class DechetOngletController {
     public ResponseEntity<?> getDechetOngletById(@PathVariable(value = "ongletId") Long ongletId) {
         DechetOnglet dechetOngletById = dechetOngletService.getDechetOngletById(ongletId);
         DechetOngletDto dechetOngletDto = new DechetOngletDto(dechetOngletById);
+        dechetOngletDto.categories = categories.findAll(org.springframework.data.domain.Sort.by("categorie", "traitement"));
         return ResponseEntity.ok(dechetOngletDto);
     }
 

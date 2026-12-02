@@ -157,17 +157,7 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
     }
 
     private List<String> getPostesLabels() {
-        return Arrays.asList(
-                "Énergie",
-                "Déplacements domicile-travail",
-                "Déplacements professionnels",
-                "Bâtiments et mobilier",
-                "Numérique",
-                "Achats et restauration",
-                "Déchets",
-                "Autres immobilisations",
-                "Émissions fugitives"
-        );
+        return TrajectoireServiceImpl.buildPosteSkeleton().stream().map(p -> p.getNom()).toList();
     }
 
     private Float computeObjectif(Integer year, Integer refYear, Integer targetYear, Float targetPct, Float baselineTotal) {
@@ -181,13 +171,14 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         List<String> postes = getPostesLabels();
         Map<String, Integer> reductions = trajectoire != null ? trajectoire.getPosteReductions() : Collections.emptyMap();
         List<Float> result = new ArrayList<>(postes.size());
-        for (String p : postes) {
+        for (var poste : TrajectoireServiceImpl.buildPosteSkeleton()) {
+            String p = poste.getNom();
             Float base = baselineParPoste.get(p);
             if (base == null || refYear == null || targetYear == null || targetYear.equals(refYear)) {
                 result.add(null);
                 continue;
             }
-            int pct = reductions.getOrDefault(normalizePosteId(p), trajectoire != null && trajectoire.getTargetPercentage() != null ? Math.round(trajectoire.getTargetPercentage()) : 0);
+            int pct = reductions.getOrDefault(poste.getId(), trajectoire != null && trajectoire.getTargetPercentage() != null ? Math.round(trajectoire.getTargetPercentage()) : 0);
             float target = base * (1f - (pct / 100f));
             float progress = (float) Math.min(1d, Math.max(0d, (year - refYear) / (double) (targetYear - refYear)));
             result.add(base - (base - target) * progress);
@@ -195,13 +186,6 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         return result;
     }
 
-    private String normalizePosteId(String libelle) {
-        return libelle.toLowerCase(Locale.ROOT)
-                .replace("é", "e").replace("è", "e").replace("ê", "e")
-                .replace("à", "a").replace("â", "a")
-                .replace("ç", "c")
-                .replaceAll("[^a-z0-9]+", "-");
-    }
 
     private Map<String, Float> extractPosteParUsager(SyntheseEGESResultatDto synth) {
         Map<String, Float> map = new LinkedHashMap<>();

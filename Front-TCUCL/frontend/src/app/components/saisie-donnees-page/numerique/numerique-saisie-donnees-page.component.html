@@ -23,13 +23,13 @@
 
         <div class="card" *ngIf="donneesCloudDisponibles">
           <label for="cloudTraffic">Trafic cloud (Go)</label>
-          <input id="cloudTraffic" type="number" [(ngModel)]="traficCloud" (blur)="updateData()"/>
+          <input id="cloudTraffic" type="number" (ngModelChange)="traficCloud = $event ?? 0" [ngModel]="traficCloud" (blur)="updateData()"/>
 
           <label for="tipUtilisateur">TIP utilisateur</label>
-          <input id="tipUtilisateur" type="number" [(ngModel)]="tipUtilisateur" (blur)="updateData()"/>
+          <input id="tipUtilisateur" type="number" (ngModelChange)="tipUtilisateur = $event ?? 0" [ngModel]="tipUtilisateur" (blur)="updateData()"/>
 
           <label for="partTrafic">Part trafic France / Étranger (Valeur comprise entre 0 et 1)</label>
-          <input id="partTrafic" type="number" [(ngModel)]="partTraficFranceEtranger" (blur)="updateData()"/>
+          <input id="partTrafic" type="number" (ngModelChange)="partTraficFranceEtranger = $event ?? 0" [ngModel]="partTraficFranceEtranger" (blur)="updateData()"/>
         </div>
 
         <hr/>
@@ -46,10 +46,10 @@
             </select>
 
             <label>Quantité</label>
-            <input type="number" [(ngModel)]="nouvelEquipement.nombre"/>
+            <input type="number" (ngModelChange)="nouvelEquipement.nombre = $event ?? 0" [ngModel]="nouvelEquipement.nombre"/>
 
             <label>Durée d’amortissement (années)</label>
-            <input type="number" [(ngModel)]="nouvelEquipement.dureeAmortissement"/>
+            <input type="number" (ngModelChange)="nouvelEquipement.dureeAmortissement = $event ?? 0" [ngModel]="nouvelEquipement.dureeAmortissement"/>
 
             <label>Émissions de GES connues ?</label>
             <select [(ngModel)]="nouvelEquipement.emissionsGesPrecisesConnues">
@@ -59,7 +59,7 @@
 
             <label *ngIf="nouvelEquipement.emissionsGesPrecisesConnues">Émissions de GES réelles (kgCO₂e/équipement)</label>
             <input *ngIf="nouvelEquipement.emissionsGesPrecisesConnues" type="number"
-                   [(ngModel)]="nouvelEquipement.emissionsReellesParProduitKgCO2e"/>
+                   (ngModelChange)="nouvelEquipement.emissionsReellesParProduitKgCO2e = $event ?? 0" [ngModel]="nouvelEquipement.emissionsReellesParProduitKgCO2e"/>
           </div>
 
           <button type="button" (click)="ajouterEquipement()">Ajouter cet équipement</button>

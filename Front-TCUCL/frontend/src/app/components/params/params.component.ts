@@ -301,6 +301,7 @@ export class ParamsComponent {
     this.router.navigate(['/dashboard']);
   }
 
+  anneeFacteurs = new Date().getFullYear();
   selectedFile: File | null = null;
 
   onFileSelected(event: Event): void {
@@ -317,6 +318,7 @@ export class ParamsComponent {
     }
 
     const formData = new FormData();
+    formData.append('annee', String(this.anneeFacteurs));
     formData.append('file', this.selectedFile);
 
     const headers = {

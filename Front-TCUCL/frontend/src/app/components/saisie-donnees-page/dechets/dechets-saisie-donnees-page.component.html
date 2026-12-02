@@ -26,7 +26,7 @@
             <input
               type="number"
               class="value-input"
-              [(ngModel)]="item.quantiteTonne"
+              (ngModelChange)="item.quantiteTonne = $event ?? 0" [ngModel]="item.quantiteTonne"
               min="0"
               (blur)="updateData()"
             />
@@ -48,11 +48,18 @@
           </td>
 
         </tr>
+        <tr *ngFor="let c of categories">
+          <td>{{ c.categorie }}</td>
+          <td><input type="number" min="0" step="any" class="value-input" (ngModelChange)="quantites[c.code] = $event ?? 0" [ngModel]="quantites[c.code]" (blur)="updateData()" /></td>
+          <td>{{ c.traitement }}</td>
+        </tr>
         </tbody>
       </table>
     </div>
     <div class="right-panel">
       <h2>Résultats des émissions GES</h2>
+      <p *ngIf="erreurCalcul" role="alert">Calcul indisponible. Vérifiez les facteurs produit et évité des catégories renseignées.</p>
+      <ng-container *ngIf="!erreurCalcul">
       <div class="total-highlight">
         <span class="total-label">Total des émissions Déchets</span>
         <span class="total-value">{{ (resultat?.totalProduit ?? 0) | number:'1.2-2' }} tCO₂e</span>
@@ -78,6 +85,7 @@
         </tr>
         </tbody>
       </table>
+      </ng-container>
     </div>
   </div>
   <app-save-footer [path]="ONGLET_KEYS.Dechets" (estTermineChange)="onEstTermineChange($event)"></app-save-footer>

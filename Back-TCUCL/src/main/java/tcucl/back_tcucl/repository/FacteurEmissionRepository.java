@@ -9,7 +9,11 @@ import java.util.Optional;
 @Repository
 public interface FacteurEmissionRepository extends JpaRepository<FacteurEmission, Long> {
 
-    Optional<FacteurEmission> findByCategorieAndTypeAndUnite(String categorie, String type, String unite);
-    Optional<FacteurEmission> findByCategorieAndType(String categorie, String type);
+    @org.springframework.data.jpa.repository.Query("select f from FacteurEmission f where f.anneeValidite = (select max(v.anneeValidite) from FacteurEmission v where v.anneeValidite <= ?1) and f.categorie = ?2 and f.type = ?3 and f.unite = ?4")
+    Optional<FacteurEmission> findByCategorieAndTypeAndUnite(int annee, String categorie, String type, String unite);
+    @org.springframework.data.jpa.repository.Query("select f from FacteurEmission f where f.anneeValidite = (select max(v.anneeValidite) from FacteurEmission v where v.anneeValidite <= ?1) and f.categorie = ?2 and f.type = ?3")
+    Optional<FacteurEmission> findByCategorieAndType(int annee, String categorie, String type);
+
+    void deleteByAnneeValidite(int annee);
 
 }

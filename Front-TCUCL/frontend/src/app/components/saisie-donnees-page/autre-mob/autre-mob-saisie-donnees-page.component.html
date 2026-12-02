@@ -34,7 +34,7 @@
                 type="number"
                 class="value-input"
                 [ngModel]="getValue(mode, group, 'distanceKm')"
-                (ngModelChange)="setValueTemp(mode, group, 'distanceKm', $event)"
+                (ngModelChange)="setValueTemp(mode, group, 'distanceKm', ($event ?? 0))"
                 (blur)="applyValue(mode, group, 'distanceKm')"
               />
             </td>
@@ -43,7 +43,7 @@
                 type="number"
                 class="value-input"
                 [ngModel]="getValue(mode, group, 'oneWayTrips')"
-                (ngModelChange)="setValueTemp(mode, group, 'oneWayTrips', $event)"
+                (ngModelChange)="setValueTemp(mode, group, 'oneWayTrips', ($event ?? 0))"
                 (blur)="applyValue(mode, group, 'oneWayTrips')"
               />
             </td>
