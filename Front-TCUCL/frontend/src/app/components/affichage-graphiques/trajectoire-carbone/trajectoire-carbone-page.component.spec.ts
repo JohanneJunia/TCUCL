@@ -23,12 +23,12 @@ describe('TrajectoireCarbonePageComponent — droits de modification (ticket 28)
     entiteId: ENTITE_UTILISATEUR, referenceYear: 2019, targetYear: 2030, targetPercentage: 32, lockGlobal: false, postesReglages: [],
   };
 
-  async function creer(superAdmin: boolean) {
+  async function creer(superAdmin: boolean, admin = false) {
     trajectoire = jasmine.createSpyObj<TrajectoireService>('TrajectoireService', ['get', 'getPostesDefaults', 'upsert', 'propagateGlobal']);
     trajectoire.get.and.returnValue(of({ real: trajectoireEnBase, mock: null, warnings: [] }));
     trajectoire.getPostesDefaults.and.returnValue(of([
-      { id: 'energie', nom: 'Énergie', emissionsReference: 100, reductionBasePct: 30 },
-      { id: 'batiments', nom: 'Bâtiments', emissionsReference: 50, reductionBasePct: 40 },
+      { id: 'energie', nom: 'Énergie', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+      { id: 'batiments', nom: 'Bâtiments', emissionsReference: 50, emissionsReferenceParUsager: 100, effectifTotal: 500, reductionBasePct: 40 },
     ]));
     trajectoire.upsert.and.callFake((_id: number, dto: Trajectoire) => of(dto));
     trajectoire.propagateGlobal.and.returnValue(of(void 0));
@@ -45,7 +45,12 @@ describe('TrajectoireCarbonePageComponent — droits de modification (ticket 28)
         { provide: AuthService, useValue: { getToken: () => 'jeton' } },
         {
           provide: UserService,
-          useValue: { isSuperAdmin: () => superAdmin, entite: () => 'Etablissement A', entiteId: () => ENTITE_UTILISATEUR },
+          useValue: {
+            isSuperAdmin: () => superAdmin,
+            isAdmin: () => admin && !superAdmin,
+            entite: () => 'Etablissement A',
+            entiteId: () => ENTITE_UTILISATEUR
+          },
         },
       ],
     }).compileComponents();
@@ -59,12 +64,12 @@ describe('TrajectoireCarbonePageComponent — droits de modification (ticket 28)
     fixture.detectChanges();
   }
 
-  describe('administrateur d’établissement (non superadmin)', () => {
-    beforeEach(async () => creer(false));
+  describe('utilisateur standard (non admin)', () => {
+    beforeEach(async () => creer(false, false));
 
     it('est en consultation seule', () => {
       expect(component.canEdit).toBeFalse();
-      expect(fixture.nativeElement.textContent).toContain('Consultation (non super admin)');
+      expect(fixture.nativeElement.textContent).toContain('Consultation (lecture seule)');
     });
 
     it('ne charge que la trajectoire de son propre établissement', () => {
@@ -136,6 +141,140 @@ describe('TrajectoireCarbonePageComponent — droits de modification (ticket 28)
       component.onReductionInput({ target: { value: '50' } } as unknown as Event);
 
       expect(trajectoire.upsert).toHaveBeenCalledOnceWith(3, jasmine.objectContaining({ entiteId: 3, targetPercentage: 50 }));
+    });
+  });
+
+  describe('administrateur d’établissement (admin d’entité)', () => {
+    beforeEach(async () => creer(false, true));
+
+    it('peut modifier uniquement la trajectoire de son propre établissement', () => {
+      expect(component.canEdit).toBeTrue();
+      expect(trajectoire.get).toHaveBeenCalledWith(ENTITE_UTILISATEUR);
+      expect(params.getAllEntiteNomId).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('#entiteSelect')).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('Consultation');
+    });
+
+    it('enregistre les modifications pour son entité et ne peut pas propager au global', () => {
+      component.onReductionInput({ target: { value: '42' } } as unknown as Event);
+
+      expect(component.reduction).toBe(42);
+      expect(trajectoire.upsert).toHaveBeenCalledOnceWith(
+        ENTITE_UTILISATEUR,
+        jasmine.objectContaining({ entiteId: ENTITE_UTILISATEUR, targetPercentage: 42 })
+      );
+
+      component.propagateGlobal();
+      expect(trajectoire.propagateGlobal).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('affichage absolue / relative (par usager)', () => {
+    beforeEach(async () => creer(false));
+
+    it('affiche les valeurs absolues et le total par défaut', () => {
+      expect(component.isRelativeMode).toBeFalse();
+      expect(component.unitLabel).toBe('tCO₂e');
+      expect(component.tableRows[0].values[0]).toBe(100);
+      expect(component.tableRows[1].values[0]).toBe(50);
+      expect(component.totalRow.values[0]).toBe(150);
+    });
+
+    it('bascule en valeur relative par usager (postes et total)', () => {
+      component.setDisplayMode('relative');
+      fixture.detectChanges();
+
+      expect(component.isRelativeMode).toBeTrue();
+      expect(component.unitLabel).toBe('kgCO₂e/usager');
+      expect(component.tableRows[0].values[0]).toBe(200);
+      expect(component.tableRows[1].values[0]).toBe(100);
+      expect(component.totalRow.values[0]).toBe(300);
+    });
+
+    it('reste en absolue avec avertissement si les effectifs ne sont pas renseignés', () => {
+      trajectoire.getPostesDefaults.and.returnValue(of([
+        { id: 'energie', nom: 'Énergie', emissionsReference: 100, emissionsReferenceParUsager: null, effectifTotal: 0, reductionBasePct: 30 },
+      ]));
+      component.ngOnInit();
+      component.setDisplayMode('relative');
+      fixture.detectChanges();
+
+      expect(component.hasRelativeData).toBeFalse();
+      expect(component.isRelativeMode).toBeFalse();
+      expect(component.tableRows[0].values[0]).toBe(100);
+      expect(fixture.nativeElement.textContent).toContain('Affichage relatif indisponible');
+    });
+
+    it('permet le mode relatif avec les données factices même sans effectifs réels', () => {
+      trajectoire.getPostesDefaults.and.returnValue(of([
+        { id: 'energie', nom: 'Énergie', emissionsReference: 100, emissionsReferenceParUsager: null, effectifTotal: null, reductionBasePct: 30 },
+      ]));
+      component.ngOnInit();
+      component.onToggleMock(true);
+      component.setDisplayMode('relative');
+      fixture.detectChanges();
+
+      expect(component.hasRelativeData).toBeTrue();
+      expect(component.isRelativeMode).toBeTrue();
+      expect(component.tableRows[0].values[0]).toBe(20); // (100 * 1000) / 5000
+    });
+  });
+
+  describe('curseur de baisse globale', () => {
+    beforeEach(async () => creer(true));
+
+    it('met à jour le tableau et le total même lorsque lockGlobal est désactivé', () => {
+      component.lockGlobal = false;
+      component.onReductionInput({ target: { value: '60' } } as unknown as Event);
+
+      expect(component.overallDropBetweenPct).toBe(-60);
+      expect(component.totalRow.dropBetweenPct).toBe(-60);
+    });
+  });
+
+  describe('verrouillage individuel des postes', () => {
+    beforeEach(async () => creer(true));
+
+    it('laisse un poste verrouillé inchangé et rééquilibre les autres postes non verrouillés', () => {
+      trajectoire.getPostesDefaults.and.returnValue(of([
+        { id: 'energie', nom: 'Énergie', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+        { id: 'batiments', nom: 'Bâtiments', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+        { id: 'numerique', nom: 'Numérique', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+      ]));
+      component.ngOnInit();
+      component.reduction = 30;
+      component.lockGlobal = true;
+      component.togglePosteLock('energie');
+
+      // On monte batiments à 50% -> numerique doit descendre à 10% (energie reste à 30%)
+      const batiments = component.postes.find(p => p.id === 'batiments')!;
+      batiments.reductionBasePct = 50;
+      component.onPosteReductionChange('batiments');
+
+      expect(component.postes.find(p => p.id === 'energie')!.reductionBasePct).toBe(30);
+      expect(batiments.reductionBasePct).toBe(50);
+      expect(component.postes.find(p => p.id === 'numerique')!.reductionBasePct).toBeCloseTo(10, 2);
+    });
+
+    it('borne le mouvement d’un poste quand les autres postes verrouillés limitent la marge de manœuvre', () => {
+      trajectoire.getPostesDefaults.and.returnValue(of([
+        { id: 'energie', nom: 'Énergie', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+        { id: 'batiments', nom: 'Bâtiments', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+        { id: 'numerique', nom: 'Numérique', emissionsReference: 100, emissionsReferenceParUsager: 200, effectifTotal: 500, reductionBasePct: 30 },
+      ]));
+      component.ngOnInit();
+      component.reduction = 30;
+      component.lockGlobal = true;
+      component.togglePosteLock('energie'); // energie bloqué à 30% -> batiments + numerique doivent totaliser 60%
+
+      // batiments essaie d'aller à 80% (> max faisable de 60% car numerique >= 0%)
+      const batiments = component.postes.find(p => p.id === 'batiments')!;
+      batiments.reductionBasePct = 80;
+      component.onPosteReductionChange('batiments');
+
+      expect(component.postes.find(p => p.id === 'energie')!.reductionBasePct).toBe(30);
+      expect(batiments.reductionBasePct).toBeCloseTo(60, 2);
+      expect(component.postes.find(p => p.id === 'numerique')!.reductionBasePct).toBeCloseTo(0, 2);
     });
   });
 });

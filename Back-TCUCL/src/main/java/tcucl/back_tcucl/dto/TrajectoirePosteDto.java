@@ -4,6 +4,8 @@ public class TrajectoirePosteDto {
     private String id;
     private String nom;
     private float emissionsReference;
+    private Float emissionsReferenceParUsager;
+    private Integer effectifTotal;
     private int reductionBasePct;
 
     public TrajectoirePosteDto() {}
@@ -23,6 +25,12 @@ public class TrajectoirePosteDto {
 
     public float getEmissionsReference() { return emissionsReference; }
     public void setEmissionsReference(float emissionsReference) { this.emissionsReference = emissionsReference; }
+
+    public Float getEmissionsReferenceParUsager() { return emissionsReferenceParUsager; }
+    public void setEmissionsReferenceParUsager(Float emissionsReferenceParUsager) { this.emissionsReferenceParUsager = emissionsReferenceParUsager; }
+
+    public Integer getEffectifTotal() { return effectifTotal; }
+    public void setEffectifTotal(Integer effectifTotal) { this.effectifTotal = effectifTotal; }
 
     public int getReductionBasePct() { return reductionBasePct; }
     public void setReductionBasePct(int reductionBasePct) { this.reductionBasePct = reductionBasePct; }

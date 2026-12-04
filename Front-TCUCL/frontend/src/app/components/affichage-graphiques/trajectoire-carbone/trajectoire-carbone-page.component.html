@@ -21,11 +21,29 @@
       <ng-template #entiteTag>
         <span *ngIf="entiteName" class="tag" style="background:#eef3ff; color:#2c3e50;">Entité : {{ entiteName }}</span>
       </ng-template>
-      <span *ngIf="!canEdit" class="tag" style="background:#f2dede; color:#a94442;">Consultation (non super admin)</span>
+      <span *ngIf="!canEdit" class="tag" style="background:#f2dede; color:#a94442;">Consultation (lecture seule)</span>
       <label class="toggle" style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" [ngModel]="useMockData" (ngModelChange)="onToggleMock($event)" />
         <span>Utiliser les données factices</span>
       </label>
+      <div class="mode-toggle" role="group" aria-label="Mode d'affichage des valeurs">
+        <button
+          type="button"
+          class="mode-toggle__btn"
+          [class.active]="!isRelativeMode"
+          [attr.aria-pressed]="!isRelativeMode"
+          (click)="setDisplayMode('absolue')">
+          Absolue (tCO₂e)
+        </button>
+        <button
+          type="button"
+          class="mode-toggle__btn"
+          [class.active]="isRelativeMode"
+          [attr.aria-pressed]="isRelativeMode"
+          (click)="setDisplayMode('relative')">
+          Relative (kgCO₂e/usager)
+        </button>
+      </div>
     </div>
 
     <aside class="wish-card">
@@ -36,6 +54,10 @@
 
   <div *ngIf="warnings.length" class="alert info" style="margin:12px 0;">
     <div *ngFor="let w of warnings">{{ w }}</div>
+  </div>
+
+  <div *ngIf="displayMode === 'relative' && !hasRelativeData" class="alert info" style="margin:12px 0;">
+    Affichage relatif indisponible : aucun effectif (étudiants + salariés) renseigné pour l'année de référence. Affichage en valeur absolue.
   </div>
 
   <!-- Filtres -->
@@ -65,25 +87,38 @@
 
   <!-- Tableau -->
   <section class="panel">
-    <h2 class="panel__title">Tableau des valeurs</h2>
-    <div class="table-container">
+    <div class="panel__header">
+      <h2 id="table-title" class="panel__title">Tableau des valeurs ({{ unitLabel }})</h2>
+      <span *ngIf="effectifTotal && effectifTotal > 0" class="unit-badge">
+        Usagers : {{ effectifTotal | number:'1.0-0' }}
+      </span>
+    </div>
+    <div class="table-container" tabindex="0" role="region" aria-labelledby="table-title">
       <table>
         <thead>
           <tr>
-            <th class="sticky">Poste</th>
-            <th *ngFor="let y of years">{{ y }}</th>
-            <th>Baisse entre {{ startYear }} et {{ endYear }}</th>
-            <th>Baisse annuelle requise</th>
+            <th scope="col" class="sticky">Poste</th>
+            <th scope="col" *ngFor="let y of years">{{ y }}</th>
+            <th scope="col">Baisse entre {{ startYear }} et {{ endYear }}</th>
+            <th scope="col">Baisse annuelle requise</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let row of tableRows">
-            <td class="sticky">{{ row.label }}</td>
-            <td *ngFor="let v of row.values" class="num">{{ v }}</td>
+            <th scope="row" class="sticky">{{ row.label }}</th>
+            <td *ngFor="let v of row.values" class="num">{{ v | number:'1.0-2' }}</td>
             <td class="num">{{ row.dropBetweenPct }}%</td>
             <td class="num">{{ row.annualRequiredPct }}%</td>
           </tr>
         </tbody>
+        <tfoot>
+          <tr class="total-row">
+            <th scope="row" class="sticky">{{ totalRow.label }}</th>
+            <td *ngFor="let v of totalRow.values" class="num">{{ v | number:'1.0-2' }}</td>
+            <td class="num">{{ totalRow.dropBetweenPct }}%</td>
+            <td class="num">{{ totalRow.annualRequiredPct }}%</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   </section>
@@ -117,24 +152,40 @@
 
         <button class="btn btn-secondary" (click)="resetPostes()" [disabled]="!canEdit">↺ Réinitialiser les postes</button>
       </div>
+      <div *ngIf="lockGlobal && unlockedPostesCount <= 1" class="alert info" style="margin-top:0.5rem;">
+        Marge de manœuvre nulle : déverrouillez au moins un autre poste pour pouvoir ajuster les curseurs tout en conservant l’objectif global.
+      </div>
     </div>
 
     <div class="advanced-grid">
-      <div class="poste-card" *ngFor="let p of postes">
+      <div class="poste-card" *ngFor="let p of postes" [class.poste-card--locked]="p.locked">
         <div class="poste-card__head">
           <span class="poste-name">{{ p.nom }}</span>
-          <span class="poste-badge">{{ p.reductionBasePct | number:'1.0-0' }}%</span>
+          <div class="poste-card__actions">
+            <button
+              type="button"
+              class="poste-lock-btn"
+              [class.locked]="p.locked"
+              [attr.aria-pressed]="!!p.locked"
+              [attr.aria-label]="(p.locked ? 'Déverrouiller ' : 'Verrouiller ') + p.nom"
+              [title]="p.locked ? 'Déverrouiller ce poste' : 'Verrouiller ce poste'"
+              (click)="togglePosteLock(p.id)"
+              [disabled]="!canEdit">
+              {{ p.locked ? '🔒' : '🔓' }}
+            </button>
+            <span class="poste-badge">{{ p.reductionBasePct | number:'1.0-0' }}%</span>
+          </div>
         </div>
          <input type="range" min="0" max="100"
            [(ngModel)]="p.reductionBasePct"
-           (input)="onPosteReductionChange(p.id)" [disabled]="!canEdit" />
+           (input)="onPosteReductionChange(p.id)" [disabled]="!canEdit || !!p.locked" />
       </div>
     </div>
   </section>
 
   <!-- Graphique -->
   <section class="panel">
-    <h2 class="panel__title">Graphique de trajectoire</h2>
+    <h2 class="panel__title">Graphique de trajectoire ({{ unitLabel }})</h2>
     <div class="chart-wrap">
       <canvas id="trajectory-chart"></canvas>
     </div>

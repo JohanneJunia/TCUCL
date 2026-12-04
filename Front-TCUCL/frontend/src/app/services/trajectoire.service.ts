@@ -11,6 +11,15 @@ export interface TrajectoireResponse {
   warnings?: string[];
 }
 
+export interface TrajectoirePosteDefault {
+  id: string;
+  nom: string;
+  emissionsReference: number;
+  reductionBasePct: number;
+  emissionsReferenceParUsager?: number | null;
+  effectifTotal?: number | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TrajectoireService {
   constructor(private http: HttpClient, private auth: AuthService) {}
@@ -35,10 +44,9 @@ export class TrajectoireService {
     return this.http.post<void>(ApiEndpoints.Trajectoire.propagateGlobal(), {}, { headers: this.headers() });
   }
 
-  getPostesDefaults(entiteId: number): Observable<Array<{ id: string; nom: string; emissionsReference: number; reductionBasePct: number }>> {
-    return this.http.get<Array<{ id: string; nom: string; emissionsReference: number; reductionBasePct: number }>>(
-      ApiEndpoints.Trajectoire.getPostesDefaults(entiteId),
-      { headers: this.headers() }
-    );
+  getPostesDefaults(entiteId: number, referenceYear?: number): Observable<TrajectoirePosteDefault[]> {
+    const baseUrl = ApiEndpoints.Trajectoire.getPostesDefaults(entiteId);
+    const url = referenceYear != null ? `${baseUrl}?referenceYear=${encodeURIComponent(referenceYear)}` : baseUrl;
+    return this.http.get<TrajectoirePosteDefault[]>(url, { headers: this.headers() });
   }
 }

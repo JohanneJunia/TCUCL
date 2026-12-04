@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tcucl.back_tcucl.dto.SyntheseConsolideeDto;
 import tcucl.back_tcucl.dto.SyntheseEGESResultatDto;
 import tcucl.back_tcucl.dto.TrajectoireDto;
 import tcucl.back_tcucl.dto.TrajectoirePosteDto;
@@ -173,6 +174,12 @@ public class TrajectoireServiceImpl implements TrajectoireService {
     @Override
     @Transactional(readOnly = true)
     public java.util.List<TrajectoirePosteDto> getPostesDefaults(Long entiteId) {
+        return getPostesDefaults(entiteId, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<TrajectoirePosteDto> getPostesDefaults(Long entiteId, Integer overrideReferenceYear) {
         Trajectoire scopeTrajectoire = null;
         if (entiteId != null && entiteId != 0L) {
             scopeTrajectoire = trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(entiteId).orElse(null);
@@ -184,7 +191,9 @@ public class TrajectoireServiceImpl implements TrajectoireService {
             scopeTrajectoire = trajectoireRepository.findFirstByEntiteIsNullOrderByIdDesc().orElse(null);
         }
 
-        Integer referenceYear = scopeTrajectoire != null ? scopeTrajectoire.getReferenceYear() : null;
+        Integer referenceYear = overrideReferenceYear != null
+                ? overrideReferenceYear
+                : (scopeTrajectoire != null ? scopeTrajectoire.getReferenceYear() : null);
         List<Annee> annees = (entiteId != null && entiteId != 0L) ? anneeRepository.findByEntiteId(entiteId) : Collections.emptyList();
         SortedSet<Integer> years = new TreeSet<>();
         annees.forEach(a -> years.add(a.getAnneeValeur()));
@@ -198,6 +207,19 @@ public class TrajectoireServiceImpl implements TrajectoireService {
                 synth = syntheseEGESService.getSyntheseEGESResultat(entiteId, referenceYear);
             } catch (Exception ex) {
                 log.warn("[Trajectoire] Impossible de charger la synthèse {} pour l'entité {}: {}", referenceYear, entiteId, ex.getMessage());
+            }
+        } else if (referenceYear != null && entiteId != null && entiteId == 0L) {
+            try {
+                SyntheseConsolideeDto consolide = syntheseEGESService.getSyntheseConsolidee(referenceYear);
+                if (consolide != null && consolide.getTotalParPoste() != null) {
+                    boolean hasEmissions = consolide.getBilanCarboneTotalConsolide() != null && consolide.getBilanCarboneTotalConsolide() > 0;
+                    boolean hasEffectif = consolide.getEffectifTotalConsolide() != null && consolide.getEffectifTotalConsolide() > 0;
+                    if (hasEmissions || hasEffectif) {
+                        synth = consolide.getTotalParPoste();
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("[Trajectoire] Impossible de charger la synthèse consolidée {}: {}", referenceYear, ex.getMessage());
             }
         }
 
@@ -218,9 +240,16 @@ public class TrajectoireServiceImpl implements TrajectoireService {
         }
 
         Map<String, Float> totals = buildTotalsFromSynthese(synth);
+        Integer effectifTotal = synth.getEffectifTotal();
         skeleton.forEach(p -> {
-            float val = totals.getOrDefault(p.getId(), 0f);
-            p.setEmissionsReference(Math.max(0f, val));
+            float val = Math.max(0f, totals.getOrDefault(p.getId(), 0f));
+            p.setEmissionsReference(val);
+            p.setEffectifTotal(effectifTotal);
+            if (effectifTotal != null && effectifTotal > 0) {
+                p.setEmissionsReferenceParUsager((val * 1000f) / effectifTotal);
+            } else {
+                p.setEmissionsReferenceParUsager(null);
+            }
             int pct = reductionOverrides.getOrDefault(p.getId(), defaultReduction);
             p.setReductionBasePct(clampPct(pct));
         });

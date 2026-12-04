@@ -9,5 +9,6 @@ public interface TrajectoireService {
     TrajectoireResponseDto getByEntiteId(Long entiteId);
     TrajectoireDto upsert(Long entiteId, TrajectoireDto dto);
     List<TrajectoirePosteDto> getPostesDefaults(Long entiteId);
+    List<TrajectoirePosteDto> getPostesDefaults(Long entiteId, Integer referenceYear);
     void propagateGlobalToAll();
 }

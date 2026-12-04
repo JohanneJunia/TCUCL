@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.validation.annotation.Validated;
 import tcucl.back_tcucl.dto.TrajectoireDto;
 import tcucl.back_tcucl.service.TrajectoireService;
@@ -44,7 +45,7 @@ public class TrajectoireController {
         return ResponseEntity.ok().build();
     }
 
-    @PreAuthorize("hasAuthority('ROLE_SUPERADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_SUPERADMIN') or hasAuthority('ROLE_ADMIN_' + #entiteId)")
     @PutMapping(REST_ENTITE_ID)
     public ResponseEntity<TrajectoireDto> upsert(
             @PathVariable("entiteId") Long entiteId,
@@ -79,7 +80,10 @@ public class TrajectoireController {
 
     @PreAuthorize("hasAuthority('ROLE_SUPERADMIN') or hasAuthority('ROLE_ENTITE_' + #entiteId)")
     @GetMapping(REST_ENTITE_ID + "/postes-defaults")
-    public ResponseEntity<List<TrajectoirePosteDto>> getPostesDefaults(@PathVariable("entiteId") Long entiteId) {
-        return ResponseEntity.ok(trajectoireService.getPostesDefaults(entiteId));
+    public ResponseEntity<List<TrajectoirePosteDto>> getPostesDefaults(
+            @PathVariable("entiteId") Long entiteId,
+            @RequestParam(value = "referenceYear", required = false) Integer referenceYear
+    ) {
+        return ResponseEntity.ok(trajectoireService.getPostesDefaults(entiteId, referenceYear));
     }
 }

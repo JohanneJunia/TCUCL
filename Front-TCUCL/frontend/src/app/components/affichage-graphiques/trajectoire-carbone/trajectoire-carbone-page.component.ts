@@ -15,7 +15,10 @@ interface PosteEmission {
   id: string;
   nom: string;
   emissionsReference: number;
+  emissionsReferenceParUsager?: number | null;
+  effectifTotal?: number | null;
   reductionBasePct: number; // réglage poste par poste (modifiable en mode avancé)
+  locked?: boolean;
 }
 interface TableRow {
   label: string;
@@ -76,6 +79,14 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   private persistedPosteReglages: TrajectoirePosteReglage[] | null = null;
   years: number[] = [];
   tableRows: TableRow[] = [];
+  totalRow: TableRow = { label: 'Total', values: [], dropBetweenPct: 0, annualRequiredPct: 0 };
+
+  // Mode d'affichage : absolue (tCO2e) ou relative (kgCO2e/usager)
+  displayMode: 'absolue' | 'relative' = 'absolue';
+  effectifTotal: number | null = null;
+  private realEffectifTotal: number | null = null;
+  private realPostesParUsager = new Map<string, number | null>();
+  private readonly MOCK_EFFECTIF_TOTAL = 5000;
 
   // Chart.js
   private chart: any = null;
@@ -93,13 +104,39 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   warnings: string[] = [];
   private lastPayload: TrajectoireResponse | null = null;
   isSuperAdmin = false;
+  isAdmin = false;
   entiteName = '';
   selectedEntiteId = 0;
   entites: { id: number; nom: string }[] = [];
   private readonly defaultEntiteLabel = 'Toutes les entités (défaut)';
 
   get canEdit(): boolean {
-    return this.isSuperAdmin;
+    return this.isSuperAdmin || (this.isAdmin && this.selectedEntiteId > 0 && this.selectedEntiteId === Number(this.userService.entiteId()));
+  }
+
+  get hasRelativeData(): boolean {
+    return this.effectifTotal !== null && this.effectifTotal > 0 &&
+      this.postes.some(p => typeof p.emissionsReferenceParUsager === 'number');
+  }
+
+  get isRelativeMode(): boolean {
+    return this.displayMode === 'relative' && this.hasRelativeData;
+  }
+
+  get unitLabel(): string {
+    return this.isRelativeMode ? 'kgCO₂e/usager' : 'tCO₂e';
+  }
+
+  setDisplayMode(mode: 'absolue' | 'relative'): void {
+    if (this.displayMode === mode) return;
+    this.displayMode = mode;
+    this.generateTableRows();
+    this.ensureChart();
+    this.updateChartData(true);
+  }
+
+  private getReferenceValue(p: PosteEmission): number {
+    return this.isRelativeMode ? (p.emissionsReferenceParUsager ?? 0) : p.emissionsReference;
   }
 
   private authHeaders(token: string) {
@@ -113,6 +150,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
 
     const token = this.authService.getToken();
     this.isSuperAdmin = this.userService.isSuperAdmin();
+    this.isAdmin = !!this.userService.isAdmin?.();
     this.entiteName = this.userService.entite();
     const entiteIdFromUser = Number(this.userService.entiteId());
     if (!token) {
@@ -148,10 +186,25 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
 
   onToggleMock(useMock: boolean): void {
     this.useMockData = useMock;
+    this.syncMockRelativeData();
     const dto = this.useMockData
       ? (this.lastPayload?.mock ?? this.lastPayload?.real ?? null)
       : (this.lastPayload?.real ?? this.lastPayload?.mock ?? null);
     this.applyTrajectory(dto);
+  }
+
+  private syncMockRelativeData(): void {
+    if (this.useMockData && (this.realEffectifTotal === null || this.realEffectifTotal <= 0)) {
+      this.effectifTotal = this.MOCK_EFFECTIF_TOTAL;
+      this.postes.forEach(p => {
+        p.emissionsReferenceParUsager = (p.emissionsReference * 1000) / this.MOCK_EFFECTIF_TOTAL;
+      });
+    } else {
+      this.effectifTotal = this.realEffectifTotal;
+      this.postes.forEach(p => {
+        p.emissionsReferenceParUsager = this.realPostesParUsager.get(p.id) ?? null;
+      });
+    }
   }
 
   propagateGlobal(): void {
@@ -215,10 +268,21 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       }
     });
 
-    this.trajectoireSrv.getPostesDefaults(entiteId).subscribe({
+    this.loadPostesDefaults(entiteId);
+  }
+
+  private loadPostesDefaults(entiteId: number, referenceYear?: number): void {
+    this.trajectoireSrv.getPostesDefaults(entiteId, referenceYear).subscribe({
       next: (postes) => {
         this.postes = postes.map(p => ({ ...p }));
         this.defaultPostes = postes.map(p => ({ ...p }));
+        const withEffectif = postes.find(p => typeof p.effectifTotal === 'number');
+        this.realEffectifTotal = withEffectif?.effectifTotal ?? null;
+        this.realPostesParUsager.clear();
+        postes.forEach(p => {
+          this.realPostesParUsager.set(p.id, p.emissionsReferenceParUsager ?? null);
+        });
+        this.syncMockRelativeData();
         this.applyPersistedPosteReglages();
         this.generateTableRows();
         this.ensureChart();
@@ -226,6 +290,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
         this.chart?.update();
       },
       error: _ => {
+        this.effectifTotal = null;
         // Pas de postes: rester sur vide, l'UI s'adapte
       }
     });
@@ -367,71 +432,88 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   }
 
   // ===== Réductions effectives par poste =====
-  private getEffectiveReductionsByPoste(): Map<string, number> {
+  private computeGlobalAdjustedReductions(): Map<string, number> {
     const map = new Map<string, number>();
+    const total = this.postes.reduce((sum, p) => sum + p.emissionsReference, 0);
+    const unlocked = this.postes.filter(p => !p.locked);
+    this.postes.filter(p => p.locked).forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct)));
 
-    if (!this.lockGlobal) {
-      this.postes.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct)));
+    if (unlocked.length === 0) {
+      return map;
+    }
+    if (total <= 0) {
+      unlocked.forEach(p => map.set(p.id, this.clampPct(this.reduction)));
       return map;
     }
 
-    const total = this.postes.reduce((sum, p) => sum + p.emissionsReference, 0);
-    // Ajustement commun, borné à [0, 100], pour respecter la moyenne pondérée.
+    const lockedWeighted = this.postes
+      .filter(p => p.locked)
+      .reduce((sum, p) => sum + p.emissionsReference * this.clampPct(p.reductionBasePct), 0);
+    const targetUnlocked = this.reduction * total - lockedWeighted;
+
+    // Ajustement commun sur les postes non verrouillés, borné à [0, 100].
     let low = -100, high = 100;
-    for (let i = 0; total > 0 && i < 40; i++) {
+    for (let i = 0; i < 40; i++) {
       const delta = (low + high) / 2;
-      const weighted = this.postes.reduce((sum, p) =>
+      const weighted = unlocked.reduce((sum, p) =>
         sum + p.emissionsReference * this.clampPct(p.reductionBasePct + delta), 0);
-      if (weighted < this.reduction * total) low = delta;
+      if (weighted < targetUnlocked) low = delta;
       else high = delta;
     }
     const delta = (low + high) / 2;
-    this.postes.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct + delta)));
+    unlocked.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct + delta)));
     return map;
   }
 
-  /** Rééquilibre les autres postes pour conserver l’objectif global (lockGlobal = true) */
+  private getEffectiveReductionsByPoste(): Map<string, number> {
+    if (!this.lockGlobal) {
+      const map = new Map<string, number>();
+      this.postes.forEach(p => map.set(p.id, this.clampPct(p.reductionBasePct)));
+      return map;
+    }
+    return this.computeGlobalAdjustedReductions();
+  }
+
+  /** Rééquilibre les autres postes non verrouillés pour conserver l’objectif global (lockGlobal = true) */
   private rebalanceOthersToKeepGlobal(changedId: string): void {
     const totalRef = this.postes.reduce((s, p) => s + p.emissionsReference, 0);
     if (totalRef <= 0) return;
-    const w = (p: PosteEmission) => p.emissionsReference / totalRef;
 
-    const T = this.reduction / 100; // cible globale (fraction)
     const changed = this.postes.find(p => p.id === changedId);
-    if (!changed) return;
+    if (!changed || changed.locked) return;
 
-    changed.reductionBasePct = this.clampPct(changed.reductionBasePct);
+    const targetTotal = this.reduction * totalRef;
+    const lockedContribution = this.postes
+      .filter(p => p.id !== changedId && p.locked)
+      .reduce((s, p) => s + p.emissionsReference * this.clampPct(p.reductionBasePct), 0);
+    const adjustableOthers = this.postes.filter(p => p.id !== changedId && !p.locked);
+    const adjustableWeight = adjustableOthers.reduce((s, p) => s + p.emissionsReference, 0);
 
-    const wk = w(changed);
-    const rk = changed.reductionBasePct / 100;
-
-    const others = this.postes.filter(p => p.id !== changedId);
-    const D = others.reduce((s, p) => s + w(p) * (this.clampPct(p.reductionBasePct) / 100), 0);
-
-    if (D <= 1e-9) return;
-
-    // facteur pour les autres : sum_others(w_i * (f*r_i)) + w_k*r_k = T
-    const f = (T - wk * rk) / D;
-
-    others.forEach(p => {
-      p.reductionBasePct = this.clampPct(p.reductionBasePct * f);
-    });
-
-    // correction fine si petit écart résiduel
-    const currentWeighted =
-      this.postes.reduce((s, p) => s + w(p) * (this.clampPct(p.reductionBasePct) / 100), 0);
-    const err = T - currentWeighted;
-
-    if (Math.abs(err) > 1e-4) {
-      const adjustable = others.filter(p => p.reductionBasePct > 0 && p.reductionBasePct < 100);
-      const denom = adjustable.reduce((s, p) => s + w(p), 0);
-      if (denom > 0) {
-        adjustable.forEach(p => {
-          const deltaPctPoints = (err * w(p) / denom) * 100;
-          p.reductionBasePct = this.clampPct(p.reductionBasePct + deltaPctPoints);
-        });
-      }
+    let pct = this.clampPct(changed.reductionBasePct);
+    if (changed.emissionsReference > 0) {
+      const rawMin = (targetTotal - lockedContribution - 100 * adjustableWeight) / changed.emissionsReference;
+      const rawMax = (targetTotal - lockedContribution) / changed.emissionsReference;
+      const minPct = this.clampPct(Math.min(rawMin, rawMax));
+      const maxPct = this.clampPct(Math.max(rawMin, rawMax));
+      pct = Math.max(minPct, Math.min(maxPct, pct));
     }
+    changed.reductionBasePct = pct;
+
+    if (adjustableOthers.length === 0 || adjustableWeight <= 0) return;
+
+    const targetOthers = targetTotal - lockedContribution - changed.emissionsReference * pct;
+    let low = -100, high = 100;
+    for (let i = 0; i < 40; i++) {
+      const delta = (low + high) / 2;
+      const weighted = adjustableOthers.reduce((s, p) =>
+        s + p.emissionsReference * this.clampPct(p.reductionBasePct + delta), 0);
+      if (weighted < targetOthers) low = delta;
+      else high = delta;
+    }
+    const delta = (low + high) / 2;
+    adjustableOthers.forEach(p => {
+      p.reductionBasePct = this.clampPct(p.reductionBasePct + delta);
+    });
   }
 
   // ===== Génération séries & tableau =====
@@ -459,8 +541,8 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
 
     this.tableRows = this.postes.map(p => {
       const targetPct = effReductions.get(p.id) ?? 0;
-      const startVal  = p.emissionsReference;
-      const endVal    = p.emissionsReference * (1 - targetPct / 100);
+      const startVal  = this.getReferenceValue(p);
+      const endVal    = startVal * (1 - targetPct / 100);
 
       // Trajectoire linéaire start -> end sur la période visible
       const n = Math.max(1, this.years.length - 1);
@@ -472,6 +554,17 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       const { dropBetweenPct, annualRequiredPct } = this.computeDrops(values);
       return { label: p.nom, values, dropBetweenPct, annualRequiredPct };
     });
+
+    const totalValues = this.years.map((_, idx) =>
+      this.tableRows.reduce((sum, r) => sum + (r.values[idx] ?? 0), 0)
+    );
+    const totalDrops = this.computeDrops(totalValues);
+    this.totalRow = {
+      label: 'Total',
+      values: totalValues,
+      dropBetweenPct: totalDrops.dropBetweenPct,
+      annualRequiredPct: totalDrops.annualRequiredPct
+    };
   }
 
   // ===== Interactions =====
@@ -480,6 +573,10 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
 
     const t = evt.target as HTMLInputElement | null;
     if (t) this.reduction = this.clampPct(Number(t.value));
+    const adjusted = this.computeGlobalAdjustedReductions();
+    this.postes.forEach(p => {
+      p.reductionBasePct = adjusted.get(p.id) ?? this.reduction;
+    });
     this.generateTableRows();
     this.updateChartData(true);
     this.saveSettings();
@@ -492,7 +589,8 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     this.rebuildYears();
     this.generateTableRows();
     this.updateChartData(true);
-    this.saveSettings(() => this.loadData(this.selectedEntiteId));
+    this.loadPostesDefaults(this.selectedEntiteId, this.startYear);
+    this.saveSettings();
   }
 
   onEndYearSelect(val: number | string): void {
@@ -509,6 +607,17 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     this.showAdvanced = !this.showAdvanced;
   }
 
+  get unlockedPostesCount(): number {
+    return this.postes.filter(p => !p.locked).length;
+  }
+
+  togglePosteLock(id: string): void {
+    if (!this.canEdit) return;
+    const p = this.postes.find(x => x.id === id);
+    if (!p) return;
+    p.locked = !p.locked;
+  }
+
   /** Quand un slider de poste bouge. Si lockGlobal, on rééquilibre les autres postes. */
   onPosteReductionChange(changedId?: string): void {
     if (!this.canEdit) return;
@@ -517,7 +626,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       this.rebalanceOthersToKeepGlobal(changedId);
     } else if (changedId) {
       const p = this.postes.find(x => x.id === changedId);
-      if (p) p.reductionBasePct = this.clampPct(p.reductionBasePct);
+      if (p && !p.locked) p.reductionBasePct = this.clampPct(p.reductionBasePct);
     }
     this.generateTableRows();
     this.updateChartData(true);
@@ -528,7 +637,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   resetPostes(): void {
     if (!this.canEdit) return;
 
-    this.postes = this.defaultPostes.map(p => ({ ...p }));
+    this.postes = this.defaultPostes.map(p => ({ ...p, locked: false }));
     this.generateTableRows();
     this.updateChartData(true);
     this.saveSettings();
@@ -570,7 +679,10 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, beginAtZero: true, title: { display: true, text: this.unitLabel } }
+        },
         plugins: { legend: { display: true, position: 'top' } }
       }
     });
@@ -623,8 +735,8 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       ds.stack = 'emissions';
 
       const targetPct = effReductions.get(p.id) ?? 0;
-      const startVal  = p.emissionsReference;
-      const endVal    = p.emissionsReference * (1 - targetPct / 100);
+      const startVal  = this.getReferenceValue(p);
+      const endVal    = startVal * (1 - targetPct / 100);
       const n = Math.max(1, this.years.length - 1);
 
       ds.data = this.years.map((_, i) => {
@@ -633,16 +745,22 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       });
     });
 
+    if (this.chart.options?.scales?.y?.title) {
+      this.chart.options.scales.y.title.text = this.unitLabel;
+    }
+
     console.log('[Trajectoire] Datasets synchronisés:', this.chart.data.datasets);
     this.chart.update();
   }
 
   // ===== Export CSV / PDF =====
   exportCSV(): void {
-    const header = ['Poste', ...this.years.map(String), `Baisse ${this.startYear}-${this.endYear}`, 'Baisse annuelle'];
-    const rows = this.tableRows.map(r => [
+    const modeSlug = this.isRelativeMode ? 'relative' : 'absolue';
+    const header = [`Poste (${this.unitLabel})`, ...this.years.map(String), `Baisse ${this.startYear}-${this.endYear}`, 'Baisse annuelle'];
+    const allRows = [...this.tableRows, this.totalRow];
+    const rows = allRows.map(r => [
       r.label,
-      ...r.values.map(v => v.toString()),
+      ...r.values.map(v => v.toFixed(2)),
       `${r.dropBetweenPct}%`,
       `${r.annualRequiredPct.toFixed(2)}%`
     ]);
@@ -651,7 +769,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `trajectoire_${this.startYear}-${this.endYear}.csv`;
+    a.download = `trajectoire_${modeSlug}_${this.startYear}-${this.endYear}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -662,26 +780,28 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     const margin = 40;
     const pageWidth  = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
+    const modeLabel = this.isRelativeMode ? 'Valeur relative (par usager)' : 'Valeur absolue';
 
     // Titre
     doc.setFontSize(14);
     doc.text(
-      `Trajectoire carbone ${this.startYear}-${this.endYear} — Objectif global ${this.reduction}%`,
+      `Trajectoire carbone ${this.startYear}-${this.endYear} — Objectif global ${this.reduction}% — ${modeLabel} (${this.unitLabel})`,
       margin,
       margin
     );
 
     // Tableau
     const head = [[
-      'Poste',
+      `Poste (${this.unitLabel})`,
       ...this.years.map(String),
       `Baisse ${this.startYear}-${this.endYear}`,
       'Baisse annuelle'
     ]];
 
-    const body = this.tableRows.map(r => [
+    const allRows = [...this.tableRows, this.totalRow];
+    const body = allRows.map(r => [
       r.label,
-      ...r.values.map(v => v.toString()),
+      ...r.values.map(v => v.toFixed(2)),
       `${r.dropBetweenPct}%`,
       `${r.annualRequiredPct.toFixed(2)}%`
     ]);
