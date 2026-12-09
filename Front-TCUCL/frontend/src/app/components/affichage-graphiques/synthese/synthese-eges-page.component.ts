@@ -1,3 +1,5 @@
+import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
+import { avertissementsSynthese, valeurCalculable } from '../../../services/synthese-eges.service';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -17,11 +19,12 @@ interface ScopePoste {
 @Component({
   selector: 'app-synthese-eges',
   standalone: true,
-  imports: [CommonModule],
+  imports: [AvertissementsCalculComponent, CommonModule],
   templateUrl: './synthese-eges-page.component.html',
   styleUrls: ['./synthese-eges-page.component.scss']
 })
 export class SyntheseEgesComponent implements OnInit {
+  avertissementsCalcul: string[] = [];
   sectors: Sector[] = [];
   total: number = 0;
   scopes: ScopePoste[] = [];
@@ -122,6 +125,7 @@ export class SyntheseEgesComponent implements OnInit {
       .getSynthese(this.entiteId, this.currentYear)
       ?.subscribe({
         next: res => {
+          this.avertissementsCalcul = avertissementsSynthese(res);
           const mapping: Record<string, number | null | undefined> = {
             'Emissions fugitives': res.emissionFugitivesGlobal,
             'Energie': res.energieGlobal,
@@ -137,9 +141,7 @@ export class SyntheseEgesComponent implements OnInit {
 
           this.sectors.forEach(s => {
             const val = mapping[s.label];
-            if (val != null) {
-              s.value = Number(val);
-            }
+            s.value = valeurCalculable(val);
           });
 
           const scopesMapping: Record<string, number | null | undefined> = {
@@ -170,13 +172,11 @@ export class SyntheseEgesComponent implements OnInit {
 
           this.scopes.forEach(sc => {
             const val = scopesMapping[sc.label];
-            if (val != null) {
-              sc.value = Number(val);
-            }
+            sc.value = valeurCalculable(val);
           });
 
-          this.total = Number(res.bilanCarboneTotalGlobal ?? 0);
-          this.scopesTotal = Number(res.bilanCarboneTotalScope ?? 0);
+          this.total = valeurCalculable(res.bilanCarboneTotalGlobal);
+          this.scopesTotal = valeurCalculable(res.bilanCarboneTotalScope);
           if (res.consoEnergieFinale != null) {
             this.consoEnergieFinale = res.consoEnergieFinale;
           }
@@ -187,7 +187,7 @@ export class SyntheseEgesComponent implements OnInit {
           this.bilanCarboneTotalParUsager = res.bilanCarboneTotalParUsager != null ? Number(res.bilanCarboneTotalParUsager) : undefined;
           this.effectifTotal = res.effectifTotal != null ? Number(res.effectifTotal) : undefined;
         },
-        error: err => console.error('Erreur récupération synthèse', err)
+        error: err => { this.avertissementsCalcul = ['Synthèse indisponible.']; console.error('Erreur récupération synthèse', err); }
       });
   }
 

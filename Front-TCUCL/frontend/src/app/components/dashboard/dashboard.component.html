@@ -77,6 +77,7 @@
   <div class="dashboard dashboard-side">
     <app-bilan-par-secteur
       [sectors]="sectors"
+      [avertissementsCalcul]="avertissementsCalcul"
       [total]="total"
       [establishmentName]="establishmentName"
       [yearRangeLabel]="selectedYearLabel"
@@ -137,6 +138,8 @@
       Aucune entité sélectionnée. Cochez au moins une entité ci-dessus pour afficher la vue consolidée.
     </div>
 
+    <app-avertissements-calcul [messages]="avertissementsConsolides"></app-avertissements-calcul>
+
     <!-- 4 cartes KPI horizontales (Absolu + Relatif global) -->
     <div *ngIf="consolideData" style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.75rem; width: 100%;">
       <div style="flex: 1 1 200px; background: #f0f7ff; border: 1px solid #bbdefb; border-radius: 10px; padding: 1rem 1.25rem;">
@@ -148,7 +151,7 @@
         <div style="font-size: 1.5rem; font-weight: 700; color: #4a148c;">{{ consolideData.effectifTotalConsolide | number:'1.0-0' }} usagers</div>
       </div>
       <div style="flex: 1 1 200px; background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 10px; padding: 1rem 1.25rem;">
-        <div style="font-size: 0.85rem; color: #2e7d32; font-weight: 600;">Bilan global (Absolu)</div>
+        <div style="font-size: 0.85rem; color: #2e7d32; font-weight: 600;">{{ avertissementsConsolides.length ? "Sous-total provisoire" : "Bilan global (Absolu)" }}</div>
         <div style="font-size: 1.5rem; font-weight: 700; color: #1b5e20;">{{ consolideData.bilanCarboneTotalConsolide | number:'1.2-2' }} tCO₂e</div>
       </div>
       <div style="flex: 1 1 200px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 1rem 1.25rem;">
@@ -177,7 +180,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let item of consolideData.entites">
-            <td style="padding: 0.6rem; border: 1px solid #dce1e7; font-weight: 600;">{{ item.entiteNom }}</td>
+            <td style="padding: 0.6rem; border: 1px solid #dce1e7; font-weight: 600;">{{ item.entiteNom }} <small *ngIf="item.synthese.calculComplet === false">(incomplet)</small></td>
             <td style="padding: 0.6rem; border: 1px solid #dce1e7;">{{ item.entiteType }}</td>
             <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ (item.synthese.effectifTotal || 0) | number:'1.0-0' }}</td>
             <td style="padding: 0.6rem; border: 1px solid #dce1e7; text-align: right;">{{ ((item.synthese.energieGlobal || 0) + (item.synthese.emissionFugitivesGlobal || 0)) | number:'1.2-2' }}</td>
@@ -227,6 +230,7 @@
     <div *ngIf="consolideData" style="width: 100%;">
       <app-bilan-par-secteur
         [sectors]="consolideSectors"
+        [avertissementsCalcul]="avertissementsConsolides"
         [total]="consolideData.bilanCarboneTotalConsolide"
         [establishmentName]='"Ensemble des entités (Consolidé)"'
         [yearRangeLabel]="selectedYearLabel"

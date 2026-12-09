@@ -118,6 +118,9 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
                     baselineTotal = null;
                 }
                 baselineParPoste = extractPosteParUsager(base);
+                if (base != null && !base.isCalculComplet()) {
+                    warnings.add("Année de référence " + refYear + " : bilan incomplet, objectifs provisoires à ne pas utiliser comme référence validée.");
+                }
                 if (base != null && (base.getEffectifTotal() == null || base.getEffectifTotal() <= 0)) {
                     warnings.add("Année de référence " + refYear + " : effectifs non renseignés, objectifs par usager non calculables.");
                 }
@@ -147,6 +150,10 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
                 }
             }
 
+            if (synth != null && !synth.isCalculComplet()) {
+                issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).addAll(synth.getAvertissementsCalcul());
+                warnings.add("Année " + year + " : bilan incomplet, valeurs des graphiques provisoires.");
+            }
             Float reaVal = synth != null ? synth.getBilanCarboneTotalParUsager() : null;
             if (reaVal != null && !Float.isFinite(reaVal)) {
                 reaVal = null;

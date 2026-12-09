@@ -584,6 +584,7 @@
   <!-- Container Onglet Synthèse EGES -->
   <ng-container *ngIf="activeTab === 'synthese'">
     <div class="synthese-content">
+      <app-avertissements-calcul [messages]="avertissementsCalcul"></app-avertissements-calcul>
       <div class="filters" style="margin-bottom: 20px; flex-wrap: wrap;">
         <label for="syntheseYear">Année : </label>
         <select id="syntheseYear" [(ngModel)]="selectedSyntheseYear" (ngModelChange)="onSyntheseYearChange($event)" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
@@ -604,7 +605,7 @@
             class="btn"
             style="background: #1f7bb6;"
             (click)="exportSyntheseBegesPdf()"
-            [disabled]="exportingBegesPdf || !selectedSyntheseYear"
+            [disabled]="exportingBegesPdf || !selectedSyntheseYear || !lastSyntheseResult || avertissementsCalcul.length > 0"
             title="Télécharger le Bilan BEGES au format PDF">
             {{ exportingBegesPdf ? 'Export PDF...' : 'Exporter PDF (BEGES)' }}
           </button>
@@ -617,6 +618,7 @@
 
 
 
+      <ng-container *ngIf="lastSyntheseResult">
       <h2 class="table-title">{{ syntheseTitle }}</h2>
       <table class="indicator-table">
         <thead>
@@ -631,7 +633,7 @@
             <td>{{ s.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total" }}</td>
             <td>{{ total }}</td>
           </tr>
         </tbody>
@@ -651,7 +653,7 @@
             <td>{{ sc.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total" }}</td>
             <td>{{ scopesTotal }}</td>
           </tr>
         </tbody>
@@ -699,6 +701,7 @@
           </tr>
         </tbody>
       </table>
+      </ng-container>
     </div>
   </ng-container>
 

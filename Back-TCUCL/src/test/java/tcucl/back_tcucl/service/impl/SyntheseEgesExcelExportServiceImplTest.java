@@ -102,4 +102,19 @@ class SyntheseEgesExcelExportServiceImplTest {
             assertEquals("—", syntheseSheet.getRow(16).getCell(2).getStringCellValue());
         }
     }
+
+    @Test
+    void exportPartielContientLesAvertissementsDansLeClasseur() throws Exception {
+        var dto = new SyntheseEGESResultatDto();
+        dto.setBilanCarboneTotalGlobal(12f);
+        dto.ajouterAvertissementCalcul("Énergie : facteur absent");
+        when(entiteService.getEntiteById(4L)).thenReturn(new Entite("École", "EDUC_SUP"));
+        when(syntheseEGESService.getSyntheseEGESResultat(4L, 2026)).thenReturn(dto);
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(exportService.exportSyntheseExcel(4L, 2026)))) {
+            assertEquals(3, wb.getNumberOfSheets());
+            assertTrue(wb.getSheet("Synthèse par poste").getRow(5).getCell(0).getStringCellValue().contains("provisoires"));
+            assertTrue(wb.getSheet("Bilan BEGES (Scopes)").getRow(5).getCell(0).getStringCellValue().contains("provisoires"));
+            assertEquals("Énergie : facteur absent", wb.getSheet("Avertissements").getRow(1).getCell(0).getStringCellValue());
+        }
+    }
 }

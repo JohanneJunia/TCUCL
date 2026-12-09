@@ -51,8 +51,21 @@ export interface SyntheseEgesResult {
   bilanCarboneTotalParM2?: number | null;
   bilanCarboneTotalParUsager?: number | null;
   effectifTotal?: number | null;
-  /** Any other numeric fields returned by the API */
-  [key: string]: number | null | undefined;
+  calculComplet?: boolean;
+  avertissementsCalcul?: string[];
+}
+
+export function valeurCalculable(value: number | null | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function avertissementsSynthese(resultat: SyntheseEgesResult): string[] {
+  const messages = [...(resultat.avertissementsCalcul ?? [])];
+  if (Object.values(resultat).some(value => typeof value === 'number' && !Number.isFinite(value))) {
+    messages.push('Une valeur numérique non finie a été écartée.');
+  }
+  return resultat.calculComplet === false && !messages.length
+    ? ['Certaines données ne sont pas calculables.'] : messages;
 }
 
 export interface EntiteSyntheseItem {

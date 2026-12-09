@@ -1,6 +1,21 @@
 package tcucl.back_tcucl.dto;
 
 public class SyntheseEGESResultatDto {
+    // Les nombres restent des sous-totaux calculables, jamais un bilan certifié en présence d'avertissements.
+    private final java.util.Set<String> avertissementsCalcul = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<String> getAvertissementsCalcul() {
+        return java.util.Collections.unmodifiableSet(avertissementsCalcul);
+    }
+
+    public boolean isCalculComplet() {
+        return avertissementsCalcul.isEmpty();
+    }
+
+    public void ajouterAvertissementCalcul(String message) {
+        avertissementsCalcul.add(message);
+    }
+
     private Float emissionFugitivesGlobal;
     private Float emissionFugitivesParUsager;
 

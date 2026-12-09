@@ -4,7 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { DashboardComponent } from './dashboard.component';
-import { SyntheseEgesService, SyntheseConsolidee, SyntheseEgesResult } from '../../services/synthese-eges.service';
+import { SyntheseEgesService, SyntheseConsolidee, SyntheseEgesResult, avertissementsSynthese, valeurCalculable } from '../../services/synthese-eges.service';
 import { UserService } from '../../services/user.service';
 import { ParamService } from '../params/params.service';
 import { AuthService } from '../../services/auth.service';
@@ -24,6 +24,17 @@ const makeSynthese = (overrides: Partial<SyntheseEgesResult> = {}): SyntheseEges
   bilanCarboneTotalGlobal: 0,
   effectifTotal: 0,
   ...overrides
+});
+
+describe('Diagnostic de synthèse EGES', () => {
+  it('conserve les avertissements et distingue zéro d’une valeur non finie', () => {
+    const bilan = makeSynthese({ calculComplet: false, avertissementsCalcul: ['Énergie : facteur absent'] });
+    expect(avertissementsSynthese(bilan)).toEqual(['Énergie : facteur absent']);
+    expect(valeurCalculable(12)).toBe(12);
+    expect(valeurCalculable(Infinity)).toBe(0);
+    expect(avertissementsSynthese(makeSynthese({ energieGlobal: NaN })).length).toBe(1);
+    expect(avertissementsSynthese(makeSynthese({ energieGlobal: 0 }))).toEqual([]);
+  });
 });
 
 describe('DashboardComponent', () => {

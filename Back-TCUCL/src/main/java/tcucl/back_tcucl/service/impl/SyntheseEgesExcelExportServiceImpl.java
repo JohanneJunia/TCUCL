@@ -42,6 +42,14 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
             buildSyntheseSheet(workbook, styles, entiteNom, entiteType, anneeLabel, dateExport, dto);
             buildBegesSheet(workbook, styles, entiteNom, entiteType, anneeLabel, dateExport, dto);
 
+            if (!dto.isCalculComplet()) {
+                Sheet avertissements = workbook.createSheet("Avertissements");
+                int i = 0;
+                createCell(avertissements.createRow(i++), 0, "Bilan incomplet : résultats provisoires", styles.header);
+                for (String message : dto.getAvertissementsCalcul())
+                    createCell(avertissements.createRow(i++), 0, message, styles.text);
+                avertissements.setColumnWidth(0, 120 * 256);
+            }
             workbook.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -63,6 +71,10 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
                 sheet, styles,
                 "Bilan des émissions de gaz à effet de serre — Synthèse par poste",
                 entiteNom, entiteType, anneeLabel, dateExport);
+        if (!dto.isCalculComplet()) {
+            createCell(sheet.createRow(rowIdx++), 0,
+                    "Bilan incomplet — sous-totaux provisoires (voir Avertissements)", styles.header);
+        }
 
         // Tableau 1 : Postes d'émission
         Row header = sheet.createRow(rowIdx++);
@@ -141,6 +153,10 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
                 sheet, styles,
                 "Bilan BEGES réglementaire — Répartition par scope et poste",
                 entiteNom, entiteType, anneeLabel, dateExport);
+        if (!dto.isCalculComplet()) {
+            createCell(sheet.createRow(rowIdx++), 0,
+                    "Bilan incomplet — sous-totaux provisoires (voir Avertissements)", styles.header);
+        }
 
         Row header = sheet.createRow(rowIdx++);
         createCell(header, 0, "Catégorie / Scope", styles.header);

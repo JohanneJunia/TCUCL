@@ -22,6 +22,7 @@
     </nav>
 
     <main>
+      <app-avertissements-calcul [messages]="avertissementsCalcul"></app-avertissements-calcul>
       <h2 class="table-title">{{ bilanTitle }}</h2>
       <table class="indicator-table">
         <thead>
@@ -36,7 +37,7 @@
             <td>{{ s.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total" }}</td>
             <td>{{ total }}</td>
           </tr>
         </tbody>
@@ -56,7 +57,7 @@
             <td>{{ sc.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total" }}</td>
             <td>{{ scopesTotal }}</td>
           </tr>
         </tbody>

@@ -206,8 +206,12 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         String cleanType = type != null ? type.strip() : null;
         String cleanUnite = unite != null ? unite.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
+            FacteurEmission facteur = facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
+            if (facteur != null && facteur.getFacteurEmission() != null
+                    && Float.isFinite(facteur.getFacteurEmission())) return facteur;
+            throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, cleanUnite);
             log.warn("Facteur d'émission introuvable pour categorie={} type={} unite={}, fallback à 0", cleanCat, cleanType, cleanUnite);
             FacteurEmission facteurEmission = new FacteurEmission();
             facteurEmission.setCategorie(cleanCat);
@@ -223,8 +227,12 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
+            FacteurEmission facteur = facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
+            if (facteur != null && facteur.getFacteurEmission() != null
+                    && Float.isFinite(facteur.getFacteurEmission())) return facteur;
+            throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, null);
             log.warn("Facteur d'émission introuvable pour categorie={} type={}, fallback à 0", cleanCat, cleanType);
             FacteurEmission facteurEmission = new FacteurEmission();
             facteurEmission.setCategorie(cleanCat);

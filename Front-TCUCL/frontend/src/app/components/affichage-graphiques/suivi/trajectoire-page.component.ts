@@ -1,7 +1,8 @@
 import {Component, OnInit} from '@angular/core';
 import {Router} from '@angular/router';
 import {AuthService} from '../../../services/auth.service';
-import {SyntheseEgesService} from '../../../services/synthese-eges.service';
+import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
+import {SyntheseEgesService, avertissementsSynthese} from '../../../services/synthese-eges.service';
 import {CommonModule, NgClass} from '@angular/common';
 
 interface Indicator {
@@ -15,12 +16,13 @@ interface Indicator {
 @Component({
   selector: 'app-indicators',
   standalone: true,
-  imports: [CommonModule, NgClass],
+  imports: [CommonModule, NgClass, AvertissementsCalculComponent],
   templateUrl: './trajectoire-page.component.html',
   styleUrls: ['./trajectoire-page.component.scss']
 })
 export class TrajectoireComponent implements OnInit {
   indicators: Indicator[] = [];
+  avertissementsCalcul: string[] = [];
   currentYear: number = new Date().getFullYear();
   source2019Label: string = 'Valeurs indicatives par défaut (aucune donnée 2019 enregistrée en base pour cette entité)';
   source2019Details: string = 'Les chiffres affichés dans la colonne 2019 sont des valeurs de référence par défaut (les valeurs à 0 ou "-" correspondent aux indicateurs non renseignés).';
@@ -60,6 +62,7 @@ export class TrajectoireComponent implements OnInit {
     this.syntheseService.getSynthese(entiteId, 2019)?.subscribe({
       next: (synth2019) => {
         if (!synth2019) return;
+        this.avertissementsCalcul.push(...avertissementsSynthese(synth2019).map(m => "2019 : " + m));
         let hasBddData = false;
 
         if (synth2019.surfaceTotaleBatiments != null && Number(synth2019.surfaceTotaleBatiments) > 0) {
@@ -98,6 +101,7 @@ export class TrajectoireComponent implements OnInit {
     this.syntheseService.getSynthese(entiteId, this.currentYear)?.subscribe({
       next: (synth) => {
         if (!synth) return;
+        this.avertissementsCalcul.push(...avertissementsSynthese(synth).map(m => this.currentYear + " : " + m));
         if (synth.consoEnergieFinale != null) {
           const val = Math.round(Number(synth.consoEnergieFinale));
           const row = this.indicators.find(i => i.label === 'Consommation d’énergie');

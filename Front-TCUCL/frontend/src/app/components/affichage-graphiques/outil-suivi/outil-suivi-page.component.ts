@@ -1,3 +1,5 @@
+import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
+import { avertissementsSynthese, valeurCalculable } from '../../../services/synthese-eges.service';
 import { Component, HostListener, ChangeDetectorRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -22,11 +24,13 @@ interface ScopePoste {
 @Component({
   selector: 'app-outil-suivi',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [AvertissementsCalculComponent, CommonModule, FormsModule],
   templateUrl: './outil-suivi-page.component.html',
   styleUrls: ['./outil-suivi-page.component.scss']
 })
 export class OutilSuiviPageComponent implements OnInit {
+  avertissementsCalcul: string[] = [];
+  private requeteSynthese = 0;
   constructor(
     private router: Router,
     private cdr: ChangeDetectorRef,
@@ -48,7 +52,7 @@ export class OutilSuiviPageComponent implements OnInit {
   exportingExcel: boolean = false;
   exportingBegesPdf: boolean = false;
   syntheseExportError: string | null = null;
-  private lastSyntheseResult: import('../../../services/synthese-eges.service').SyntheseEgesResult | null = null;
+  lastSyntheseResult: import('../../../services/synthese-eges.service').SyntheseEgesResult | null = null;
   currentYear: number = new Date().getFullYear();
   consoEnergieFinale?: number;
   surfaceTotaleBatiments?: number;
@@ -674,17 +678,22 @@ export class OutilSuiviPageComponent implements OnInit {
   fetchSynthese(): void {
     const entiteToUse = this.selectedEntiteId;
     if (entiteToUse === undefined || entiteToUse === null) return;
+    const annee = this.selectedSyntheseYear;
+    const requete = ++this.requeteSynthese;
+    this.lastSyntheseResult = null;
+    this.avertissementsCalcul = ['Chargement de la synthèse.'];
 
     if (entiteToUse === 0) {
       this.syntheseService
         .getSyntheseConsolidee(this.selectedSyntheseYear)
         ?.subscribe({
           next: res => {
+            if (requete !== this.requeteSynthese || annee !== this.selectedSyntheseYear) return;
             if (res?.totalParPoste) {
               this.applySyntheseResult(res.totalParPoste);
             }
           },
-          error: err => console.error('Erreur récupération synthèse consolidée', err)
+          error: err => { if (requete === this.requeteSynthese) this.avertissementsCalcul = ['Synthèse indisponible.']; console.error('Erreur récupération synthèse consolidée', err); }
         });
       return;
     }
@@ -692,13 +701,14 @@ export class OutilSuiviPageComponent implements OnInit {
     this.syntheseService
       .getSynthese(entiteToUse, this.selectedSyntheseYear)
       ?.subscribe({
-        next: res => this.applySyntheseResult(res),
-        error: err => console.error('Erreur récupération synthèse', err)
+        next: res => { if (requete === this.requeteSynthese) this.applySyntheseResult(res); },
+        error: err => { if (requete === this.requeteSynthese) this.avertissementsCalcul = ['Synthèse indisponible.']; console.error('Erreur récupération synthèse', err); }
       });
   }
 
   private applySyntheseResult(res: import('../../../services/synthese-eges.service').SyntheseEgesResult): void {
     this.lastSyntheseResult = res;
+    this.avertissementsCalcul = avertissementsSynthese(res);
     const mapping: Record<string, number | null | undefined> = {
       'Emissions fugitives': res.emissionFugitivesGlobal,
       'Energie': res.energieGlobal,
@@ -714,7 +724,7 @@ export class OutilSuiviPageComponent implements OnInit {
 
     this.sectors.forEach(s => {
       const val = mapping[s.label];
-      s.value = val != null ? Number(val) : 0;
+      s.value = valeurCalculable(val);
     });
     this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
 
@@ -746,13 +756,11 @@ export class OutilSuiviPageComponent implements OnInit {
 
     this.scopes.forEach(sc => {
       const val = scopesMapping[sc.label];
-      if (val != null) {
-        sc.value = Number(val);
-      }
+      sc.value = valeurCalculable(val);
     });
 
-    this.total = Number(res.bilanCarboneTotalGlobal ?? 0);
-    this.scopesTotal = Number(res.bilanCarboneTotalScope ?? 0);
+    this.total = valeurCalculable(res.bilanCarboneTotalGlobal);
+    this.scopesTotal = valeurCalculable(res.bilanCarboneTotalScope);
     if (res.consoEnergieFinale != null) {
       this.consoEnergieFinale = res.consoEnergieFinale;
     }
@@ -1017,7 +1025,10 @@ export class OutilSuiviPageComponent implements OnInit {
   }
 
   async exportSyntheseBegesPdf(): Promise<void> {
-    if (!this.selectedSyntheseYear) return;
+    if (!this.selectedSyntheseYear || !this.lastSyntheseResult || this.avertissementsCalcul.length) {
+      this.syntheseExportError = 'Le PDF BEGES définitif nécessite une synthèse calculable sans avertissement.';
+      return;
+    }
     this.exportingBegesPdf = true;
     this.syntheseExportError = null;
 
