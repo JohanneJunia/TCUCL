@@ -108,7 +108,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   entiteName = '';
   selectedEntiteId = 0;
   entites: { id: number; nom: string }[] = [];
-  private readonly defaultEntiteLabel = 'Toutes les entités (défaut)';
+  private readonly defaultEntiteLabel = 'Toutes les entités (global)';
 
   get canEdit(): boolean {
     return this.isSuperAdmin || (this.isAdmin && this.selectedEntiteId > 0 && this.selectedEntiteId === Number(this.userService.entiteId()));
@@ -189,7 +189,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     this.syncMockRelativeData();
     const dto = this.useMockData
       ? (this.lastPayload?.mock ?? this.lastPayload?.real ?? null)
-      : (this.lastPayload?.real ?? this.lastPayload?.mock ?? null);
+      : (this.lastPayload?.real ?? null);
     this.applyTrajectory(dto);
   }
 
@@ -231,7 +231,10 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
     const headers = this.authHeaders(token);
     this.paramService.getAllEntiteNomId(headers).subscribe({
       next: (list) => {
-        const filtered = (list || []).filter(e => (e.nom || '').toLowerCase() !== 'global_default');
+        const filtered = (list || []).filter(e => {
+          const nom = (e.nom || '').toLowerCase();
+          return nom !== 'global_default' && !nom.includes('superadmin');
+        });
         const base = [{ id: 0, nom: this.defaultEntiteLabel }];
         this.entites = base.concat(filtered);
 
@@ -257,7 +260,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       next: (resp: TrajectoireResponse) => {
         this.lastPayload = resp;
         this.warnings = resp.warnings ?? [];
-        const dto = this.useMockData ? (resp.mock ?? resp.real) : (resp.real ?? resp.mock);
+        const dto = this.useMockData ? (resp.mock ?? resp.real ?? null) : (resp.real ?? null);
         this.selectedEntiteId = entiteId;
         this.applyTrajectory(dto);
       },
@@ -325,6 +328,10 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
       this.lockGlobal = dto.lockGlobal ?? this.lockGlobal;
       this.persistedPosteReglages = dto.postesReglages ?? [];
     } else {
+      this.startYear = this.REF_YEAR;
+      this.endYear = 2030;
+      this.reduction = 0;
+      this.lockGlobal = false;
       this.persistedPosteReglages = [];
     }
     this.rebuildYears();

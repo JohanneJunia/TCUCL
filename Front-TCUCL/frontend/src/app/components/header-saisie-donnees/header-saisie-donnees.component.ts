@@ -36,7 +36,10 @@ export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
     this.currentYear = new Date().getFullYear();
     this.selectedYear = this.currentYear;
     const user = this.auth.getUserInfo()();
-    if (user?.entiteId) {
+    const superAdminEntiteId = user?.superAdmin ? this.ongletService.getSelectedEntiteId() : null;
+    if (superAdminEntiteId) {
+      this.entiteId = superAdminEntiteId;
+    } else if (user?.entiteId) {
       this.entiteId = user.entiteId;
     } else {
       console.error('Impossible de récupérer l’entiteId de l’utilisateur.');

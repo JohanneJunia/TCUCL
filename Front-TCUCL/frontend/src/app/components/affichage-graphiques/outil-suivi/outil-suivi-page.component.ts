@@ -156,18 +156,20 @@ export class OutilSuiviPageComponent implements OnInit {
     const headers = this.authHeaders(token);
     this.paramService.getAllEntiteNomId(headers).subscribe({
       next: (list) => {
-        this.entites = (list ?? []).filter(e => (e.nom || '').toLowerCase() !== 'global_default');
-        if (!this.selectedEntiteId && this.entites.length) {
-          this.selectedEntiteId = this.entites[0].id;
-          this.entiteName = this.entites[0].nom;
+        const filtered = (list ?? []).filter(e => {
+          const nom = (e.nom || '').toLowerCase();
+          return nom !== 'global_default' && !nom.includes('superadmin');
+        });
+        this.entites = [{ id: 0, nom: 'Toutes les entités (global)' }, ...filtered];
+        const found = this.entites.find(e => e.id === this.selectedEntiteId);
+        if (!found) {
+          this.selectedEntiteId = 0;
+          this.entiteName = 'Toutes les entités (global)';
         } else {
-          const found = this.entites.find(e => e.id === this.selectedEntiteId);
-          if (found) this.entiteName = found.nom;
+          this.entiteName = found.nom;
         }
-        if (this.selectedEntiteId) {
-          this.loadAllFromService();
-          this.fetchSynthese();
-        }
+        this.loadAllFromService();
+        this.fetchSynthese();
       },
       error: _ => {
         this.warnings = ['Impossible de charger la liste des entités'];
@@ -670,84 +672,96 @@ export class OutilSuiviPageComponent implements OnInit {
   }
 
   fetchSynthese(): void {
-    let entiteToUse = this.selectedEntiteId;
+    const entiteToUse = this.selectedEntiteId;
     if (entiteToUse === undefined || entiteToUse === null) return;
+
+    if (entiteToUse === 0) {
+      this.syntheseService
+        .getSyntheseConsolidee(this.selectedSyntheseYear)
+        ?.subscribe({
+          next: res => {
+            if (res?.totalParPoste) {
+              this.applySyntheseResult(res.totalParPoste);
+            }
+          },
+          error: err => console.error('Erreur récupération synthèse consolidée', err)
+        });
+      return;
+    }
 
     this.syntheseService
       .getSynthese(entiteToUse, this.selectedSyntheseYear)
       ?.subscribe({
-        next: res => {
-          this.lastSyntheseResult = res;
-          const mapping: Record<string, number | null | undefined> = {
-            'Emissions fugitives': res.emissionFugitivesGlobal,
-            'Energie': res.energieGlobal,
-            'Déplacements domicile - travail': res.mobiliteDomicileTravailGlobal,
-            'Autres déplacements France': res.autreMobiliteFrGlobal,
-            'Déplacements internationaux': res.mobiliteInternationalGlobal,
-            'Bâtiments, mobilier et parkings': res.batimentParkingGlobal,
-            'Numérique': res.numeriqueGlobal,
-            'Autres immobilisations': res.autreImmobilisationGlobal,
-            'Achats': res.achatGlobal,
-            'Déchets': res.dechetGlobal
-          };
-
-          this.sectors.forEach(s => {
-            const val = mapping[s.label];
-            if (val != null) {
-              s.value = Number(val);
-            } else {
-                s.value = 0;
-            }
-          });
-          this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
-
-          const scopesMapping: Record<string, number | null | undefined> = {
-            'Emissions directes des sources fixes de combustion': res.emissionDirecteCombustion,
-            'Emissions directes des sources mobiles à moteur thermique': res.emissionDirecteMoteurThermique,
-            'Emissions directes des procédés hors énergie': res.emissionDirecteHorsEnergie,
-            'Emissions directes fugitives': res.emissionDirecteFugitives,
-            'Emissions issues de la biomasse (sols et forêts)': res.emissionBiomasse,
-            "Emissions indirectes liées à la consommation d'électricité": res.emissionIndirecteConsoElec,
-            'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': res.emissionIndirecteConsoVapeurChaleurFroid,
-            "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": res.emissionNonIncluseDansDirectOuIndirecte,
-            'Achats de produits ou services': res.achatProduitOuService,
-            'Immobilisations de biens': res.immobilisationBien,
-            'Déchets': res.dechet,
-            'Transport de marchandise amont': res.transportMarchandiseAmont,
-            'Déplacements professionnels': res.deplacementProfessionnel,
-            'Actifs en leasing amont': res.leasingAmont,
-            'Investissements': res.investissement,
-            'Transport de visiteurs et de clients': res.transportVisiteursClients,
-            'Transport de marchandise aval': res.transportMarchandiseAval,
-            'Utilisation des produits vendus': res.utilisationProduitVendu,
-            'Fin de vie des produits vendus': res.finVieProduitVendu,
-            'Franchise aval': res.franchiseAval,
-            'Leasing aval': res.leasingAval,
-            'Déplacements domicile travail': res.deplacementDomicileTravail,
-            'Autres émissions indirectes': res.autreEmissionIndirecte
-          };
-
-          this.scopes.forEach(sc => {
-            const val = scopesMapping[sc.label];
-            if (val != null) {
-              sc.value = Number(val);
-            }
-          });
-
-          this.total = Number(res.bilanCarboneTotalGlobal ?? 0);
-          this.scopesTotal = Number(res.bilanCarboneTotalScope ?? 0);
-          if (res.consoEnergieFinale != null) {
-            this.consoEnergieFinale = res.consoEnergieFinale;
-          }
-          this.surfaceTotaleBatiments = res.surfaceTotaleBatiments != null ? Number(res.surfaceTotaleBatiments) : undefined;
-          this.consoEnergieFinaleParM2 = res.consoEnergieFinaleParM2 != null ? Number(res.consoEnergieFinaleParM2) : undefined;
-          this.intensiteCarboneParM2 = res.intensiteCarboneParM2 != null ? Number(res.intensiteCarboneParM2) : undefined;
-          this.bilanCarboneTotalParM2 = res.bilanCarboneTotalParM2 != null ? Number(res.bilanCarboneTotalParM2) : undefined;
-          this.bilanCarboneTotalParUsager = res.bilanCarboneTotalParUsager != null ? Number(res.bilanCarboneTotalParUsager) : undefined;
-          this.effectifTotal = res.effectifTotal != null ? Number(res.effectifTotal) : undefined;
-        },
+        next: res => this.applySyntheseResult(res),
         error: err => console.error('Erreur récupération synthèse', err)
       });
+  }
+
+  private applySyntheseResult(res: import('../../../services/synthese-eges.service').SyntheseEgesResult): void {
+    this.lastSyntheseResult = res;
+    const mapping: Record<string, number | null | undefined> = {
+      'Emissions fugitives': res.emissionFugitivesGlobal,
+      'Energie': res.energieGlobal,
+      'Déplacements domicile - travail': res.mobiliteDomicileTravailGlobal,
+      'Autres déplacements France': res.autreMobiliteFrGlobal,
+      'Déplacements internationaux': res.mobiliteInternationalGlobal,
+      'Bâtiments, mobilier et parkings': res.batimentParkingGlobal,
+      'Numérique': res.numeriqueGlobal,
+      'Autres immobilisations': res.autreImmobilisationGlobal,
+      'Achats': res.achatGlobal,
+      'Déchets': res.dechetGlobal
+    };
+
+    this.sectors.forEach(s => {
+      const val = mapping[s.label];
+      s.value = val != null ? Number(val) : 0;
+    });
+    this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
+
+    const scopesMapping: Record<string, number | null | undefined> = {
+      'Emissions directes des sources fixes de combustion': res.emissionDirecteCombustion,
+      'Emissions directes des sources mobiles à moteur thermique': res.emissionDirecteMoteurThermique,
+      'Emissions directes des procédés hors énergie': res.emissionDirecteHorsEnergie,
+      'Emissions directes fugitives': res.emissionDirecteFugitives,
+      'Emissions issues de la biomasse (sols et forêts)': res.emissionBiomasse,
+      "Emissions indirectes liées à la consommation d'électricité": res.emissionIndirecteConsoElec,
+      'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': res.emissionIndirecteConsoVapeurChaleurFroid,
+      "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": res.emissionNonIncluseDansDirectOuIndirecte,
+      'Achats de produits ou services': res.achatProduitOuService,
+      'Immobilisations de biens': res.immobilisationBien,
+      'Déchets': res.dechet,
+      'Transport de marchandise amont': res.transportMarchandiseAmont,
+      'Déplacements professionnels': res.deplacementProfessionnel,
+      'Actifs en leasing amont': res.leasingAmont,
+      'Investissements': res.investissement,
+      'Transport de visiteurs et de clients': res.transportVisiteursClients,
+      'Transport de marchandise aval': res.transportMarchandiseAval,
+      'Utilisation des produits vendus': res.utilisationProduitVendu,
+      'Fin de vie des produits vendus': res.finVieProduitVendu,
+      'Franchise aval': res.franchiseAval,
+      'Leasing aval': res.leasingAval,
+      'Déplacements domicile travail': res.deplacementDomicileTravail,
+      'Autres émissions indirectes': res.autreEmissionIndirecte
+    };
+
+    this.scopes.forEach(sc => {
+      const val = scopesMapping[sc.label];
+      if (val != null) {
+        sc.value = Number(val);
+      }
+    });
+
+    this.total = Number(res.bilanCarboneTotalGlobal ?? 0);
+    this.scopesTotal = Number(res.bilanCarboneTotalScope ?? 0);
+    if (res.consoEnergieFinale != null) {
+      this.consoEnergieFinale = res.consoEnergieFinale;
+    }
+    this.surfaceTotaleBatiments = res.surfaceTotaleBatiments != null ? Number(res.surfaceTotaleBatiments) : undefined;
+    this.consoEnergieFinaleParM2 = res.consoEnergieFinaleParM2 != null ? Number(res.consoEnergieFinaleParM2) : undefined;
+    this.intensiteCarboneParM2 = res.intensiteCarboneParM2 != null ? Number(res.intensiteCarboneParM2) : undefined;
+    this.bilanCarboneTotalParM2 = res.bilanCarboneTotalParM2 != null ? Number(res.bilanCarboneTotalParM2) : undefined;
+    this.bilanCarboneTotalParUsager = res.bilanCarboneTotalParUsager != null ? Number(res.bilanCarboneTotalParUsager) : undefined;
+    this.effectifTotal = res.effectifTotal != null ? Number(res.effectifTotal) : undefined;
   }
 
   // (Supprimé) Ancien loader de mocks — les données proviennent désormais uniquement du service/API
@@ -807,7 +821,7 @@ export class OutilSuiviPageComponent implements OnInit {
   // Chargement centralisé depuis le service (réel + mock)
   private loadAllFromService() {
     const entiteId = Number(this.selectedEntiteId);
-    if (!entiteId) {
+    if (this.selectedEntiteId === null || this.selectedEntiteId === undefined || Number.isNaN(entiteId) || (!this.isSuperAdmin && entiteId <= 0)) {
       console.warn('Outil-suivi: entiteId non disponible, requête API annulée.');
       return;
     }

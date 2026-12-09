@@ -9,17 +9,27 @@
   </button>
   <button
     type="button"
-    *ngIf="entiteId"
     (click)="superAdminTab = 'saisie'"
     [style.background]="superAdminTab === 'saisie' ? '#1976d2' : '#ffffff'"
     [style.color]="superAdminTab === 'saisie' ? '#ffffff' : '#1976d2'"
     style="border: 1px solid #1976d2; padding: 0.5rem 1.2rem; border-radius: 6px; font-weight: 600; cursor: pointer;">
-    Saisie des données ({{ establishmentName || 'Mon entité' }})
+    Saisie des données{{ establishmentName ? ' (' + establishmentName + ')' : '' }}
   </button>
 </div>
 <div class="dashboard-page" *ngIf="!isSuperAdmin() || superAdminTab === 'saisie'">
   <div class="dashboard dashboard-container">
     <h2>Saisie des données</h2>
+
+    <div *ngIf="isSuperAdmin()" style="margin-bottom: 1rem;">
+      <label for="saSaisieEntiteSelect" style="font-weight: 600; margin-right: 0.5rem;">Entité à modifier :</label>
+      <select
+        id="saSaisieEntiteSelect"
+        class="year-dropdown"
+        [ngModel]="entiteId"
+        (ngModelChange)="onSuperAdminSaisieEntiteChange($event)">
+        <option *ngFor="let e of superAdminEntites" [ngValue]="e.id">{{ e.nom }}</option>
+      </select>
+    </div>
 
     <div class="year-card">
       <div class="year-card__title">Année de saisie</div>
@@ -89,6 +99,42 @@
           </option>
         </select>
       </div>
+    </div>
+
+    <!-- Sélecteur des entités suivies (Super Admin) -->
+    <div *ngIf="availableConsolideEntites.length" class="consolide-entites-selector">
+      <div class="consolide-entites-selector__head">
+        <div>
+          <strong>Entités incluses dans la vue consolidée</strong>
+          <span class="consolide-entites-selector__count">
+            ({{ selectedConsolideEntiteIds.size }} / {{ availableConsolideEntites.length }})
+          </span>
+        </div>
+        <div class="consolide-entites-selector__actions">
+          <button type="button" class="consolide-select-btn" (click)="selectAllConsolideEntites()">
+            Tout sélectionner
+          </button>
+          <button type="button" class="consolide-select-btn" (click)="deselectAllConsolideEntites()">
+            Tout désélectionner
+          </button>
+        </div>
+      </div>
+      <div class="consolide-entites-selector__list">
+        <label
+          *ngFor="let item of availableConsolideEntites"
+          class="consolide-entite-chip"
+          [class.selected]="isConsolideEntiteSelected(item.entiteId)">
+          <input
+            type="checkbox"
+            [checked]="isConsolideEntiteSelected(item.entiteId)"
+            (change)="toggleConsolideEntite(item.entiteId)" />
+          <span>{{ item.entiteNom }}</span>
+        </label>
+      </div>
+    </div>
+
+    <div *ngIf="consolideData && consolideData.entites.length === 0" class="consolide-empty-state">
+      Aucune entité sélectionnée. Cochez au moins une entité ci-dessus pour afficher la vue consolidée.
     </div>
 
     <!-- 4 cartes KPI horizontales (Absolu + Relatif global) -->

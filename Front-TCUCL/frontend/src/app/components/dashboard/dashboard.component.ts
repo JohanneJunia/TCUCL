@@ -10,8 +10,9 @@ import { AuthService } from '../../services/auth.service';
 import { ONGLET_KEYS } from '../../constants/onglet-keys';
 import { MatIcon } from '@angular/material/icon';
 import { BilanParSecteurComponent } from '../bilan-par-secteur/bilan-par-secteur.component';
-import { SyntheseEgesService, SyntheseConsolidee } from '../../services/synthese-eges.service';
-import {UserService} from '../../services/user.service';
+import { SyntheseEgesService, SyntheseConsolidee, EntiteSyntheseItem, SyntheseEgesResult } from '../../services/synthese-eges.service';
+import { UserService } from '../../services/user.service';
+import { ParamService } from '../params/params.service';
 
 
 const extractRoute = (url: string): string =>
@@ -41,7 +42,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   total = 0;
   establishmentName = '';
   consolideData?: SyntheseConsolidee;
+  rawConsolideData?: SyntheseConsolidee;
+  selectedConsolideEntiteIds = new Set<number>();
+  private consolideSelectionInitialized = false;
   superAdminTab: 'consolide' | 'saisie' = 'consolide';
+  superAdminEntites: { id: number; nom: string }[] = [];
   consolideSectors: { label: string, value: number }[] = [];
   selectedYearLabel = '';
 
@@ -67,7 +72,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private ongletService: OngletService,
     private yearService: AnneeService,
     private syntheseService: SyntheseEgesService,
-    private auth: AuthService
+    private auth: AuthService,
+    private paramService: ParamService
   ) {
     this.currentYear = this.yearService.getCurrentAcademicYear();
     this.selectedYear = this.currentYear;
@@ -84,8 +90,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   statuses: Record<string, boolean> = {};
 
   ngOnInit(): void {
-    if (this.isSuperAdmin()) { this.fetchConsolide(); }
-    if (this.entiteId) { this.fetchSectors(); }
     this.currentYear = this.yearService.getCurrentAcademicYear();
     this.years = Array.from({ length: this.currentYear - 2018 }, (_, i) => {
       const end = this.currentYear - i;
@@ -99,6 +103,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.statusService.statuses$.subscribe((s: Record<string, boolean>) => {
       this.statuses = s;
     });
+
+    if (this.isSuperAdmin()) {
+      this.fetchConsolide();
+      this.loadSuperAdminEntites();
+      return;
+    }
+
+    if (this.entiteId) { this.fetchSectors(); }
     this.ongletService
       .getStatutsParEntiteEtAnnee(this.entiteId, this.currentYear)?.subscribe({
         next: (result) => {
@@ -110,6 +122,42 @@ export class DashboardComponent implements OnInit, OnDestroy {
       });
     this.loadOngletIds();
     this.loadOngletStatuses();
+  }
+
+  private loadSuperAdminEntites(): void {
+    const token = this.auth.getToken();
+    if (!token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+    this.paramService.getAllEntiteNomId(headers).subscribe({
+      next: (list) => {
+        this.superAdminEntites = (list || []).filter(e => {
+          const nom = (e.nom || '').toLowerCase();
+          return !nom.includes('superadmin') && nom !== 'global_default';
+        });
+        const storedId = this.ongletService.getSelectedEntiteId();
+        const match = this.superAdminEntites.find(e => e.id === storedId) ?? this.superAdminEntites[0];
+        if (match) {
+          this.entiteId = match.id;
+          this.establishmentName = match.nom;
+          this.ongletService.setSelectedEntiteId(match.id);
+          this.loadOngletIds();
+          this.loadOngletStatuses();
+          this.fetchSectors();
+        }
+      },
+      error: (err) => console.error('Erreur chargement entités SuperAdmin:', err)
+    });
+  }
+
+  onSuperAdminSaisieEntiteChange(entiteId: number | string): void {
+    const id = Number(entiteId);
+    if (!id) return;
+    this.entiteId = id;
+    this.establishmentName = this.superAdminEntites.find(e => e.id === id)?.nom ?? '';
+    this.ongletService.setSelectedEntiteId(id);
+    this.loadOngletIds();
+    this.loadOngletStatuses();
+    this.fetchSectors();
   }
 
   getStatus(key: string): boolean {
@@ -195,7 +243,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   fetchSectors(): void {
     const user = this.auth.getUserInfo()();
-    const entiteId = user?.entiteId ?? user?.entiteID;
+    const entiteId = this.entiteId || user?.entiteId || user?.entiteID;
     const currentYear = this.selectedYear;
 
     if (!entiteId) return;
@@ -248,24 +296,103 @@ export class DashboardComponent implements OnInit, OnDestroy {
   fetchConsolide(): void {
     this.syntheseService.getSyntheseConsolidee(this.selectedYear)?.subscribe({
       next: data => {
-        this.consolideData = data;
-        const t = data.totalParPoste || ({} as any);
-        this.consolideSectors = [
-          { label: 'Emissions fugitives', value: Number(t.emissionFugitivesGlobal ?? 0) },
-          { label: 'Energie', value: Number(t.energieGlobal ?? 0) },
-          { label: 'Déplacements domicile - travail', value: Number(t.mobiliteDomicileTravailGlobal ?? 0) },
-          { label: 'Autres déplacements France', value: Number(t.autreMobiliteFrGlobal ?? 0) },
-          { label: 'Déplacements internationaux', value: Number(t.mobiliteInternationalGlobal ?? 0) },
-          { label: 'Bâtiments, mobilier et parkings', value: Number(t.batimentParkingGlobal ?? 0) },
-          { label: 'Numérique', value: Number(t.numeriqueGlobal ?? 0) },
-          { label: 'Autres immobilisations', value: Number(t.autreImmobilisationGlobal ?? 0) },
-          { label: 'Achats', value: Number(t.achatGlobal ?? 0) },
-          { label: 'Déchets', value: Number(t.dechetGlobal ?? 0) }
-        ];
-        this.renderConsolideChart();
+        this.rawConsolideData = data;
+        if (!this.consolideSelectionInitialized) {
+          this.selectedConsolideEntiteIds = new Set((data.entites || []).map(e => e.entiteId));
+          this.consolideSelectionInitialized = true;
+        }
+        this.recomputeConsolideView();
       },
       error: err => console.error('Erreur synthèse consolidée Super Admin', err)
     });
+  }
+
+  get availableConsolideEntites(): EntiteSyntheseItem[] {
+    return this.rawConsolideData?.entites ?? [];
+  }
+
+  isConsolideEntiteSelected(entiteId: number): boolean {
+    return this.selectedConsolideEntiteIds.has(entiteId);
+  }
+
+  toggleConsolideEntite(entiteId: number): void {
+    if (this.selectedConsolideEntiteIds.has(entiteId)) {
+      this.selectedConsolideEntiteIds.delete(entiteId);
+    } else {
+      this.selectedConsolideEntiteIds.add(entiteId);
+    }
+    this.recomputeConsolideView();
+  }
+
+  selectAllConsolideEntites(): void {
+    this.selectedConsolideEntiteIds = new Set(this.availableConsolideEntites.map(e => e.entiteId));
+    this.recomputeConsolideView();
+  }
+
+  deselectAllConsolideEntites(): void {
+    this.selectedConsolideEntiteIds.clear();
+    this.recomputeConsolideView();
+  }
+
+  private recomputeConsolideView(): void {
+    if (!this.rawConsolideData) return;
+
+    const filteredEntites = (this.rawConsolideData.entites || []).filter(e =>
+      this.selectedConsolideEntiteIds.has(e.entiteId)
+    );
+
+    const sumField = (key: keyof SyntheseEgesResult): number =>
+      filteredEntites.reduce((acc, item) => acc + Number(item.synthese?.[key] ?? 0), 0);
+
+    const totalParPoste: SyntheseEgesResult = {
+      emissionFugitivesGlobal: sumField('emissionFugitivesGlobal'),
+      energieGlobal: sumField('energieGlobal'),
+      mobiliteDomicileTravailGlobal: sumField('mobiliteDomicileTravailGlobal'),
+      autreMobiliteFrGlobal: sumField('autreMobiliteFrGlobal'),
+      mobiliteInternationalGlobal: sumField('mobiliteInternationalGlobal'),
+      batimentParkingGlobal: sumField('batimentParkingGlobal'),
+      numeriqueGlobal: sumField('numeriqueGlobal'),
+      autreImmobilisationGlobal: sumField('autreImmobilisationGlobal'),
+      achatGlobal: sumField('achatGlobal'),
+      dechetGlobal: sumField('dechetGlobal'),
+      bilanCarboneTotalGlobal: sumField('bilanCarboneTotalGlobal'),
+      effectifTotal: sumField('effectifTotal')
+    };
+
+    const effectifTotalConsolide = Number(totalParPoste.effectifTotal ?? 0);
+    const bilanCarboneTotalConsolide = Number(totalParPoste.bilanCarboneTotalGlobal ?? 0);
+
+    this.consolideData = {
+      ...this.rawConsolideData,
+      nombreEntites: filteredEntites.length,
+      effectifTotalConsolide,
+      bilanCarboneTotalConsolide,
+      totalParPoste,
+      entites: filteredEntites
+    };
+
+    this.consolideSectors = [
+      { label: 'Emissions fugitives', value: Number(totalParPoste.emissionFugitivesGlobal ?? 0) },
+      { label: 'Energie', value: Number(totalParPoste.energieGlobal ?? 0) },
+      { label: 'Déplacements domicile - travail', value: Number(totalParPoste.mobiliteDomicileTravailGlobal ?? 0) },
+      { label: 'Autres déplacements France', value: Number(totalParPoste.autreMobiliteFrGlobal ?? 0) },
+      { label: 'Déplacements internationaux', value: Number(totalParPoste.mobiliteInternationalGlobal ?? 0) },
+      { label: 'Bâtiments, mobilier et parkings', value: Number(totalParPoste.batimentParkingGlobal ?? 0) },
+      { label: 'Numérique', value: Number(totalParPoste.numeriqueGlobal ?? 0) },
+      { label: 'Autres immobilisations', value: Number(totalParPoste.autreImmobilisationGlobal ?? 0) },
+      { label: 'Achats', value: Number(totalParPoste.achatGlobal ?? 0) },
+      { label: 'Déchets', value: Number(totalParPoste.dechetGlobal ?? 0) }
+    ];
+
+    if (filteredEntites.length === 0) {
+      if (this.consolideChart?.destroy) {
+        this.consolideChart.destroy();
+        this.consolideChart = null;
+      }
+      return;
+    }
+
+    this.renderConsolideChart();
   }
 
   consolideChartMode: 'absolu' | 'relatif' = 'absolu';
