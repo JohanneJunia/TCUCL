@@ -82,9 +82,15 @@ public class TrajectoireServiceImpl implements TrajectoireService {
             .orElse(null);
 
         if (real == null) {
-                real = trajectoireRepository.findFirstByEntiteIsNullOrderByIdDesc()
+            real = trajectoireRepository.findFirstByEntiteIsNullOrderByIdDesc()
                     .map(this::toDto)
                     .orElse(null);
+            if (real == null && entiteId != null && entiteId != 0L) {
+                Entite global = getOrCreateGlobalEntite();
+                real = trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(global.getId())
+                        .map(this::toDto)
+                        .orElse(null);
+            }
             if (real != null) {
                 warnings.add("Utilisation de la trajectoire par défaut (aucune trajectoire spécifique pour cette entité).");
             } else {
@@ -233,10 +239,10 @@ public class TrajectoireServiceImpl implements TrajectoireService {
         List<TrajectoirePosteDto> skeleton = buildPosteSkeleton();
 
         if (synth == null) {
-            List<TrajectoirePosteDto> fallback = buildStaticFallback();
-            applyReductions(fallback, reductionOverrides, defaultReduction);
-            log.info("[Trajectoire] Postes par défaut renvoyés (fallback statique) pour entiteId={}", entiteId);
-            return fallback;
+            log.info("[Trajectoire] Aucune donnée disponible pour l'année {} et l'entité {}",
+                    referenceYear, 
+                    entiteId);
+            return Collections.emptyList();
         }
 
         Map<String, Float> totals = buildTotalsFromSynthese(synth);
@@ -295,20 +301,6 @@ public class TrajectoireServiceImpl implements TrajectoireService {
         list.add(new TrajectoirePosteDto("dechets", "Déchets", 0, 0));
         list.add(new TrajectoirePosteDto("autres-immobilisations", "Autres immobilisations", 0, 0));
         list.add(new TrajectoirePosteDto("emissions-fugitives", "Émissions fugitives", 0, 0));
-        return list;
-    }
-
-    private List<TrajectoirePosteDto> buildStaticFallback() {
-        List<TrajectoirePosteDto> list = new ArrayList<>();
-        list.add(new TrajectoirePosteDto("energie", "Énergie", 1300, 35));
-        list.add(new TrajectoirePosteDto("mobilite-dom-tram", "Déplacements domicile-travail", 850, 40));
-        list.add(new TrajectoirePosteDto("autres-deplacements", "Déplacements professionnels", 650, 35));
-        list.add(new TrajectoirePosteDto("batiments", "Bâtiments et mobilier", 500, 25));
-        list.add(new TrajectoirePosteDto("numerique", "Numérique", 280, 45));
-        list.add(new TrajectoirePosteDto("achats", "Achats et restauration", 950, 35));
-        list.add(new TrajectoirePosteDto("dechets", "Déchets", 180, 50));
-        list.add(new TrajectoirePosteDto("autres-immobilisations", "Autres immobilisations", 220, 20));
-        list.add(new TrajectoirePosteDto("emissions-fugitives", "Émissions fugitives", 45, 20));
         return list;
     }
 

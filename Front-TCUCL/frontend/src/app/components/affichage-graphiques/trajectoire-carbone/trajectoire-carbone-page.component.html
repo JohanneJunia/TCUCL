@@ -15,7 +15,7 @@
           <option *ngFor="let e of entites" [ngValue]="e.id">{{ e.nom }}</option>
         </select>
         <button *ngIf="selectedEntiteId === 0" class="btn btn-secondary" style="white-space:nowrap;" (click)="propagateGlobal()" [disabled]="!isSuperAdmin">
-          Appliquer la trajectoire globale à toutes les entités
+          Appliquer la trajectoire <br> globale à toutes les entités
         </button>
       </ng-container>
       <ng-template #entiteTag>
@@ -24,7 +24,7 @@
       <span *ngIf="!canEdit" class="tag" style="background:#f2dede; color:#a94442;">Consultation (lecture seule)</span>
       <label class="toggle" style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" [ngModel]="useMockData" (ngModelChange)="onToggleMock($event)" />
-        <span>Utiliser les données factices</span>
+        <span>Utiliser les  <br> données factices</span>
       </label>
       <div class="mode-toggle" role="group" aria-label="Mode d'affichage des valeurs">
         <button

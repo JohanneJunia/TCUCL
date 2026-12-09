@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { OutilSuiviPageComponent } from './outil-suivi-page.component';
 import { OutilSuiviService, OutilSuiviResponse } from '../../../services/outil-suivi.service';
-import { SyntheseEgesService, SyntheseEgesResult } from '../../../services/synthese-eges.service';
+import { SyntheseEgesService, SyntheseEgesResult, SyntheseConsolidee } from '../../../services/synthese-eges.service';
 import { UserService } from '../../../services/user.service';
 import { AuthService } from '../../../services/auth.service';
 import { ParamService } from '../../params/params.service';
@@ -28,12 +28,21 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
   async function creer(superAdmin: boolean) {
     suivi = jasmine.createSpyObj<OutilSuiviService>('OutilSuiviService', ['loadAll']);
     suivi.loadAll.and.returnValue(of(reponseSuivi));
-    synthese = jasmine.createSpyObj<SyntheseEgesService>('SyntheseEgesService', ['getSynthese']);
+    synthese = jasmine.createSpyObj<SyntheseEgesService>('SyntheseEgesService', ['getSynthese', 'getSyntheseConsolidee']);
     synthese.getSynthese.and.returnValue(of(reponseSynthese));
+    synthese.getSyntheseConsolidee.and.returnValue(of({
+      annee: 2026,
+      nombreEntites: 2,
+      effectifTotalConsolide: 100,
+      bilanCarboneTotalConsolide: 12,
+      totalParPoste: reponseSynthese,
+      entites: []
+    } as SyntheseConsolidee));
     params = jasmine.createSpyObj<ParamService>('ParamService', ['getAllEntiteNomId']);
     params.getAllEntiteNomId.and.returnValue(of([
       { id: ENTITE_B, nom: 'Etablissement B' },
       { id: ENTITE_A, nom: 'Etablissement A' },
+      { id: 98, nom: 'Entité SUPERADMIN' },
       { id: 99, nom: 'global_default' },
     ]));
 
@@ -102,15 +111,19 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
   describe('superadmin', () => {
     beforeEach(async () => creer(true));
 
-    it('charge la liste des établissements, sans l’entité technique global_default', () => {
+    it('charge la liste des établissements avec l’option globale, sans global_default ni SUPERADMIN', () => {
       expect(params.getAllEntiteNomId).toHaveBeenCalled();
-      expect(component.entites.map(e => e.nom)).toEqual(['Etablissement B', 'Etablissement A']);
+      expect(component.entites.map(e => e.nom)).toEqual([
+        'Toutes les entités (global)',
+        'Etablissement B',
+        'Etablissement A'
+      ]);
     });
 
-    it('affiche la liste de choix et sélectionne le premier établissement', () => {
+    it('affiche la liste de choix et sélectionne la vue globale par défaut', () => {
       expect(fixture.nativeElement.querySelector('select#entiteId')).not.toBeNull();
-      expect(component.selectedEntiteId).toBe(ENTITE_B);
-      expect(suivi.loadAll).toHaveBeenCalledWith(ENTITE_B);
+      expect(component.selectedEntiteId).toBe(0);
+      expect(suivi.loadAll).toHaveBeenCalledWith(0);
     });
 
     it('recharge le suivi et la synthèse de l’établissement choisi', () => {

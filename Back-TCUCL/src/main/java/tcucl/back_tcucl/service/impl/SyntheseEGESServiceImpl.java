@@ -417,7 +417,9 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
 
         var toutesEntites = entiteService.getAllEntites();
         for (var entite : toutesEntites) {
-            if (entite.getType() != null && entite.getType().toUpperCase().contains("SUPERADMIN")) {
+            String typeUpper = entite.getType() != null ? entite.getType().toUpperCase() : "";
+            String nomUpper = entite.getNom() != null ? entite.getNom().toUpperCase() : "";
+            if (typeUpper.contains("SUPERADMIN") || "GLOBAL".equals(typeUpper) || "GLOBAL_DEFAULT".equals(nomUpper)) {
                 continue;
             }
             SyntheseEGESResultatDto res = getSyntheseEGESResultat(entite.getId(), annee);
@@ -454,6 +456,18 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         total.setDechetGlobal(dechet);
         total.setBilanCarboneTotalGlobal(global);
         total.setEffectifTotal(effectif);
+
+        total.setEmissionFugitivesParUsager(calculerParUsager(fug, effectif));
+        total.setEnergieParUsager(calculerParUsager(nrj, effectif));
+        total.setMobiliteDomicileTravailParUsager(calculerParUsager(dom, effectif));
+        total.setAutreMobiliteFrParUsager(calculerParUsager(mobFr, effectif));
+        total.setMobiliteInternationalParUsager(calculerParUsager(mobInt, effectif));
+        total.setBatimentParkingParUsager(calculerParUsager(bat, effectif));
+        total.setNumeriqueParUsager(calculerParUsager(num, effectif));
+        total.setAutreImmobilisationParUsager(calculerParUsager(immob, effectif));
+        total.setAchatParUsager(calculerParUsager(achat, effectif));
+        total.setDechetParUsager(calculerParUsager(dechet, effectif));
+        total.setBilanCarboneTotalParUsager(calculerParUsager(global, effectif));
 
         consolide.setNombreEntites(consolide.getEntites().size());
         consolide.setEffectifTotalConsolide(effectif);

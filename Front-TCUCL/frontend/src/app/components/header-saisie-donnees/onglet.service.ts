@@ -9,7 +9,38 @@ import { ApiEndpoints } from '../../services/api-endpoints'; // à adapter
   providedIn: 'root'
 })
 export class OngletService {
+  private readonly SUPERADMIN_ENTITE_KEY = 'superadmin_selected_entite_id';
+  private selectedSuperAdminEntiteId: number | null = null;
+
   constructor(private http: HttpClient, private auth: AuthService) {}
+
+  setSelectedEntiteId(entiteId: number | null): void {
+    this.selectedSuperAdminEntiteId = entiteId;
+    try {
+      if (entiteId !== null && entiteId > 0) {
+        sessionStorage.setItem(this.SUPERADMIN_ENTITE_KEY, String(entiteId));
+      } else {
+        sessionStorage.removeItem(this.SUPERADMIN_ENTITE_KEY);
+      }
+    } catch { /* ignore */ }
+  }
+
+  getSelectedEntiteId(): number | null {
+    if (this.selectedSuperAdminEntiteId !== null) {
+      return this.selectedSuperAdminEntiteId;
+    }
+    try {
+      const raw = sessionStorage.getItem(this.SUPERADMIN_ENTITE_KEY);
+      if (raw) {
+        const parsed = Number(raw);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          this.selectedSuperAdminEntiteId = parsed;
+          return parsed;
+        }
+      }
+    } catch { /* ignore */ }
+    return null;
+  }
 
   getOngletIds(entiteId: number, annee: number) {
     const token = this.auth.getToken();
