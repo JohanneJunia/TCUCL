@@ -35,7 +35,7 @@ public enum EnumEmissionFugitive_TypeMachine {
 
     public static EnumEmissionFugitive_TypeMachine fromLibelle(String libelle) {
         for (EnumEmissionFugitive_TypeMachine e : values()) {
-            if (e.libelle == libelle) {
+            if (e.libelle.equals(libelle)) {
                 return e;
             }
         }
