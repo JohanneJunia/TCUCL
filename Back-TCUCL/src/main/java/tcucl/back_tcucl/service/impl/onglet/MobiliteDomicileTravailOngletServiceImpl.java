@@ -262,7 +262,7 @@ public class MobiliteDomicileTravailOngletServiceImpl implements MobiliteDomicil
 
         mobiliteResultatDto.setPartModaleVoitureThermiqueSalaries(
                 ((mobiliteOnglet.getVoitureThermiqueSalarieKm()
-                        + mobiliteOnglet.getVoitureHybrideEtudiantKm()
+                        + mobiliteOnglet.getVoitureHybrideSalarieKm()
                         + mobiliteOnglet.getMotoSalarieKm()) / denomPartSal ) * 100
         );
         mobiliteResultatDto.setPartModaleVoitureThermiqueEtudiants(

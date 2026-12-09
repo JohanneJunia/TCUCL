@@ -4,7 +4,8 @@ public enum EnumAchatRestauration_Methode {
     METHODE_RAPIDE(0),
     METHODE_INTERMEDIAIRE(1),
     METHODE_DETAILLE(2),
-    NAN(3);
+    NAN(3),
+    BILAN_CARBONE(4);
 
     private final int code;
 

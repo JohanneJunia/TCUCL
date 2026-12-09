@@ -93,6 +93,8 @@ public class AchatOngletManagerImpl implements AchatOngletManager {
                 achatOnglet.setAchatRestauration(achatRestauration);
             }
             AchatRestaurationDto achatRestaurationDto = achatOngletDto.getAchatRestauration();
+            if (achatRestaurationDto.getBilanCarboneTotal() != null)
+                achatRestauration.setBilanCarboneTotal(achatRestaurationDto.getBilanCarboneTotal());
             if (achatRestaurationDto.getMethode() != null)
                 achatRestauration.setMethodeCalcul(achatRestaurationDto.getMethode());
             if (achatRestaurationDto.getMethodeRapideNombrePersonnesServiesRegimeClassique() != null)

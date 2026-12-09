@@ -30,6 +30,14 @@ public class MobInternationalOngletDto {
         }
     }
 
+    public record PaysDisponible(String code, String libelle) {}
+
+    public List<PaysDisponible> getPaysDisponibles() {
+        return java.util.Arrays.stream(tcucl.back_tcucl.entity.onglet.mobInternationale.enums.EnumMobInternationale_Pays.values())
+                .map(pays -> new PaysDisponible(pays.name(), pays.getLibelle()))
+                .toList();
+    }
+
     public Long getId() {
         return id;
     }

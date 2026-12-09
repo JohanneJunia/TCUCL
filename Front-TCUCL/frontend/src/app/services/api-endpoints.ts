@@ -4,6 +4,7 @@ const runtimeEnv = typeof window !== 'undefined' ? (window as any).__env : undef
 const BASE_URL = (runtimeEnv?.apiBaseUrl as string) ?? 'https://trajectoirecarbone.univ-catholille.fr/api';
 
 export const ApiEndpoints = {
+  historiques: (entiteId: number) => `${BASE_URL}/historiques/${entiteId}`,
   Onglets: {
     getAllIds: (entiteId: number) => `${BASE_URL}/general/${entiteId}`,
     getAllStatus: (entiteId: number, annee: number) =>
@@ -144,4 +145,3 @@ export const ApiEndpoints = {
     getByEntite: (entiteId: number) => `${BASE_URL}/outil-suivi/${entiteId}`
   }
 }
-  

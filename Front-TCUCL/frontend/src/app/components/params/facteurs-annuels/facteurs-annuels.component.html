@@ -1,0 +1,98 @@
+<section class="facteurs" aria-labelledby="titre-facteurs">
+  <header class="section-header">
+    <div>
+      <h2 id="titre-facteurs">Facteurs d’émission</h2>
+      <p>Gérer le référentiel de chaque année de validité.</p>
+    </div>
+  </header>
+  <div class="grille">
+    <article class="panneau">
+      <h3>Année de validité</h3>
+      <label for="annee-facteurs">Année</label>
+      <input id="annee-facteurs" type="number" min="1900" max="9999" step="1"
+             [ngModel]="annee" (ngModelChange)="changerAnnee($event)" [disabled]="enregistre">
+      <p *ngIf="!anneeValide" class="alerte">Saisissez une année entre 1900 et 9999.</p>
+      <p *ngIf="charge" role="status">Chargement du référentiel…</p>
+      <div *ngIf="etat as e" class="statut">
+        <span class="badge" [class.vide]="!e.nombreFacteurs">
+          {{ e.nombreFacteurs ? 'Référentiel enregistré' : 'Aucun référentiel propre à cette année' }}
+        </span>
+        <strong>{{ e.nombreFacteurs }} facteur(s) pour {{ e.annee }}</strong>
+        <ng-container *ngIf="e.fichier as source">
+          <span class="nom-fichier">{{ source.nom }}</span>
+          <small>Importé le {{ source.importeLe | date:'dd/MM/yyyy à HH:mm' }}</small>
+        </ng-container>
+        <small *ngIf="e.nombreFacteurs && !e.fichier">Import ancien : le nom du fichier source n’avait pas été conservé.</small>
+        <p *ngIf="!e.nombreFacteurs && e.anneeEffective !== null">
+          Référentiel appliqué actuellement : {{ e.anneeEffective === 0 ? 'historique sans année' : e.anneeEffective }}.
+        </p>
+        <p *ngIf="!e.nombreFacteurs && e.anneeEffective === null">Aucun référentiel applicable.</p>
+      </div>
+    </article>
+    <article class="panneau">
+      <h3>{{ etat?.nombreFacteurs ? 'Remplacer le référentiel' : 'Importer un référentiel' }}</h3>
+      <p>Choisissez un classeur Excel. Les différences seront présentées avant l’enregistrement.</p>
+      <label for="fichier-facteurs">Classeur Excel (.xlsx)</label>
+      <input #fichierInput id="fichier-facteurs" type="file" accept=".xlsx" (change)="choisirFichier($event)"
+             [disabled]="!etat || charge || enregistre">
+      <button class="principal" type="button" (click)="previsualiser()"
+              [disabled]="!fichier || !etat || analyse || enregistre">
+        {{ analyse ? 'Analyse en cours…' : 'Prévisualiser le fichier' }}
+      </button>
+    </article>
+  </div>
+  <p class="succes" *ngIf="message" role="status">{{ message }}</p>
+  <p class="alerte" *ngIf="erreur && !apercu" role="alert">{{ erreur }}</p>
+</section>
+
+<dialog #dialogue aria-labelledby="titre-comparaison" (cancel)="echap($event)">
+  <ng-container *ngIf="apercu as a">
+    <header class="modal-header">
+      <div>
+        <h2 id="titre-comparaison">Référentiel {{ a.etat.annee }}</h2>
+        <p class="nom-fichier">{{ a.nomFichier }}</p>
+      </div>
+      <button type="button" class="fermer" aria-label="Fermer" (click)="annuler()" [disabled]="enregistre">×</button>
+    </header>
+    <div class="modal-contenu">
+      <p *ngIf="a.etat.nombreFacteurs" class="alerte">
+        Un référentiel existe pour {{ a.etat.annee }}. Confirmer remplacera ses {{ a.etat.nombreFacteurs }} facteurs.
+        Les référentiels des autres années restent enregistrés.
+      </p>
+      <p *ngIf="!a.etat.nombreFacteurs">Ce fichier crée le référentiel propre à {{ a.etat.annee }}.</p>
+      <p>Les bilans des années suivantes sans référentiel propre peuvent utiliser celui de {{ a.etat.annee }}, jusqu’au prochain référentiel annuel enregistré.</p>
+      <div class="compteurs">
+        <div><strong>{{ a.nombreFacteurs }}</strong><span>Facteurs du fichier</span></div>
+        <div class="ajout"><strong>{{ a.ajouts }}</strong><span>Ajouts</span></div>
+        <div class="modification"><strong>{{ a.modifications }}</strong><span>Modifications</span></div>
+        <div class="suppression"><strong>{{ a.suppressions }}</strong><span>Suppressions</span></div>
+      </div>
+      <h3>Comparaison des valeurs</h3>
+      <p *ngIf="!a.differences.length">Les valeurs du fichier sont identiques à celles du référentiel existant.</p>
+      <div class="table-wrap" *ngIf="a.differences.length">
+        <table>
+          <thead><tr><th>Catégorie</th><th>Type</th><th>Unité</th><th>Avant</th><th>Après</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of a.differences">
+              <td>{{ d.categorie }}</td><td>{{ d.type }}</td><td>{{ d.unite || '—' }}</td>
+              <td class="nombre">{{ d.ancienneValeur ?? '—' }}</td>
+              <td class="nombre">{{ d.nouvelleValeur ?? '—' }}</td>
+              <td><span class="badge" [class.ajout]="d.action === 'AJOUT'"
+                        [class.modification]="d.action === 'MODIFICATION'"
+                        [class.suppression]="d.action === 'SUPPRESSION'">
+                {{ d.action === 'AJOUT' ? 'Ajout' : d.action === 'MODIFICATION' ? 'Modifié' : 'Supprimé' }}
+              </span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="alerte" *ngIf="erreur" role="alert">{{ erreur }}</p>
+    </div>
+    <footer class="modal-footer">
+      <button type="button" (click)="annuler()" [disabled]="enregistre" autofocus>Annuler</button>
+      <button class="principal" type="button" (click)="confirmer()" [disabled]="enregistre">
+        {{ enregistre ? 'Enregistrement…' : a.etat.nombreFacteurs ? 'Confirmer le remplacement' : 'Confirmer l’import' }}
+      </button>
+    </footer>
+  </ng-container>
+</dialog>

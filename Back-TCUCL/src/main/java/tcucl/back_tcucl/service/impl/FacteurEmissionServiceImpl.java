@@ -14,6 +14,15 @@ import net.objecthunter.exp4j.Expression;
 import net.objecthunter.exp4j.ExpressionBuilder;
 import org.apache.poi.ss.util.CellReference;
 
+import tcucl.back_tcucl.dto.ReferentielFacteursDto.*;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,54 +37,169 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         this.facteurEmissionManager = facteurEmissionManager;
     }
 
+    private record Cle(String categorie, String type, String unite) {}
+    private record Classeur(String nom, byte[] contenu, String hash, Map<Cle, FacteurEmission> facteurs) {}
+
     @Override
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Etat etatAnnuel(int annee) {
+        verifierAnnee(annee);
+        return etat(annee, facteurEmissionManager.facteursDeAnnee(annee));
+    }
+
+    private Etat etat(int annee, List<FacteurEmission> facteurs) {
+        return new Etat(annee, facteurs.size(), facteurs.isEmpty() ? null : facteurEmissionManager.fichierDeAnnee(annee),
+                facteurEmissionManager.anneeEffective(annee));
+    }
+
+    @Override
+    @Transactional
+    public Apercu previsualiser(MultipartFile file, int annee) {
+        Classeur classeur = lire(file, annee);
+        facteurEmissionManager.verrouillerAnnee(annee);
+        return comparer(annee, classeur);
+    }
+
+    @Override
+    @Transactional
+    public Etat confirmer(MultipartFile file, int annee, String empreinte) {
+        Classeur classeur = lire(file, annee);
+        facteurEmissionManager.verrouillerAnnee(annee);
+        Apercu apercu = comparer(annee, classeur);
+        if (!apercu.empreinte().equals(empreinte)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le référentiel ou le fichier a changé. Demandez un nouvel aperçu.");
+        }
+        enregistrer(annee, classeur);
+        return etatAnnuel(annee);
+    }
+
+    @Override
+    @Transactional
+    public void initialiserReferentiel(MultipartFile file, int annee) {
+        Classeur classeur = lire(file, annee);
+        facteurEmissionManager.verrouillerAnnee(annee);
+        if (!facteurEmissionManager.facteursDeAnnee(annee).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un référentiel existe déjà pour cette année. Prévisualisez puis confirmez le remplacement.");
+        }
+        enregistrer(annee, classeur);
+    }
+
+    @Override
+    @Transactional
     public void importFacteurEmissionFromExcel(MultipartFile file, int annee) {
+        Classeur classeur = lire(file, annee);
+        facteurEmissionManager.verrouillerAnnee(annee);
+        enregistrer(annee, classeur);
+    }
+
+    private void enregistrer(int annee, Classeur classeur) {
+        facteurEmissionManager.deleteByAnneeValidite(annee);
+        classeur.facteurs().values().forEach(facteurEmissionManager::save);
+        facteurEmissionManager.enregistrerFichier(annee, classeur.nom(), classeur.contenu(), classeur.hash());
+    }
+
+    private Apercu comparer(int annee, Classeur classeur) {
+        List<FacteurEmission> actuels = facteurEmissionManager.facteursDeAnnee(annee);
+        Etat etat = etat(annee, actuels);
+        Map<Cle, Float> valeurs = new LinkedHashMap<>();
+        for (FacteurEmission facteur : actuels) {
+            valeurs.put(cle(facteur), facteur.getFacteurEmission());
+        }
+        List<Difference> differences = new ArrayList<>();
+        int ajouts = 0, modifications = 0, suppressions = 0;
+        for (var entree : classeur.facteurs().entrySet()) {
+            Cle cle = entree.getKey();
+            Float valeur = entree.getValue().getFacteurEmission();
+            boolean present = valeurs.containsKey(cle);
+            Float ancienne = valeurs.remove(cle);
+            if (!present) {
+                ajouts++;
+                differences.add(new Difference(cle.categorie(), cle.type(), cle.unite(), null, valeur, "AJOUT"));
+            } else if (!Objects.equals(ancienne, valeur)) {
+                modifications++;
+                differences.add(new Difference(cle.categorie(), cle.type(), cle.unite(), ancienne, valeur, "MODIFICATION"));
+            }
+        }
+        for (var entree : valeurs.entrySet()) {
+            Cle cle = entree.getKey();
+            suppressions++;
+            differences.add(new Difference(cle.categorie(), cle.type(), cle.unite(), entree.getValue(), null, "SUPPRESSION"));
+        }
+        // L'empreinte lie le fichier à l'année et à l'état exact de la base avant écriture.
+        StringBuilder contenu = new StringBuilder();
+        ajouterEmpreinte(contenu, annee, classeur.hash(), etat.fichier());
+        for (FacteurEmission facteur : actuels) {
+            ajouterEmpreinte(contenu, facteur.getCategorie(), facteur.getType(), facteur.getUnite(),
+                    facteur.getFacteurEmission());
+        }
+        return new Apercu(etat, classeur.nom(), sha256(contenu.toString().getBytes(StandardCharsets.UTF_8)),
+                classeur.facteurs().size(), ajouts, modifications, suppressions, List.copyOf(differences));
+    }
+
+    private void ajouterEmpreinte(StringBuilder cible, Object... valeurs) {
+        for (Object valeur : valeurs) {
+            String texte = Objects.toString(valeur, "");
+            cible.append(texte.length()).append(':').append(texte);
+        }
+    }
+
+    private static String sha256(byte[] contenu) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contenu));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Cle cle(FacteurEmission facteur) {
+        return new Cle(facteur.getCategorie(), facteur.getType(), facteur.getUnite());
+    }
+
+    private void verifierAnnee(int annee) {
         if (annee < 1900 || annee > 9999) throw new IllegalArgumentException("Année invalide");
-        int imported = 0;
-        try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
-            Sheet sheet = workbook.getSheetAt(0);
+    }
 
-            facteurEmissionManager.deleteByAnneeValidite(annee);
-
-            for (int i = 3; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+    private Classeur lire(MultipartFile file, int annee) {
+        verifierAnnee(annee);
+        Map<Cle, FacteurEmission> facteurs = new LinkedHashMap<>();
+        try {
+            byte[] contenu = file.getBytes();
+            try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(contenu))) {
+                Sheet sheet = workbook.getSheetAt(0);
+                for (int i = 3; i <= sheet.getLastRowNum(); i++) {
+                    Row row = sheet.getRow(i);
+                    if (row == null) continue;
                     String categorie = getCellValue(row.getCell(0));
                     String type = getCellValue(row.getCell(1));
-                    Float facteur = parseFloatSafe(row.getCell(2), sheet);
-                    String unite = getCellValue(row.getCell(3));
-                    // Si tu as une colonne pourcentage en cellule 4 :
-                    // Double pourcentage = parsePourcentage(row.getCell(4));
-
-                    if (categorie == null || type == null) {
-                        System.out.printf("Ligne %d ignorée : données manquantes.%n", i + 1);
-                        continue;
+                    if (categorie == null || categorie.isBlank() || type == null || type.isBlank()) continue;
+                    try {
+                        Float facteur = parseFloatSafe(row.getCell(2), sheet);
+                        if (!Float.isFinite(facteur)) throw new IllegalArgumentException("Valeur non finie");
+                        String unite = getCellValue(row.getCell(3));
+                        FacteurEmission fe = new FacteurEmission();
+                        fe.setAnneeValidite(annee);
+                        fe.setCategorie(categorie.strip());
+                        fe.setType(type.strip());
+                        fe.setFacteurEmission(facteur);
+                        fe.setUnite(unite != null ? unite.strip() : "");
+                        if (facteurs.putIfAbsent(cle(fe), fe) != null) {
+                            throw new IllegalArgumentException("Doublon de catégorie, type et unité");
+                        }
+                    } catch (Exception e) {
+                        throw new IllegalArgumentException("Facteur invalide ligne " + (i + 1) + " : " + e.getMessage(), e);
                     }
-
-                    FacteurEmission fe = new FacteurEmission();
-                    fe.setAnneeValidite(annee);
-                    fe.setCategorie(categorie.strip());
-                    fe.setType(type.strip());
-                    fe.setFacteurEmission(facteur);
-                    fe.setUnite(unite != null ? unite.strip() : "");
-                    // fe.setPourcentage(pourcentage); // si applicable
-
-                    facteurEmissionManager.save(fe);
-                    imported++;
-
-                } catch (Exception e) {
-                    throw new IllegalArgumentException("Facteur invalide ligne " + (i + 1), e);
                 }
             }
-
-            if (imported == 0) throw new IllegalArgumentException("Aucun facteur à importer");
-        } catch (java.io.IOException e) {
+            if (facteurs.isEmpty()) throw new IllegalArgumentException("Aucun facteur à importer");
+            String nom = Objects.toString(file.getOriginalFilename(), "facteurs.xlsx");
+            return new Classeur(nom, contenu, sha256(contenu), facteurs);
+        } catch (java.io.IOException | org.apache.poi.openxml4j.exceptions.NotOfficeXmlFileException e) {
             throw new IllegalArgumentException("Classeur illisible", e);
         }
     }
+
     @Override
     public FacteurEmission findByCategorieAndTypeAndUnite(int annee, String categorie, String type, String unite){
         String cleanCat = categorie != null ? categorie.strip() : null;

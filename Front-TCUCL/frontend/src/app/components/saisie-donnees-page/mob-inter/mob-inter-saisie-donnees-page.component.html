@@ -30,7 +30,7 @@
       <div class="form-column">
         <label>Quel est le pays de destination ?
           <select [(ngModel)]="nouveauVoyage.nomPays">
-            <option *ngFor="let pays of listePays" [value]="pays">{{ pays }}</option>
+            <option *ngFor="let pays of listePays" [value]="pays.code">{{ pays.libelle }}</option>
           </select>
         </label>
 

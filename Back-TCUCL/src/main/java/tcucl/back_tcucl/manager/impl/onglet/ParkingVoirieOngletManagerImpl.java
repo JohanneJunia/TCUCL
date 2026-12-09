@@ -127,7 +127,6 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
         if (parkingVoirieDto.getDateAjoutEnBase() != null)
             parkingVoirie.setDateAjoutEnBase(parkingVoirieDto.getDateAjoutEnBase());
 
-        parkingVoirieOnglet.getParkingVoirieList().add(parkingVoirie);
 
         Set<ConstraintViolation<ParkingVoirieOnglet>> violations = validator.validate(parkingVoirieOnglet);
         if(!violations.isEmpty()) {

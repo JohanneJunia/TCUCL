@@ -148,10 +148,9 @@ export const routes: Routes = [
     component: SyntheseEgesComponent,
     canActivate: [authGuard],
   },
-  // DEV PUBLIC ROUTES (no auth, use fake data)
-  { path: 'outil-de-suivi', component: OutilSuiviPageComponent },
-  { path: 'trajectoire-carbone', component: TrajectoireCarbonePageComponent },
-  { path: 'pilotage-scenario', component: PilotageScenarioPageComponent },
+  { path: 'outil-de-suivi', component: OutilSuiviPageComponent, canActivate: [authGuard] },
+  { path: 'trajectoire-carbone', component: TrajectoireCarbonePageComponent, canActivate: [authGuard] },
+  { path: 'pilotage-scenario', component: PilotageScenarioPageComponent, canActivate: [authGuard] },
   {
     path: '**',
     redirectTo: 'login',

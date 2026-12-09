@@ -280,4 +280,13 @@ public class AchatRestauration {
     public void setLegumineuseMoyenne_Tonnes(Float legumineuseMoyenne_Tonnes) {
         this.legumineuseMoyenne_Tonnes = legumineuseMoyenne_Tonnes;
     }
+    private Float bilanCarboneTotal;
+
+    public Float getBilanCarboneTotal() {
+        return bilanCarboneTotal;
+    }
+
+    public void setBilanCarboneTotal(Float bilanCarboneTotal) {
+        this.bilanCarboneTotal = bilanCarboneTotal;
+    }
 }

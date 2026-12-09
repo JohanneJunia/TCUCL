@@ -6,7 +6,6 @@ import tcucl.back_tcucl.dto.OutilSuiviDto;
 import tcucl.back_tcucl.dto.OutilSuiviResponseDto;
 import tcucl.back_tcucl.dto.SyntheseConsolideeDto;
 import tcucl.back_tcucl.dto.SyntheseEGESResultatDto;
-import tcucl.back_tcucl.entity.Annee;
 import tcucl.back_tcucl.entity.Entite;
 import tcucl.back_tcucl.entity.Trajectoire;
 import tcucl.back_tcucl.repository.AnneeRepository;
@@ -45,6 +44,12 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         return typeUpper.contains("SUPERADMIN") || "GLOBAL".equals(typeUpper) || "GLOBAL_DEFAULT".equals(nomUpper);
     }
 
+    private void ajouterAnneesDisponibles(Long entiteId, SortedSet<Integer> availableYears) {
+        anneeRepository.findByEntiteId(entiteId)
+                .forEach(a -> availableYears.add(a.getAnneeValeur()));
+        availableYears.addAll(anneeRepository.anneesHistoriques(entiteId));
+    }
+
     private SyntheseEGESResultatDto loadSyntheseForScope(Long entiteId, boolean isGlobal, Integer year) {
         if (!isGlobal) {
             return syntheseEGESService.getSyntheseEGESResultat(entiteId, year);
@@ -60,24 +65,22 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         Map<Integer, List<String>> issuesByYear = new LinkedHashMap<>();
         boolean isGlobal = entiteId != null && entiteId == 0L;
 
-        List<Annee> annees;
+        SortedSet<Integer> availableYears = new TreeSet<>();
+
         if (isGlobal) {
-            annees = new ArrayList<>();
             for (Entite e : entiteRepository.findAll()) {
                 if (!isExcludedSystemEntite(e) && e.getId() != null) {
-                    annees.addAll(anneeRepository.findByEntiteId(e.getId()));
+                    ajouterAnneesDisponibles(e.getId(), availableYears);
                 }
             }
         } else {
-            annees = anneeRepository.findByEntiteId(entiteId);
+            ajouterAnneesDisponibles(entiteId, availableYears);
         }
-        if (annees.isEmpty()) {
+
+        if (availableYears.isEmpty()) {
             warnings.add("Aucune donnée annuelle trouvée pour cette entité.");
             return new OutilSuiviResponseDto(null, buildMockData(entiteId), warnings, issuesByYear);
         }
-
-        SortedSet<Integer> availableYears = new TreeSet<>();
-        annees.forEach(a -> availableYears.add(a.getAnneeValeur()));
 
         Trajectoire trajectoire;
         if (isGlobal) {

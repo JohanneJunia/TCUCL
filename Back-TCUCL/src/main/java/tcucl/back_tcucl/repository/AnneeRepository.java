@@ -52,6 +52,9 @@ public interface AnneeRepository extends JpaRepository<Annee, Long> {
     @EntityGraph(attributePaths = "onglets")
     List<Annee> findByEntiteId(Long entiteId);
 
+    @Query(value = "select annee from bilan_historique where entite_id = :entiteId", nativeQuery = true)
+    List<Integer> anneesHistoriques(@Param("entiteId") Long entiteId);
+
     Optional<Annee> findByEntiteIdAndAnneeValeur(Long entiteId, int anneeValeur);
 
 

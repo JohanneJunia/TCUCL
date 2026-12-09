@@ -47,6 +47,7 @@ public class AchatRestaurationDto {
     public AchatRestaurationDto(AchatRestauration entity) {
         this.id = entity.getId();
         this.methode = entity.getMethodeCalcul();
+        this.bilanCarboneTotal = entity.getBilanCarboneTotal();
         this.methodeRapideNombrePersonnesServiesRegimeClassique = entity.getMethodeRapideNombrePersonnesServiesRegimeClassique();
         this.methodeRapideNombrePersonnesServiesRegimeFlexitarien = entity.getMethodeRapideNombrePersonnesServiesRegimeFlexitarien();
 
@@ -308,5 +309,14 @@ public class AchatRestaurationDto {
 
     public void setLegumineuseMoyenne_Tonnes(Float legumineuseMoyenne_Tonnes) {
         this.legumineuseMoyenne_Tonnes = legumineuseMoyenne_Tonnes;
+    }
+    private Float bilanCarboneTotal;
+
+    public Float getBilanCarboneTotal() {
+        return bilanCarboneTotal;
+    }
+
+    public void setBilanCarboneTotal(Float bilanCarboneTotal) {
+        this.bilanCarboneTotal = bilanCarboneTotal;
     }
 }

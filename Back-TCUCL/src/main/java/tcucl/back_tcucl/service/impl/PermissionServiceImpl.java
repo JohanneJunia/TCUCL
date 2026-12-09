@@ -33,18 +33,23 @@ public class PermissionServiceImpl implements PermissionService {
     private boolean estAdminDe(String adminEmail, String utilisateurEmail) {
         Entite entiteAdmin = utilisateurManager.getUtilisateurParEmail(adminEmail).getEntite();
         Entite entiteUtilisateur = utilisateurManager.getUtilisateurParEmail(utilisateurEmail).getEntite();
-        return entiteUtilisateur==entiteAdmin;
+        return memeEntite(entiteAdmin, entiteUtilisateur);
     }
 
     private boolean estAdminDe(String adminEmail, Long utilisateurId) {
         Entite entiteAdmin = utilisateurManager.getUtilisateurParEmail(adminEmail).getEntite();
         Entite entiteUtilisateur = utilisateurManager.getUtilisateurParId(utilisateurId).getEntite();
-        return entiteUtilisateur==entiteAdmin;
+        return memeEntite(entiteAdmin, entiteUtilisateur);
     }
 
     private boolean estAdminDeEntite(String adminEmail, Long entiteId){
         Entite entiteAdmin = utilisateurManager.getUtilisateurParEmail(adminEmail).getEntite();
         Entite entiteCible = entiteService.getEntiteById(entiteId);
-        return entiteAdmin == entiteCible;
+        return memeEntite(entiteAdmin, entiteCible);
+    }
+
+    private boolean memeEntite(Entite admin, Entite cible) {
+        return admin != null && cible != null && admin.getId() != null
+                && admin.getId().equals(cible.getId());
     }
 }

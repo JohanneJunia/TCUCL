@@ -92,7 +92,7 @@ public enum EnumEmissionFugitive_TypeFluide {
     }
     public static EnumEmissionFugitive_TypeFluide fromLibelle(String libelle) {
         for (EnumEmissionFugitive_TypeFluide e : values()) {
-            if (e.libelle == libelle) {
+            if (e.libelle.equals(libelle)) {
                 return e;
             }
         }

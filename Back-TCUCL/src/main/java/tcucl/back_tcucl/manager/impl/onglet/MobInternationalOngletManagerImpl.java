@@ -140,7 +140,6 @@ public class MobInternationalOngletManagerImpl implements MobInternationalOnglet
         if (voyageDto.getFormationContinueTrain() != null)
             voyage.setFormationContinueTrain(voyageDto.getFormationContinueTrain());
 
-        mobInternationalOnglet.getVoyages().add(voyage);
 
         
         Set<ConstraintViolation<MobInternationalOnglet>> violations = validator.validate(mobInternationalOnglet);

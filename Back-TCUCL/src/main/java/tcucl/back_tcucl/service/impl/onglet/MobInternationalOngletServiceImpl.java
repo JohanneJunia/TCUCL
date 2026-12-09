@@ -562,8 +562,6 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                     existing.setStagesEtudiantsTrain(existing.getStagesEtudiantsTrain() + stagesEtudiantsTrain);
                     existing.setSemestresEtudiantsAvion(existing.getSemestresEtudiantsAvion() + semestresEtudiantsAvion);
                     existing.setSemestresEtudiantsTrain(existing.getSemestresEtudiantsTrain() + semestresEtudiantsTrain);
-                    existing.setFormationContinueAvion((existing.getFormationContinueAvion() != null ? existing.getFormationContinueAvion() : 0) + formationContinueAvion);
-                    existing.setFormationContinueTrain((existing.getFormationContinueTrain() != null ? existing.getFormationContinueTrain() : 0) + formationContinueTrain);
                     continue;
                 }
 
@@ -585,9 +583,7 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
             mobInternationalOngletManager.save(mobInternationalOngletById);
             return imported + " ligne(s) importée(s). " + String.join("\n", warnings);
 
-        } catch (ValidationCustomException e) {
-            throw e;
-        } catch (Exception e) {
+        } catch (java.io.IOException e) {
             throw new RuntimeException("Erreur lors de l'import du fichier Excel des mobilités internationales : " + e.getMessage(), e);
         }
     }
