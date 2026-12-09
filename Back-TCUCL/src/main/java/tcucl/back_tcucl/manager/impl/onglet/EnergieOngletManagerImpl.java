@@ -25,7 +25,7 @@ public class EnergieOngletManagerImpl implements EnergieOngletManager {
     public void updateEnergieOngletPartiel(Long ongletId, EnergieOngletDto energieOngletDto) {
         EnergieOnglet energieOnglet = getEnergieOngletById(ongletId);
 
-        if (energieOngletDto.getEstTermine()){
+        if (energieOngletDto.getEstTermine() != null) {
             energieOnglet.setEstTermine(energieOngletDto.getEstTermine());
         }
         if (energieOngletDto.getNote() != null) {

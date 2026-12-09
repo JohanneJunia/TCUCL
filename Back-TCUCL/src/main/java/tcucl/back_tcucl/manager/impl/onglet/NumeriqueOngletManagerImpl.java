@@ -131,7 +131,6 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
         if (equipementNumeriqueDto.getEmissionsReellesParProduitKgCO2e() != null)
             equipementNumerique.setEmissionsReellesParProduitKgCO2e(equipementNumeriqueDto.getEmissionsReellesParProduitKgCO2e());
 
-        numeriqueOnglet.getEquipementNumeriqueList().add(equipementNumerique);
 
         
         Set<ConstraintViolation<NumeriqueOnglet>> violations = validator.validate(numeriqueOnglet);
