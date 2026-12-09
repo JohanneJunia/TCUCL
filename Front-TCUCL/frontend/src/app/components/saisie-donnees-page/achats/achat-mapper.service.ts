@@ -1,3 +1,4 @@
+import { ACHAT_RESTAURATION_METHODE as Methode } from '../../../models/enums/achat.enum';
 import { Injectable } from '@angular/core';
 import { AchatOnglet } from '../../../models/achat.model';
 
@@ -70,6 +71,10 @@ export class AchatMapperService {
       methodeRapideNombrePersonnesServiesRegimeClassique: rest.methodeRapideNombrePersonnesServiesRegimeClassique,
       methodeRapideNombrePersonnesServiesRegimeFlexitarien: rest.methodeRapideNombrePersonnesServiesRegimeFlexitarien,
       methode: rest.methode,
+      bilanCarboneTotal: rest.bilanCarboneTotal,
+      hasBilanCarbone: rest.methode == null ? undefined : rest.methode === Methode.BILAN_CARBONE,
+      connaitQuantiteAliments: rest.methode == null ? undefined : rest.methode === Methode.QUANTITE_ALIMENTS,
+      connaitRepasParType: rest.methode == null ? undefined : rest.methode === Methode.NOMBRE_REPAS,
 
       estTermine: dto.estTermine ?? false,
       note: dto.note ?? ''
@@ -139,7 +144,13 @@ export class AchatMapperService {
         nombreRepasServisRepasVegetarien: model.nombreRepasServisRepasVegetarien,
         methodeRapideNombrePersonnesServiesRegimeClassique: model.methodeRapideNombrePersonnesServiesRegimeClassique,
         methodeRapideNombrePersonnesServiesRegimeFlexitarien: model.methodeRapideNombrePersonnesServiesRegimeFlexitarien,
-        methode: model.methode
+        bilanCarboneTotal: model.bilanCarboneTotal,
+        methode: model.hasBilanCarbone === true ? Methode.BILAN_CARBONE
+          : model.hasBilanCarbone !== false ? undefined
+          : model.connaitQuantiteAliments === true ? Methode.QUANTITE_ALIMENTS
+          : model.connaitQuantiteAliments !== false ? undefined
+          : model.connaitRepasParType === true ? Methode.NOMBRE_REPAS
+          : model.connaitRepasParType === false ? Methode.METHODE_RAPIDE : undefined
       }
     };
   }

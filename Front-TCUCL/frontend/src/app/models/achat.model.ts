@@ -34,6 +34,10 @@ export interface AchatTextile {
 }
 
 export interface AchatRestauration {
+  bilanCarboneTotal?: number | null;
+  hasBilanCarbone?: boolean;
+  connaitQuantiteAliments?: boolean;
+  connaitRepasParType?: boolean;
   methode?: ACHAT_RESTAURATION_METHODE | null;
   methodeRapideNombrePersonnesServiesRegimeClassique?: number | null;
   methodeRapideNombrePersonnesServiesRegimeFlexitarien?: number | null;

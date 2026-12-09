@@ -246,6 +246,10 @@ public class AchatOngletServiceImpl implements AchatOngletService {
 
         // RESTAURATION
         switch (onglet.getAchatRestauration().getMethodeCalcul()){
+            case BILAN_CARBONE -> {
+                Float total = onglet.getAchatRestauration().getBilanCarboneTotal();
+                resultat.setTotalPosteRestauration(total == null ? 0f : total);
+            }
             case METHODE_RAPIDE -> {
                 facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
                         FacteurEmissionParametre.RESTAURATION_METHODE_RAPIDE,
