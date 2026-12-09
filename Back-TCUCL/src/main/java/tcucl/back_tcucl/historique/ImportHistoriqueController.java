@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.security.*;
 import java.util.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -67,7 +68,7 @@ public class ImportHistoriqueController {
     }
 
     @PostMapping("/confirmer")
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<?> confirmer(@PathVariable long entiteId,@RequestParam MultipartFile file,
                                        @RequestParam String empreinte, @RequestParam(required=false) Set<String> remplacer) throws Exception {
         return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer);
@@ -101,12 +102,73 @@ public class ImportHistoriqueController {
             insert into bilan_historique(entite_id,annee,historique,classeur)
             values(?,?,cast(? as jsonb),?) on conflict do nothing
             """,id,bilan.annee(),json.writeValueAsString(bilan),source);
-        if(n==1 && !annees.isEmpty()) ChampsHistoriques.appliquer(db,annees.get(0),champs,remplacer);
+        if (n == 1) {
+            var journal = annees.isEmpty() ? List.<JournalImportHistorique.Modification>of()
+                    : ChampsHistoriques.appliquer(db, annees.get(0), champs, remplacer);
+            db.update("update bilan_historique set journal_import=cast(? as jsonb) where entite_id=? and annee=?",
+                    json.writeValueAsString(journal), id, bilan.annee());
+        }
         return n==1 ? ResponseEntity.status(201).body(Map.of("annee",bilan.annee())) : conflit();
     }
     private ResponseEntity<String> conflit() {
         return ResponseEntity.status(409).body("Un bilan existe déjà pour cet établissement et cette année. Import suspendu.");
     }
+    public record ApercuSuppression(int annee, String etablissement, String revision,
+                                     boolean journalDisponible, List<JournalImportHistorique.EtatChamp> champs) {}
+    private record Archive(String revision, String journal) {}
+
+    private Optional<Archive> archive(long entiteId, int annee, boolean verrouiller) {
+        return db.query("select revision::text,journal_import::text from bilan_historique where entite_id=? and annee=?"
+                + (verrouiller ? " for update" : ""), (rs, i) -> new Archive(rs.getString(1), rs.getString(2)),
+                entiteId, annee).stream().findFirst();
+    }
+
+    private List<JournalImportHistorique.EtatChamp> examiner(long entiteId, int annee,
+            Archive archive, boolean verrouiller) throws IOException {
+        if (archive.journal() == null) return List.of();
+        List<JournalImportHistorique.Modification> journal = json.readValue(archive.journal(),
+                new TypeReference<List<JournalImportHistorique.Modification>>() {});
+        if (journal.isEmpty()) return List.of();
+        return JournalImportHistorique.examiner(db, entiteId, annee, journal, verrouiller);
+    }
+
+    @GetMapping("/{annee}/suppression")
+    public ResponseEntity<ApercuSuppression> apercuSuppression(@PathVariable long entiteId,
+            @PathVariable int annee) throws IOException {
+        var archive = archive(entiteId, annee, false);
+        if (archive.isEmpty()) return ResponseEntity.notFound().build();
+        String nom = db.queryForObject("select nom from entite where id=?", String.class, entiteId);
+        Archive a = archive.get();
+        return ResponseEntity.ok(new ApercuSuppression(annee, nom, a.revision(), a.journal()!=null,
+                examiner(entiteId, annee, a, false)));
+    }
+
+    @DeleteMapping("/{annee}")
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseEntity<?> supprimer(@PathVariable long entiteId, @PathVariable int annee,
+            @RequestParam String revision, @RequestParam boolean annulerDonnees) throws IOException {
+        // Même verrou d'établissement que l'import : sérialise import et suppression.
+        if (db.queryForList("select id from entite where id=? for update", Long.class, entiteId).isEmpty())
+            return ResponseEntity.notFound().build();
+        var archive = archive(entiteId, annee, true);
+        if (archive.isEmpty()) return ResponseEntity.notFound().build();
+        Archive a = archive.get();
+        if (!a.revision().equals(revision))
+            return ResponseEntity.status(409).body("Le bilan a changé. Ouvrez de nouveau la confirmation.");
+        if (annulerDonnees) {
+            if (a.journal() == null)
+                return ResponseEntity.status(409).body("Import ancien : les valeurs d'origine n'ont pas été enregistrées.");
+            var etats = examiner(entiteId, annee, a, true);
+            if (etats.stream().anyMatch(JournalImportHistorique.EtatChamp::conflit))
+                return ResponseEntity.status(409).body("Des données métier ont changé depuis l'import. Aucune donnée supprimée ou restaurée.");
+            JournalImportHistorique.restaurer(db, etats);
+        }
+        if (db.update("delete from bilan_historique where entite_id=? and annee=? and revision=cast(? as uuid)",
+                entiteId, annee, revision) != 1)
+            throw new IllegalStateException("Suppression du bilan non effectuée.");
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public List<Integer> annees(@PathVariable long entiteId) {
         return db.queryForList("select annee from bilan_historique where entite_id=? order by annee desc",Integer.class,entiteId);

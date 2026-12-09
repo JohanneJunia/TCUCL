@@ -144,6 +144,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.entiteId) { this.fetchSectors(); }
   }
 
+  rafraichirBilansHistoriques(): void {
+    if (this.isSuperAdmin()) this.fetchConsolide();
+    if (this.entiteId) this.fetchSectors();
+  }
+
   private updateSelectedYearLabel(): void {
     const match = this.years.find((year) => year.value === this.selectedYear);
     if (match) {

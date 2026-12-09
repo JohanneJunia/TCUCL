@@ -62,12 +62,22 @@ final class ChampsHistoriques {
         return champs;
     }
 
-    static void appliquer(JdbcTemplate db, long anneeId, List<Champ> champs, Set<String> remplacer) {
+    static JournalImportHistorique.Cible cible(String cle) {
+        var activite = ImportActivites.cible(cle);
+        if (activite != null) return activite;
+        Cible cible = Cible.valueOf(cle);
+        return new JournalImportHistorique.Cible(cible.table, cible.colonne, "annee_id=?");
+    }
+
+    static List<JournalImportHistorique.Modification> appliquer(JdbcTemplate db, long anneeId,
+            List<Champ> champs, Set<String> remplacer) {
+        var journal = new ArrayList<JournalImportHistorique.Modification>();
         for (Champ champ : champs) {
             if (champ.actuelle()!=null && !remplacer.contains(champ.cle())) continue;
-            if (ImportActivites.appliquer(db, anneeId, champ)) continue;
-            Cible cible=Cible.valueOf(champ.cle());
-            db.update("update "+cible.table+" set "+cible.colonne+"=? where annee_id=?",champ.proposee(),anneeId);
+            if (JournalImportHistorique.identiques(champ.actuelle(), champ.proposee())) continue;
+            var modification = JournalImportHistorique.appliquer(db, anneeId, champ);
+            if (modification != null) journal.add(modification);
         }
+        return journal;
     }
 }

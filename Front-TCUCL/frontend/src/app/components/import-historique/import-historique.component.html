@@ -120,10 +120,68 @@
           <div class="archive-actions">
             <button type="button" (click)="consulter(an)">Consulter</button>
             <button type="button" (click)="telecharger(an)">Télécharger le classeur</button>
+            <button type="button" class="supprimer" (click)="ouvrirSuppression(an, dialogueSuppression)">Supprimer</button>
           </div>
         </li></ul>
       </aside>
     </div>
   </fieldset>
   <p class="feedback" aria-live="polite" *ngIf="occupe || message">{{occupe ? 'Traitement en cours…' : message}}</p>
+  <dialog #dialogueSuppression class="dialogue-suppression" aria-labelledby="titre-suppression"
+          (cancel)="occupe && $event.preventDefault()">
+    <header class="modal-header">
+      <div>
+        <h2 id="titre-suppression">Supprimer le bilan {{cibleSuppression?.annee}} ?</h2>
+        <p *ngIf="suppression">{{suppression.etablissement}}</p>
+      </div>
+      <button type="button" [disabled]="occupe" (click)="fermerSuppression(dialogueSuppression)" aria-label="Fermer">×</button>
+    </header>
+    <div class="modal-content suppression-content">
+      <p *ngIf="occupe && !suppression">Chargement des informations…</p>
+      <p class="suppression-alerte" *ngIf="erreurSuppression" role="alert">{{erreurSuppression}}</p>
+      <ng-container *ngIf="suppression as a">
+        <p>Le classeur source et les résultats historiques seront supprimés. Téléchargez le classeur avant de continuer si vous souhaitez le conserver.</p>
+        <label class="suppression-option">
+          <input type="radio" name="modeSuppression" [value]="false" [(ngModel)]="annulerDonnees" [disabled]="occupe">
+          <span><strong>Supprimer uniquement l’archive</strong><small>Conserver toutes les données présentes dans les formulaires métier.</small></span>
+        </label>
+        <label class="suppression-option">
+          <input type="radio" name="modeSuppression" [value]="true" [(ngModel)]="annulerDonnees"
+                 [disabled]="occupe || !a.journalDisponible || conflitsSuppression > 0">
+          <span><strong>Annuler l’import et supprimer l’archive</strong><small>Restaurer uniquement les valeurs effectivement modifiées par cet import.</small></span>
+        </label>
+        <p class="suppression-alerte" *ngIf="!a.journalDisponible">
+          Import antérieur à la journalisation : les valeurs d’origine ne sont pas connues. Seule la suppression de l’archive est possible.
+        </p>
+        <ng-container *ngIf="a.journalDisponible">
+          <p>{{a.champs.length}} champ(s) modifié(s) lors de l’import. {{conflitsSuppression}} conflit(s) détecté(s).</p>
+          <p class="suppression-alerte" *ngIf="conflitsSuppression">
+            Certaines valeurs ont changé depuis l’import. L’annulation complète est bloquée afin de ne pas écraser ces modifications.
+          </p>
+          <div class="table-wrap" *ngIf="a.champs.length">
+            <table class="comparison">
+              <thead><tr><th>Champ</th><th>Avant import</th><th>Importé</th><th>Actuel</th><th>État</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let c of a.champs" [class.conflict]="c.conflit">
+                  <td>{{c.modification.source}}</td>
+                  <td>{{c.modification.avant ?? 'Vide'}}</td>
+                  <td>{{c.modification.apres ?? 'Vide'}}</td>
+                  <td>{{c.actuelle ?? 'Vide'}}</td>
+                  <td>{{c.conflit ? c.motif : 'Restaurable'}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </ng-container>
+    </div>
+    <footer class="modal-footer">
+      <button type="button" autofocus [disabled]="occupe" (click)="fermerSuppression(dialogueSuppression)">Annuler</button>
+      <button class="confirm-suppression" type="button"
+              [disabled]="occupe || !suppression || (annulerDonnees && (!suppression.journalDisponible || conflitsSuppression > 0))"
+              (click)="confirmerSuppression(dialogueSuppression)">
+        {{annulerDonnees ? 'Confirmer l’annulation de l’import' : 'Confirmer la suppression'}}
+      </button>
+    </footer>
+  </dialog>
 </section>

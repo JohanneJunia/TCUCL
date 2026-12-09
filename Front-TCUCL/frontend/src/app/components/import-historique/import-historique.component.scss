@@ -108,6 +108,7 @@ tfoot td, tfoot th { border-bottom: 0; }
 .notice { padding: 12px 14px; background: #fff1df; color: #79470e; border-radius: 8px; margin: 14px 0; }
 .feedback { color: #28588a; margin-top: 14px; font-weight: 600; }
 dialog {
+  position: fixed; inset: 0; margin: auto; height: fit-content; overflow: hidden;
   box-sizing: border-box; width: min(960px, 94vw); max-height: 86vh; border: 1px solid #dce5f0;
   border-radius: 18px; padding: 0; font-family: inherit; color: inherit; background: white; box-shadow: 0 20px 80px #142d5060;
 }
@@ -140,3 +141,26 @@ details ul { margin: 10px 0 0; padding-left: 20px; line-height: 1.7; color: #794
   .import-controls > *, .bilan-actions > * { width: 100%; }
   th, td { padding: 9px; }
 }
+
+.archive-actions .supprimer { color: #8b3333; border-color: #c8b3b3; }
+dialog.dialogue-suppression {
+  width: min(880px, calc(100% - 32px)); max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  color: #333; border: 1px solid #ddd; border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .18);
+}
+.dialogue-suppression::backdrop { background: rgba(0, 0, 0, .30); backdrop-filter: blur(4px); }
+.dialogue-suppression .modal-header, .dialogue-suppression .modal-footer { background: #f5f5f5; border-color: #ddd; }
+.suppression-content { display: flex; flex-direction: column; gap: 14px; }
+.suppression-option {
+  display: flex; align-items: flex-start; padding: 12px; gap: 10px;
+  border: 1px solid #ddd; border-radius: 8px; background: #fafafa;
+}
+.suppression-option input { margin-top: 3px; accent-color: #333; }
+.suppression-option small { display: block; color: #666; margin-top: 4px; font-weight: 400; }
+.suppression-option:has(input:disabled) { opacity: .65; }
+.suppression-alerte { border-left: 3px solid #888; padding: 12px; background: #f2f2f2; }
+.dialogue-suppression .comparison tr.conflict { background: #f2f2f2; }
+.dialogue-suppression button { color: #333; border-radius: 6px; }
+.dialogue-suppression .confirm-suppression { color: #fff; background: #333; border-color: #333; }
+.dialogue-suppression .confirm-suppression:hover:not(:disabled) { background: #222; }

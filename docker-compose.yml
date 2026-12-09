@@ -1,3 +1,5 @@
+version: "3.9"
+
 services:
   backend:
     build:
@@ -6,7 +8,7 @@ services:
     env_file:
       - .env
     environment:
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://db:5432/bdd}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:5432/bdd}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-example_name}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-example_password}
       APP_JWT_KEY: ${APP_JWT_KEY:-change-me}
@@ -34,9 +36,6 @@ services:
     restart: unless-stopped
     networks:
       - tcucl-net
-    depends_on:
-      db:
-        condition: service_healthy
 
   frontend:
     build:
@@ -54,28 +53,6 @@ services:
     restart: unless-stopped
     networks:
       - tcucl-net
-
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: bdd
-      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:-example_name}
-      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-example_password}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-    networks:
-      - tcucl-net
-
-volumes:
-  pgdata:
 
 networks:
   tcucl-net:

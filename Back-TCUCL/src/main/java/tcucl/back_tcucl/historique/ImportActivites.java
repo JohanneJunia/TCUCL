@@ -78,13 +78,11 @@ final class ImportActivites {
         return v instanceof String s && LecteurBilan.cle(s).equals(LecteurBilan.cle(attendu));
     }
 
-    static boolean appliquer(JdbcTemplate db,long id, ChampsHistoriques.Champ champ) {
+    static JournalImportHistorique.Cible cible(String cle) {
         for (var c : COLONNES) {
-            if (!c.cle().equals(champ.cle())) continue;
-            if (db.update("update "+c.table+" set "+c.colonne+"=? where "+c.filtre,champ.proposee(),id)!=1)
-                throw new IllegalStateException("Champ cible introuvable : "+c.cle());
-            return true;
+            if (c.cle().equals(cle))
+                return new JournalImportHistorique.Cible(c.table, c.colonne, c.filtre);
         }
-        return false;
+        return null;
     }
 }
