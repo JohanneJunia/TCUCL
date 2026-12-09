@@ -14,6 +14,7 @@ import tcucl.back_tcucl.entity.onglet.mobInternationale.MobInternationalOnglet;
 import tcucl.back_tcucl.manager.EmissionFugitiveOngletManager;
 import tcucl.back_tcucl.manager.MobInternationalOngletManager;
 import tcucl.back_tcucl.repository.AnneeRepository;
+import tcucl.back_tcucl.repository.EntiteRepository;
 import tcucl.back_tcucl.repository.TrajectoireRepository;
 import tcucl.back_tcucl.service.FacteurEmissionService;
 import tcucl.back_tcucl.service.SyntheseEGESService;
@@ -72,7 +73,7 @@ class Phase2ServicesTest {
         when(bilan.getBatimentParkingParUsager()).thenReturn(0.4f);
         when(synthese.getSyntheseEGESResultat(1L, 2026)).thenReturn(bilan);
 
-        var suivi = new OutilSuiviServiceImpl(annees, synthese, trajectoires).loadForEntite(1L).getReal();
+        var suivi = new OutilSuiviServiceImpl(annees, synthese, trajectoires, mock(EntiteRepository.class)).loadForEntite(1L).getReal();
 
         int poste = suivi.getPostes().indexOf("Bâtiments et mobilier");
         assertTrue(poste >= 0);

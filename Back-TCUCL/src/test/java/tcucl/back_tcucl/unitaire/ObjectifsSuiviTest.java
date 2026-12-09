@@ -5,6 +5,7 @@ import tcucl.back_tcucl.dto.SyntheseEGESResultatDto;
 import tcucl.back_tcucl.entity.Annee;
 import tcucl.back_tcucl.entity.Trajectoire;
 import tcucl.back_tcucl.repository.AnneeRepository;
+import tcucl.back_tcucl.repository.EntiteRepository;
 import tcucl.back_tcucl.repository.TrajectoireRepository;
 import tcucl.back_tcucl.service.SyntheseEGESService;
 import tcucl.back_tcucl.service.impl.OutilSuiviServiceImpl;
@@ -19,7 +20,7 @@ class ObjectifsSuiviTest {
     private final AnneeRepository annees = mock(AnneeRepository.class);
     private final TrajectoireRepository trajectoires = mock(TrajectoireRepository.class);
     private final SyntheseEGESService syntheses = mock(SyntheseEGESService.class);
-    private final OutilSuiviServiceImpl service = new OutilSuiviServiceImpl(annees, syntheses, trajectoires);
+    private final OutilSuiviServiceImpl service = new OutilSuiviServiceImpl(annees, syntheses, trajectoires, mock(EntiteRepository.class));
 
     @Test
     void interpoleLObjectifGlobalEtLaisseVideLeRealiseDesAnneesSansSaisie() {
