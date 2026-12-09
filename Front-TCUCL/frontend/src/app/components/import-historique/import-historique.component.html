@@ -1,0 +1,129 @@
+<section class="historique" aria-labelledby="titre-historique">
+  <header class="section-header">
+    <div>
+      <h2 id="titre-historique">Bilans historiques</h2>
+      <p>Importer et consulter les bilans carbone des années précédentes.</p>
+    </div>
+  </header>
+
+  <fieldset class="workspace" [disabled]="occupe">
+    <div class="import-panel">
+      <h3>Importer un bilan</h3>
+      <div class="import-controls">
+        <label *ngIf="superAdmin">Établissement
+          <select [(ngModel)]="entiteId" (ngModelChange)="changerEntite()">
+            <option [ngValue]="0">Choisir un établissement</option>
+            <option *ngFor="let e of entites" [ngValue]="e.id">{{e.nom}}</option>
+          </select>
+        </label>
+        <label class="file-field">Classeur Excel (.xlsx)
+          <input type="file" accept=".xlsx" #source (change)="choisir(source)">
+        </label>
+        <button class="primary" type="button" [disabled]="!fichier || !entiteId" (click)="analyser()">Prévisualiser</button>
+      </div>
+    </div>
+
+    <div class="bilan-layout">
+      <article class="bilan-panel" *ngIf="bilan as b">
+        <header class="bilan-header">
+          <div>
+            <h3>Bilan {{b.annee}}</h3>
+            <p *ngIf="apercu">{{apercu.etablissement}} · Classeur : {{b.nomSource || 'nom absent'}}</p>
+          </div>
+          <span class="tag">{{apercu ? 'Aperçu' : 'Historique'}}</span>
+        </header>
+        <p class="notice" *ngIf="apercu?.existe">Un classeur historique a déjà été importé pour cet établissement et cette année. Import suspendu.</p>
+        <div class="indicators">
+          <div class="indicator total"><span>Émissions historiques</span><strong>{{b.total | number:'1.0-3':'fr'}} <small>t CO₂e</small></strong></div>
+          <div class="indicator"><span>Salariés</span><strong>{{b.salaries | number:'1.0-0':'fr'}}</strong></div>
+          <div class="indicator"><span>Étudiants</span><strong>{{b.etudiants | number:'1.0-0':'fr'}}</strong></div>
+        </div>
+        <div class="table-wrap">
+          <table class="sectors">
+            <caption>Émissions enregistrées dans le classeur</caption>
+            <thead><tr><th scope="col">Secteur</th><th scope="col">Tonnes CO₂e</th></tr></thead>
+            <tbody><tr *ngFor="let s of b.secteurs | keyvalue"><td>{{s.key}}</td><td>{{s.value | number:'1.0-3':'fr'}}</td></tr></tbody>
+            <tfoot><tr><th scope="row">Total</th><td>{{b.total | number:'1.0-3':'fr'}}</td></tr></tfoot>
+          </table>
+        </div>
+
+        <div class="bilan-actions">
+          <button class="report-button" type="button" (click)="rapport.showModal()">
+            Rapport de lecture <span class="count">{{b.avertissements.length + b.erreurs.length + nombreConflits}}</span>
+          </button>
+          <label>Examiner une feuille
+            <select [(ngModel)]="poste">
+              <option value="">Choisir une feuille</option><option *ngFor="let p of b.postes">{{p.nom}}</option>
+            </select>
+          </label>
+        </div>
+
+        <ng-container *ngFor="let p of b.postes">
+          <div class="table-wrap cells" *ngIf="p.nom===poste">
+            <table>
+              <caption>{{p.nom}}</caption>
+              <thead><tr><th scope="col">Cellule</th><th scope="col">Valeur</th><th scope="col">Origine</th></tr></thead>
+              <tbody><tr *ngFor="let c of p.cellules"><td>{{c.adresse}}</td><td>{{c.valeur}}</td><td>{{c.formule?'Formule Excel':'Saisie'}}</td></tr></tbody>
+            </table>
+          </div>
+        </ng-container>
+        <div class="confirm-row" *ngIf="apercu">
+          <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0"
+            (click)="confirmer()">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>
+        </div>
+
+        <dialog #rapport aria-labelledby="titre-rapport">
+          <header class="modal-header">
+            <div><h2 id="titre-rapport">Rapport de lecture · {{b.annee}}</h2><p *ngIf="apercu">{{apercu.etablissement}}</p></div>
+            <button type="button" autofocus (click)="rapport.close()">Fermer</button>
+          </header>
+          <div class="modal-content">
+            <div class="report-stats">
+              <span class="tag error">{{b.erreurs.length}} erreurs bloquantes</span>
+              <span class="tag warning">{{b.avertissements.length}} avertissements</span>
+              <span class="tag warning" *ngIf="apercu">{{nombreConflits}} conflits de valeurs</span>
+            </div>
+            <p class="notice error" *ngFor="let erreur of b.erreurs" role="alert">{{erreur}}</p>
+            <section *ngIf="apercu?.champs?.length">
+              <h3>Valeurs des formulaires</h3>
+              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les autres données du classeur restent consultables dans l’historique.</p>
+              <div class="table-wrap">
+                <table class="comparison">
+                  <thead><tr><th>Champ / cellule</th><th>En base</th><th>Classeur</th><th>Décision</th></tr></thead>
+                  <tbody><tr *ngFor="let c of apercu?.champs" [class.conflict]="c.conflit">
+                    <td>{{c.source}}<small>{{c.unite}}</small></td>
+                    <td>{{c.actuelle ?? 'Vide'}}</td><td>{{c.proposee}}</td>
+                    <td><label class="choice" *ngIf="c.conflit"><input type="checkbox" #choix [checked]="remplacements.has(c.cle)"
+                        (change)="choix.checked ? remplacements.add(c.cle) : remplacements.delete(c.cle)"> Remplacer</label>
+                      <span *ngIf="!c.conflit">{{c.actuelle === null ? 'Renseigner' : 'Identique'}}</span></td>
+                  </tr></tbody>
+                </table>
+              </div>
+            </section>
+            <h3>Avertissements de lecture</h3>
+            <p *ngIf="!b.avertissements.length">Aucun avertissement.</p>
+            <details *ngFor="let groupe of groupesAvertissements">
+              <summary>{{groupe.nom}} <span class="count">{{groupe.messages.length}}</span></summary>
+              <ul><li *ngFor="let message of groupe.messages">{{message}}</li></ul>
+            </details>
+          </div>
+          <footer class="modal-footer"><span *ngIf="apercu">{{remplacements.size}} remplacement(s) sélectionné(s)</span>
+            <button class="primary" type="button" (click)="rapport.close()">Terminer la consultation</button>
+          </footer>
+        </dialog>
+      </article>
+      <aside class="archive-panel">
+        <h3>Bilans enregistrés</h3>
+        <p *ngIf="!annees.length" class="empty">Aucun bilan historique enregistré.</p>
+        <ul class="archive-list"><li *ngFor="let an of annees" [class.active]="!apercu && bilan?.annee === an">
+          <strong>Bilan {{an}}</strong>
+          <div class="archive-actions">
+            <button type="button" (click)="consulter(an)">Consulter</button>
+            <button type="button" (click)="telecharger(an)">Télécharger le classeur</button>
+          </div>
+        </li></ul>
+      </aside>
+    </div>
+  </fieldset>
+  <p class="feedback" aria-live="polite" *ngIf="occupe || message">{{occupe ? 'Traitement en cours…' : message}}</p>
+</section>

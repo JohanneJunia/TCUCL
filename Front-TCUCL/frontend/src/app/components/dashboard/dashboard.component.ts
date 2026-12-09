@@ -1,4 +1,5 @@
 import {Component, ElementRef, inject, Input, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import { ImportHistoriqueComponent } from '../import-historique/import-historique.component';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ type YearRange = { label: string; value: number };
   standalone: true,
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
-  imports: [CommonModule, FormsModule, BilanParSecteurComponent]
+  imports: [ImportHistoriqueComponent, CommonModule, FormsModule, BilanParSecteurComponent]
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   @ViewChild('consolideCanvas') consolideCanvas?: ElementRef<HTMLCanvasElement>;
@@ -31,6 +32,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private ChartCtor: any = null;
   private userService = inject(UserService);
 
+  isAdmin = this.userService.isAdmin;
   isSuperAdmin = this.userService.isSuperAdmin;
   currentYear: number;
   selectedYear: number;

@@ -38,13 +38,14 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         Map<Integer, List<String>> issuesByYear = new LinkedHashMap<>();
 
         List<Annee> annees = anneeRepository.findByEntiteId(entiteId);
-        if (annees.isEmpty()) {
+        SortedSet<Integer> availableYears = new TreeSet<>(anneeRepository.anneesHistoriques(entiteId));
+        annees.forEach(a -> availableYears.add(a.getAnneeValeur()));
+        if (availableYears.isEmpty()) {
             warnings.add("Aucune donnée annuelle trouvée pour cette entité.");
             return new OutilSuiviResponseDto(null, buildMockData(entiteId), warnings, issuesByYear);
         }
 
-        SortedSet<Integer> availableYears = new TreeSet<>();
-        annees.forEach(a -> availableYears.add(a.getAnneeValeur()));
+
 
         Trajectoire trajectoire = trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(entiteId).orElse(null);
         Integer refYear = trajectoire != null ? trajectoire.getReferenceYear() : (availableYears.isEmpty() ? null : availableYears.first());

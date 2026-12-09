@@ -409,6 +409,11 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
 
     @Override
     public tcucl.back_tcucl.dto.SyntheseConsolideeDto getSyntheseConsolidee(Integer annee) {
+        return consolider(annee, this::getSyntheseEGESResultat);
+    }
+
+    public tcucl.back_tcucl.dto.SyntheseConsolideeDto consolider(Integer annee,
+            java.util.function.BiFunction<Long, Integer, SyntheseEGESResultatDto> lireSynthese) {
         tcucl.back_tcucl.dto.SyntheseConsolideeDto consolide = new tcucl.back_tcucl.dto.SyntheseConsolideeDto();
         consolide.setAnnee(annee);
         SyntheseEGESResultatDto total = new SyntheseEGESResultatDto();
@@ -420,7 +425,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
             if (entite.getType() != null && entite.getType().toUpperCase().contains("SUPERADMIN")) {
                 continue;
             }
-            SyntheseEGESResultatDto res = getSyntheseEGESResultat(entite.getId(), annee);
+            SyntheseEGESResultatDto res = lireSynthese.apply(entite.getId(), annee);
             tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto item = new tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto();
             item.setEntiteId(entite.getId());
             item.setEntiteNom(entite.getNom());

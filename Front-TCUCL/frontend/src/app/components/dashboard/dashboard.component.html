@@ -189,3 +189,6 @@
     </div>
   </div>
 </div>
+
+<app-import-historique *ngIf="isAdmin() || isSuperAdmin()"
+  [entiteId]="entiteId" [superAdmin]="isSuperAdmin()"></app-import-historique>
