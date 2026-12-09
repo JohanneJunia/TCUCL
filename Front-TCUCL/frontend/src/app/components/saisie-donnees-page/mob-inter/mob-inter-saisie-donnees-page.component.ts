@@ -5,7 +5,6 @@ import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../services/auth.service';
 import { ApiEndpoints } from '../../../services/api-endpoints';
-import { Pays } from '../../../models/enums/pays.enum';
 import { SaveFooterComponent } from '../../save-footer/save-footer.component';
 import { OngletStatusService } from '../../../services/onglet-status.service';
 import { ONGLET_KEYS } from '../../../constants/onglet-keys';
@@ -63,7 +62,7 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
   };
 
   ONGLET_KEYS = ONGLET_KEYS;
-  listePays = Object.values(Pays);
+  listePays: { code: string; libelle: string }[] = [];
 
   ngOnInit(): void {
     this.onglet.estTermine = this.statusService.getStatus(ONGLET_KEYS.MobInternationale);
@@ -95,6 +94,7 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
 
     this.http.get<any>(ApiEndpoints.mobInternationaleOnglet.getById(id), { headers }).subscribe({
       next: data => {
+        this.listePays = data.paysDisponibles ?? [];
         const model = this.mapper.fromDto(data);
         this.onglet.voyages = model.voyages;
         this.onglet.estTermine = model.estTermine ?? false;
@@ -107,6 +107,7 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
   }
 
   ajouterVoyage(): void {
+    if (!this.listePays.some(pays => pays.code === this.nouveauVoyage.nomPays)) return;
     this.onglet.voyages.push({ ...this.nouveauVoyage });
     // Réinitialisation avec 0 pour garantir l'envoi d'entiers à l'API
     this.nouveauVoyage = {
@@ -216,13 +217,13 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
 
     this.http.post(ApiEndpoints.mobInternationaleOnglet.import(id), formData, {headers, responseType: 'text'})
       .subscribe({
-        next: () => {
-          alert('Import réussi');
+        next: rapport => {
+          alert(rapport || 'Import réussi');
           this.rafraichirDonnees();
         },
         error: (err) => {
           const msg = err?.error?.message || err?.error || 'Vérifiez le format du fichier (utilisez le modèle Excel fourni).';
-          alert('Échec de l’import : ' + msg);
+          alert(err.status === 400 ? msg : 'Échec de l’import : ' + msg);
         }
       });
   }
