@@ -87,8 +87,29 @@ public class ParametreController {
     @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
     @PostMapping(REST_IMPORT_FACTEURS_EMISSION)
     public ResponseEntity<?> importFacteurEmissionFromExcel(@RequestParam("file") MultipartFile file, @RequestParam("annee") int annee) {
-        facteurEmissionService.importFacteurEmissionFromExcel(file, annee);
+        facteurEmissionService.initialiserReferentiel(file, annee);
         return ResponseEntity.ok(REST_MESSAGE_IMPORT_FACTEURS_EMISSION);
+    }
+
+    @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
+    @GetMapping(REST_IMPORT_FACTEURS_EMISSION + "/{annee}")
+    public ReferentielFacteursDto.Etat etatFacteurs(@PathVariable int annee) {
+        return facteurEmissionService.etatAnnuel(annee);
+    }
+
+    @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
+    @PostMapping(REST_IMPORT_FACTEURS_EMISSION + "/apercu")
+    public ReferentielFacteursDto.Apercu apercuFacteurs(@RequestParam MultipartFile file,
+                                                        @RequestParam int annee) {
+        return facteurEmissionService.previsualiser(file, annee);
+    }
+
+    @PreAuthorize("hasRole('ROLE_SUPERADMIN')")
+    @PostMapping(REST_IMPORT_FACTEURS_EMISSION + "/confirmer")
+    public ReferentielFacteursDto.Etat confirmerFacteurs(@RequestParam MultipartFile file,
+                                                         @RequestParam int annee,
+                                                         @RequestParam String empreinte) {
+        return facteurEmissionService.confirmer(file, annee, empreinte);
     }
 
     @PreAuthorize("hasRole('ROLE_SUPERADMIN')")

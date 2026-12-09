@@ -1,4 +1,5 @@
 import { Component, inject, ViewChild } from '@angular/core';
+import { FacteursAnnuelsComponent } from './facteurs-annuels/facteurs-annuels.component';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -33,7 +34,7 @@ export interface EntityNomId {
 @Component({
   selector: 'app-params',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIcon, MatButton],
+  imports: [CommonModule, FormsModule, MatIcon, MatButton, FacteursAnnuelsComponent],
   templateUrl: './params.component.html',
   styleUrls: ['./params.component.scss']
 })
@@ -301,40 +302,4 @@ export class ParamsComponent {
     this.router.navigate(['/dashboard']);
   }
 
-  anneeFacteurs = new Date().getFullYear();
-  selectedFile: File | null = null;
-
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.selectedFile = input.files[0];
-    }
-  }
-
-  importFile(): void {
-    if (!this.selectedFile) {
-      alert("Aucun fichier sélectionné.");
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('annee', String(this.anneeFacteurs));
-    formData.append('file', this.selectedFile);
-
-    const headers = {
-      'Authorization': `Bearer ${this.authService.getToken()}`
-      // ⚠️ Ne PAS mettre Content-Type ici ! Angular s'en charge pour FormData.
-    };
-
-    this.paramService.importerFichier(formData, headers).subscribe({
-      next: () => {
-        alert('Fichier importé avec succès.');
-        this.selectedFile = null;
-      },
-      error: (err) => {
-        console.error('Erreur lors de l\'import du fichier :', err);
-        alert('Erreur lors de l\'import.');
-      }
-    });
-  }
 }

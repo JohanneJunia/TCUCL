@@ -208,14 +208,7 @@
           </tbody>
         </table>
       </section>
-      <section class="card" data-title="Facteurs d'émissions">
-        <label for="fileInput">Importer le fichier excel des facteurs d'émissions :</label>
-        <div style="display: flex; flex-direction: column; align-items: start; gap: 0.5rem; margin-top: 0.5rem;">
-          <label>Année de validité <input type="number" min="1900" max="9999" name="anneeFacteurs" [(ngModel)]="anneeFacteurs"></label>
-          <input type="file" id="fileInput" (change)="onFileSelected($event)">
-          <button (click)="importFile()">Importer</button>
-        </div>
-      </section>
     </div>
   </div>
+  <app-facteurs-annuels *ngIf="isSuperAdmin()"></app-facteurs-annuels>
 </div>
