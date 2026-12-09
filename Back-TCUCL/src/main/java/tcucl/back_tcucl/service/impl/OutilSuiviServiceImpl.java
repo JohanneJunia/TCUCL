@@ -4,10 +4,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tcucl.back_tcucl.dto.OutilSuiviDto;
 import tcucl.back_tcucl.dto.OutilSuiviResponseDto;
+import tcucl.back_tcucl.dto.SyntheseConsolideeDto;
 import tcucl.back_tcucl.dto.SyntheseEGESResultatDto;
-import tcucl.back_tcucl.entity.Annee;
+import tcucl.back_tcucl.entity.Entite;
 import tcucl.back_tcucl.entity.Trajectoire;
 import tcucl.back_tcucl.repository.AnneeRepository;
+import tcucl.back_tcucl.repository.EntiteRepository;
 import tcucl.back_tcucl.repository.TrajectoireRepository;
 import tcucl.back_tcucl.service.OutilSuiviService;
 import tcucl.back_tcucl.service.SyntheseEGESService;
@@ -23,31 +25,73 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
     private final AnneeRepository anneeRepository;
     private final SyntheseEGESService syntheseEGESService;
     private final TrajectoireRepository trajectoireRepository;
+    private final EntiteRepository entiteRepository;
 
     public OutilSuiviServiceImpl(AnneeRepository anneeRepository,
                                  SyntheseEGESService syntheseEGESService,
-                                 TrajectoireRepository trajectoireRepository) {
+                                 TrajectoireRepository trajectoireRepository,
+                                 EntiteRepository entiteRepository) {
         this.anneeRepository = anneeRepository;
         this.syntheseEGESService = syntheseEGESService;
         this.trajectoireRepository = trajectoireRepository;
+        this.entiteRepository = entiteRepository;
     }
+
+    private boolean isExcludedSystemEntite(Entite e) {
+        if (e == null) return true;
+        String typeUpper = e.getType() != null ? e.getType().toUpperCase() : "";
+        String nomUpper = e.getNom() != null ? e.getNom().toUpperCase() : "";
+        return typeUpper.contains("SUPERADMIN") || "GLOBAL".equals(typeUpper) || "GLOBAL_DEFAULT".equals(nomUpper);
+    }
+
+    private void ajouterAnneesDisponibles(Long entiteId, SortedSet<Integer> availableYears) {
+        anneeRepository.findByEntiteId(entiteId)
+                .forEach(a -> availableYears.add(a.getAnneeValeur()));
+        availableYears.addAll(anneeRepository.anneesHistoriques(entiteId));
+    }
+
+    private SyntheseEGESResultatDto loadSyntheseForScope(Long entiteId, boolean isGlobal, Integer year) {
+        if (!isGlobal) {
+            return syntheseEGESService.getSyntheseEGESResultat(entiteId, year);
+        }
+        SyntheseConsolideeDto consolide = syntheseEGESService.getSyntheseConsolidee(year);
+        return consolide != null ? consolide.getTotalParPoste() : null;
+    }
+
     @Override
     public OutilSuiviResponseDto loadForEntite(Long entiteId) {
         log.info("[OutilSuivi] loadForEntite exécuté pour entiteId={}", entiteId);
         List<String> warnings = new ArrayList<>();
         Map<Integer, List<String>> issuesByYear = new LinkedHashMap<>();
+        boolean isGlobal = entiteId != null && entiteId == 0L;
 
-        List<Annee> annees = anneeRepository.findByEntiteId(entiteId);
-        SortedSet<Integer> availableYears = new TreeSet<>(anneeRepository.anneesHistoriques(entiteId));
-        annees.forEach(a -> availableYears.add(a.getAnneeValeur()));
+        SortedSet<Integer> availableYears = new TreeSet<>();
+
+        if (isGlobal) {
+            for (Entite e : entiteRepository.findAll()) {
+                if (!isExcludedSystemEntite(e) && e.getId() != null) {
+                    ajouterAnneesDisponibles(e.getId(), availableYears);
+                }
+            }
+        } else {
+            ajouterAnneesDisponibles(entiteId, availableYears);
+        }
+
         if (availableYears.isEmpty()) {
             warnings.add("Aucune donnée annuelle trouvée pour cette entité.");
             return new OutilSuiviResponseDto(null, buildMockData(entiteId), warnings, issuesByYear);
         }
 
-
-
-        Trajectoire trajectoire = trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(entiteId).orElse(null);
+        Trajectoire trajectoire;
+        if (isGlobal) {
+            trajectoire = entiteRepository.findFirstByType("GLOBAL")
+                    .or(() -> entiteRepository.findByNom("GLOBAL_DEFAULT"))
+                    .flatMap(g -> trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(g.getId()))
+                    .or(() -> trajectoireRepository.findFirstByEntiteIsNullOrderByIdDesc())
+                    .orElse(null);
+        } else {
+            trajectoire = trajectoireRepository.findFirstByEntite_IdOrderByIdDesc(entiteId).orElse(null);
+        }
         Integer refYear = trajectoire != null ? trajectoire.getReferenceYear() : (availableYears.isEmpty() ? null : availableYears.first());
         Integer targetYear = trajectoire != null ? trajectoire.getTargetYear() : (availableYears.isEmpty() ? null : availableYears.last());
         Float targetPct = trajectoire != null ? trajectoire.getTargetPercentage() : null;
@@ -68,7 +112,7 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         Float baselineTotal = null;
         if (refYear != null && availableYears.contains(refYear)) {
             try {
-                SyntheseEGESResultatDto base = syntheseEGESService.getSyntheseEGESResultat(entiteId, refYear);
+                SyntheseEGESResultatDto base = loadSyntheseForScope(entiteId, isGlobal, refYear);
                 baselineTotal = base != null ? base.getBilanCarboneTotalParUsager() : null;
                 if (baselineTotal != null && !Float.isFinite(baselineTotal)) {
                     baselineTotal = null;
@@ -96,7 +140,7 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
             SyntheseEGESResultatDto synth = null;
             if (availableYears.contains(year)) {
                 try {
-                    synth = syntheseEGESService.getSyntheseEGESResultat(entiteId, year);
+                    synth = loadSyntheseForScope(entiteId, isGlobal, year);
                 } catch (Exception ex) {
                     warnings.add("Erreur lors du calcul de l'année " + year + " : " + ex.getMessage());
                     issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Calcul impossible : " + ex.getMessage());
