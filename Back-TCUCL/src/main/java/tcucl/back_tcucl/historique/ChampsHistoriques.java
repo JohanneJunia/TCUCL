@@ -60,10 +60,13 @@ final class ChampsHistoriques {
         }
         ImportActivites.comparer(db, anneeId, bilan, verrouiller, champs);
         ImportComplementaire.comparer(db, anneeId, bilan, verrouiller, champs);
+        ImportScalairesComplexes.comparer(db,anneeId,bilan,verrouiller,champs);
         return champs;
     }
 
     static JournalImportHistorique.Cible cible(String cle) {
+        var complexe=ImportScalairesComplexes.cible(cle);
+        if(complexe!=null)return complexe;
         var complement = ImportComplementaire.cible(cle);
         if (complement != null) return complement;
         var activite = ImportActivites.cible(cle);
@@ -72,6 +75,9 @@ final class ChampsHistoriques {
         return new JournalImportHistorique.Cible(cible.table, cible.colonne, "annee_id=?");
     }
 
+    private static String groupe(String cle) {
+        return ImportScalairesComplexes.cible(cle)!=null?cle.substring(0,cle.lastIndexOf(':')):ImportComplementaire.groupe(cle);
+    }
     static List<JournalImportHistorique.Modification> appliquer(JdbcTemplate db, long anneeId,
             List<Champ> champs, Set<String> remplacer) {
         var journal = new ArrayList<JournalImportHistorique.Modification>();
@@ -79,10 +85,10 @@ final class ChampsHistoriques {
         Set<String> groupesBloques = new HashSet<>();
         for (Champ champ : champs) {
             if (champ.isConflit() && !remplacer.contains(champ.cle()))
-                groupesBloques.add(ImportComplementaire.groupe(champ.cle()));
+                groupesBloques.add(groupe(champ.cle()));
         }
         for (Champ champ : champs) {
-            if (groupesBloques.contains(ImportComplementaire.groupe(champ.cle()))) continue;
+            if (groupesBloques.contains(groupe(champ.cle()))) continue;
             if (champ.actuelle()!=null && !remplacer.contains(champ.cle())) continue;
             if (JournalImportHistorique.identiques(champ.actuelle(), champ.proposee())) continue;
             var modification = JournalImportHistorique.appliquer(db, anneeId, champ);
@@ -90,10 +96,10 @@ final class ChampsHistoriques {
         }
         // Conserver aussi le membre inchangé d'une paire modifiée : une modification
         // manuelle ultérieure de l'unité ou du traitement doit bloquer la restauration.
-        var groupesModifies = journal.stream().map(m -> ImportComplementaire.groupe(m.cle()))
+        var groupesModifies = journal.stream().map(m -> groupe(m.cle()))
                 .collect(java.util.stream.Collectors.toSet());
         for (Champ champ : champs) {
-            String groupe = ImportComplementaire.groupe(champ.cle());
+            String groupe = groupe(champ.cle());
             if (groupe.equals(champ.cle()) || !groupesModifies.contains(groupe)
                     || journal.stream().anyMatch(m -> m.cle().equals(champ.cle()))) continue;
             var lignes = cible(champ.cle()).lire(db, anneeId, true);

@@ -8,7 +8,9 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 public class LecteurBilan {
-    public record Cellule(String adresse, Object valeur, boolean formule) {}
+    public record Cellule(String adresse, Object valeur, boolean formule, String format) {
+        public Cellule(String adresse,Object valeur,boolean formule) { this(adresse,valeur,formule,null); }
+    }
     public record LigneFacteur(String adresse, String categorie, String type, String unite, BigDecimal valeur) {}
     public record Poste(String nom, List<Cellule> cellules) {}
     public record Bilan(int annee, int salaries, int etudiants, String nomSource,
@@ -102,7 +104,7 @@ public class LecteurBilan {
                     for(Row r:s) for(Cell c:r) {
                         try {
                             Object v=valeur(c);
-                            if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA));
+                            if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA,c.getCellStyle().getDataFormatString()));
                         } catch(IllegalArgumentException ex) {
                             alertes.add(nom+"!"+c.getAddress()+" : "+ex.getMessage());
                         }

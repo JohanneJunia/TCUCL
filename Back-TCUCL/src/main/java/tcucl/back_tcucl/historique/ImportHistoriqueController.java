@@ -109,7 +109,7 @@ public class ImportHistoriqueController {
         var champs=annees.isEmpty() && !creer ? List.<ChampsHistoriques.Champ>of():
             ChampsHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),bilan,confirmation!=null);
         var lignes=annees.isEmpty() && !creer ? List.<ImportListesHistoriques.Proposition>of():
-                ImportListesHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),bilan,confirmation!=null);
+                ImportListesHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),id,bilan,confirmation!=null);
         hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes)));
         if(confirmation!=null && !hash.equals(confirmation))
             return ResponseEntity.status(409).body("Le fichier ou les données en base ont changé. Relancez l’aperçu.");

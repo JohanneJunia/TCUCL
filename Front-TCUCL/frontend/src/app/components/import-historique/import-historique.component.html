@@ -88,7 +88,7 @@
             <p class="notice error" *ngFor="let erreur of b.erreurs" role="alert">{{erreur}}</p>
             <section *ngIf="apercu?.champs?.length">
               <h3>Valeurs des formulaires</h3>
-              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. La quantité et son unité (ou traitement) sont transférées ensemble : acceptez tous les conflits de cette ligne pour les remplacer. Les autres données du classeur restent consultables dans l’historique.</p>
+              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les données liées (quantité, unité, traitement, méthode ou durée) sont transférées ensemble : acceptez tous les conflits d’un même groupe pour le remplacer. Les groupes sont conservés si un conflit n’est pas accepté. Les autres données du classeur restent consultables dans l’historique.</p>
               <div class="table-wrap">
                 <table class="comparison">
                   <thead><tr><th>Champ / cellule</th><th>En base</th><th>Classeur</th><th>Décision</th></tr></thead>
@@ -103,12 +103,12 @@
               </div>
             </section>
             <section *ngIf="apercu?.lignes?.length">
-              <h3>Listes de véhicules et d’équipements</h3>
-              <p>Les lignes valides sont ajoutées uniquement aux listes vides. Une liste déjà renseignée est conservée intégralement.</p>
+              <h3>Listes métier et patrimoine</h3>
+              <p>Les lignes valides sont ajoutées uniquement aux listes vides. Une liste déjà renseignée est conservée intégralement. Un bâtiment ou entretien déjà associé à un autre exercice est également conservé.</p>
               <div class="table-wrap"><table class="comparison">
                 <thead><tr><th>Cellule</th><th>Élément</th><th>Décision</th></tr></thead>
                 <tbody><tr *ngFor="let l of apercu?.lignes"><td>{{l.source}}</td><td>{{l.description}}</td>
-                  <td>{{l.listeOccupee ? 'Liste existante conservée' : 'Ajouter'}}</td></tr></tbody>
+                  <td>{{l.listeOccupee ? 'Liste existante ou patrimoine déjà associé : conservé' : 'Ajouter'}}</td></tr></tbody>
               </table></div>
             </section>
             <h3>Avertissements de lecture</h3>

@@ -108,10 +108,7 @@ final class ImportComplementaire {
                         reseau.get().getCode(),"réseau : "+reseau.get().name());
             else b.avertissements().add("ENERGIE!D10 : réseau ou unité non reconnu.");
         }
-        // Ces postes contiennent des listes ou des sélections métier non réductibles à un nombre.
-        for(String poste:List.of("EMISSIONS FUGITIVES","MOB INTERNATIO","BATIMENTS","PARKINGS","AUTRES IMMOB"))
-            b.avertissements().add(poste+" : les lignes détaillées restent dans le classeur ; vérification et saisie métier nécessaires avant recalcul.");
-        b.avertissements().add("NUMERIQUE / ACHATS : trafic et restauration non transférés automatiquement ; vérifier les formulaires.");
+
     }
     private static void combustible(JdbcTemplate db,long id,LecteurBilan.Bilan b,boolean lock,List<ChampsHistoriques.Champ> out,
                                      Map<String,Object> e,int r,String cle,String label,List<String> colonnes) {

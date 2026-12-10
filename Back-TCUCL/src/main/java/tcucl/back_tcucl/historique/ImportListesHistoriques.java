@@ -7,13 +7,38 @@ import tcucl.back_tcucl.entity.onglet.numerique.enums.EnumNumerique_Equipement;
 
 /** Import des listes à identité propre, sans fusion implicite ni écrasement. */
 final class ImportListesHistoriques {
-    private enum Cible {
+    enum Cible {
         AUTO("vehicule","vehicule_onglet","vehicule_onglet_id",
                 "modele_ou_immatriculation,valeur_enum_type_vehicule,nombre_vehicules_identiques,nombre_kilometres_par_voiture_moyen"),
         NUMERIQUE("equipement_numerique","numerique_onglet","equipement_numerique_id",
-                "valeur_enum_equipement,nombre,duree_amortissement,emissions_ges_precises_connues,emissions_reelles_par_produit_kgco2e");
-        final String table,parent,lien,colonnes;
-        Cible(String table,String parent,String lien,String colonnes){this.table=table;this.parent=parent;this.lien=lien;this.colonnes=colonnes;}
+                "valeur_enum_equipement,nombre,duree_amortissement,emissions_ges_precises_connues,emissions_reelles_par_produit_kgco2e"),
+        VOYAGES("voyage_mob_internationale","mob_international_onglet","voyage_mob_internationale_id",
+                "valeur_enum_mob_internationale_pays,pros_avion,pros_train,stages_etudiants_avion,stages_etudiants_train,semestres_etudiants_avion,semestres_etudiants_train,formation_continue_avion,formation_continue_train"),
+        FUGITIVES("machine_emission_fugitive","emission_fugitive_onglet","emission_fugitive_onglet_id",
+                "description_machine,valeur_enum_type_fluide,quantite_fluide_kg,taux_de_fuite_connu,taux_de_fuite,valeur_enum_type_machine"),
+        PARKINGS("parking_voirie","parking_voirie_onglet","parking_voirie_onglet_id",
+                "nom_ou_adresse,date_construction,emissions_ges_connues,emissions_ges_reelles,valeur_enum_type,nombrem2,valeur_enum_type_structure"),
+        BATIMENTS("batiment_existant_ou_neuf_construit","batiment_onglet","batiment_onglet_id",
+                "nom_ou_adresse,date_construction,date_derniere_grosse_renovation,acv_batiment_realisee,emissions_ges_reellestco2,valeur_enum_type_batiment,surface_enm2,valeur_enum_type_structure",
+                "batiment_onglet_associe_batiment","batiment_id","nom_ou_adresse"),
+        ENTRETIENS("entretien_courant","batiment_onglet","batiment_onglet_id",
+                "nom_adresse,valeur_enum_type_travaux,date_travaux,valeur_enum_type_batiment,surface_concernee,duree_amortissement",
+                "batiment_onglet_associe_entretien","entretien_id","nom_adresse"),
+        MOBILIER("mobilier_electromenager","batiment_onglet","batiment_onglet_id",
+                "valeur_enum_mobilier,quantite,poids_du_produit,duree_amortissement,date_ajout");
+        final String table,parent,lien,colonnes,jointure,cleJointure,nom;
+        Cible(String table,String parent,String lien,String colonnes){this(table,parent,lien,colonnes,null,null,null);}
+        Cible(String table,String parent,String lien,String colonnes,String jointure,String cleJointure,String nom){
+            this.table=table;this.parent=parent;this.lien=lien;this.colonnes=colonnes;
+            this.jointure=jointure;this.cleJointure=cleJointure;this.nom=nom;
+        }
+        boolean occupee(JdbcTemplate db,long parentId) {
+            return Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from "+(jointure==null?table:jointure)+" where "+lien+"=?)",Boolean.class,parentId));
+        }
+        boolean existeAutreAnnee(JdbcTemplate db,long entiteId,Object nomSource) {
+            if(jointure==null)return false;
+            return Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from "+table+" t join "+jointure+" j on j."+cleJointure+"=t.id join "+parent+" p on p.id=j."+lien+" join annee a on a.id=p.annee_id where a.entite_id=? and lower(trim(t."+nom+"))=lower(trim(?)))",Boolean.class,entiteId,nomSource));
+        }
         long parent(JdbcTemplate db,long anneeId,boolean verrouiller) {
             var ids=db.queryForList("select id from "+parent+" where annee_id=?"+(verrouiller?" for update":""),Long.class,anneeId);
             if(ids.size()!=1) throw new IllegalStateException("Onglet "+parent+" absent ou ambigu.");
@@ -23,18 +48,29 @@ final class ImportListesHistoriques {
     record Proposition(String poste,String source,String description,List<Object> valeurs,boolean listeOccupee) {}
     record Modification(String poste,String source,long anneeId,long parentId,long id,String contenu) {}
     record EtatLigne(Modification modification,boolean conflit,String motif) {}
-    static List<Proposition> comparer(JdbcTemplate db,long id, LecteurBilan.Bilan b,boolean lock) {
+    static List<Proposition> comparer(JdbcTemplate db,long id,long entiteId, LecteurBilan.Bilan b,boolean lock) {
         var resultat=new ArrayList<Proposition>();
+        var propositions=new ArrayList<Proposition>();
         for(var p:b.postes()) {
-            if(!Set.of("AUTO","NUMERIQUE").contains(p.nom()))continue;
-            var c=Cible.valueOf(p.nom());
             var v=new HashMap<String,Object>();p.cellules().forEach(x->v.put(x.adresse(),x.valeur()));
-            List<Proposition> valides=c==Cible.AUTO?vehicules(v,b):equipements(v,b);
-            if(valides.isEmpty())continue;
-            boolean occupee=id!=0 && Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from "+c.table+" where "+c.lien+"=?)",
-                    Boolean.class,c.parent(db,id,lock)));
+            switch(p.nom()) {
+                case "AUTO" -> propositions.addAll(vehicules(v,b));
+                case "NUMERIQUE" -> propositions.addAll(equipements(v,b));
+                default -> propositions.addAll(ImportPatrimoine.lire(p,v,b));
+            }
+        }
+        for(Cible c:Cible.values()) {
+            var lignes=propositions.stream().filter(x->x.poste.equals(c.name())).toList();
+            if(lignes.isEmpty())continue;
+            long parent=id==0?0:c.parent(db,id,lock);
+            boolean occupee=id!=0&&c.occupee(db,parent);
             if(occupee)b.avertissements().add(c.name()+" : liste métier déjà renseignée, aucune ligne ajoutée automatiquement.");
-            valides.forEach(x->resultat.add(new Proposition(x.poste,x.source,x.description,x.valeurs,occupee)));
+            for(var x:lignes) {
+                boolean doublon=c.jointure!=null && (c.existeAutreAnnee(db,entiteId,x.valeurs.get(0))
+                        || lignes.stream().filter(y->LecteurBilan.cle(y.valeurs.get(0).toString()).equals(LecteurBilan.cle(x.valeurs.get(0).toString()))).count()>1);
+                if(doublon)b.avertissements().add(x.source+" : patrimoine déjà associé à une autre année ; rapprochement manuel nécessaire.");
+                resultat.add(new Proposition(x.poste,x.source,x.description,x.valeurs,occupee||doublon));
+            }
         }
         return resultat;
     }
@@ -83,12 +119,21 @@ final class ImportListesHistoriques {
             var lignes=propositions.stream().filter(p->p.poste.equals(c.name())&&!p.listeOccupee).toList();
             if(lignes.isEmpty())continue;
             long parent=c.parent(db,anneeId,true);
-            if(Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from "+c.table+" where "+c.lien+"=?)",Boolean.class,parent)))
-                throw new IllegalStateException("La liste "+c.name()+" a changé.");
+            if(c.occupee(db,parent)) throw new IllegalStateException("La liste "+c.name()+" a changé.");
             for(var l:lignes) {
-                var args=new ArrayList<>(l.valeurs);args.add(parent);
+                if(c.jointure!=null&&c.existeAutreAnnee(db,db.queryForObject("select entite_id from annee where id=?",Long.class,anneeId),l.valeurs.get(0))) throw new IllegalStateException("Patrimoine déjà présent.");
+                var args=new ArrayList<>(l.valeurs);
+                // Les dates ISO du contrat d'aperçu sont converties uniquement pour les colonnes date.
+                String[] cols=c.colonnes.split(",");
+                for(int i=0;i<cols.length;i++) if(cols[i].startsWith("date_")&&args.get(i)!=null)
+                    args.set(i,java.sql.Date.valueOf(args.get(i).toString()));
+                if(c.jointure==null)args.add(parent);
                 String params=String.join(",",Collections.nCopies(args.size(),"?"));
-                long id=db.queryForObject("insert into "+c.table+"("+c.colonnes+","+c.lien+") values("+params+") returning id",Long.class,args.toArray());
+                String sql="insert into "+c.table+"("+c.colonnes+(c.jointure==null?","+c.lien:"")+") values("+params+") returning id";
+                // La séquence Hibernate utilise des blocs de 50 ; nextval réserve un nouveau bloc, dont seul le dernier id est utilisé ici.
+                if(c==Cible.PARKINGS)sql="insert into "+c.table+"(id,"+c.colonnes+","+c.lien+") values(nextval('parking_voirie_seq'),"+params+") returning id";
+                long id=db.queryForObject(sql,Long.class,args.toArray());
+                if(c.jointure!=null)db.update("insert into "+c.jointure+"("+c.lien+","+c.cleJointure+") values(?,?)",parent,id);
                 String contenu=db.queryForObject("select to_jsonb(t)::text from "+c.table+" t where id=?",String.class,id);
                 journal.add(new Modification(c.name(),l.source,anneeId,parent,id,contenu));
             }
@@ -100,7 +145,15 @@ final class ImportListesHistoriques {
         for(var m:journal) {
             Cible c=Cible.valueOf(m.poste);
             var parents=db.queryForList("select p.id from "+c.parent+" p join annee a on a.id=p.annee_id where a.entite_id=? and a.annee_valeur=? and a.id=? and p.id=?"+(lock?" for update of p":""),Long.class,entiteId,annee,m.anneeId,m.parentId);
-            var contenu=parents.isEmpty()?List.<String>of():db.queryForList("select to_jsonb(t)::text from "+c.table+" t where id=? and "+c.lien+"=?"+(lock?" for update":""),String.class,m.id,m.parentId);
+            List<String> contenu=List.of();
+            if(!parents.isEmpty()) {
+                if(c.jointure==null)contenu=db.queryForList("select to_jsonb(t)::text from "+c.table+" t where id=? and "+c.lien+"=?"+(lock?" for update":""),String.class,m.id,m.parentId);
+                else {
+                    var row=db.queryForList("select to_jsonb(t)::text from "+c.table+" t where id=?"+(lock?" for update":""),String.class,m.id);
+                    var liens=db.queryForList("select "+c.lien+" from "+c.jointure+" where "+c.cleJointure+"=?"+(lock?" for update":""),Long.class,m.id);
+                    if(liens.size()==1&&liens.get(0)==m.parentId)contenu=row;
+                }
+            }
             boolean conflit=contenu.size()!=1||!contenu.get(0).equals(m.contenu);
             resultat.add(new EtatLigne(m,conflit,conflit?"Ligne supprimée, déplacée ou modifiée depuis l’import.":null));
         }
@@ -110,7 +163,11 @@ final class ImportListesHistoriques {
         if(etats.stream().anyMatch(EtatLigne::conflit))throw new IllegalStateException("Restauration en conflit.");
         for(var e:etats) {
             var m=e.modification; Cible c=Cible.valueOf(m.poste);
-            if(db.update("delete from "+c.table+" where id=? and "+c.lien+"=?",m.id,m.parentId)!=1)
+            if(c.jointure!=null && db.update("delete from "+c.jointure+" where "+c.cleJointure+"=? and "+c.lien+"=?",m.id,m.parentId)!=1)
+                throw new IllegalStateException("Association importée introuvable.");
+            int supprime=c.jointure==null?db.update("delete from "+c.table+" where id=? and "+c.lien+"=?",m.id,m.parentId):
+                db.update("delete from "+c.table+" where id=? and not exists(select 1 from "+c.jointure+" where "+c.cleJointure+"=?)",m.id,m.id);
+            if(supprime!=1)
                 throw new IllegalStateException("Ligne importée introuvable.");
         }
     }
