@@ -11,7 +11,7 @@ public class DechetDto {
 
     private Long id;
     private EnumDechet_Traitement traitement;
-    private Integer quantiteTonne;
+    private Float quantiteTonne;
 
     public DechetDto() {
     }
@@ -38,13 +38,13 @@ public class DechetDto {
         this.traitement = traitement;
     }
 
-    public Integer getQuantiteTonne() {
+    public Float getQuantiteTonne() {
         return quantiteTonne;
     }
 
     @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
-    public void setQuantiteTonne(Integer quantiteTonne) {
+    public void setQuantiteTonne(Float quantiteTonne) {
         this.quantiteTonne = quantiteTonne;
     }
 }

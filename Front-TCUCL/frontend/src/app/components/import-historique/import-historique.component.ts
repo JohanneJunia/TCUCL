@@ -20,11 +20,15 @@ interface EtatChamp {
   modification: { source: string; avant: number | null; apres: number | null };
   actuelle: number | null; conflit: boolean; motif: string | null;
 }
+interface LigneHistorique { poste: string; source: string; description: string; listeOccupee: boolean }
+interface EtatLigne { modification: { source: string }; conflit: boolean; motif: string | null }
 interface ApercuSuppression {
   annee: number; etablissement: string; revision: string;
-  journalDisponible: boolean; champs: EtatChamp[];
+  journalDisponible: boolean; champs: EtatChamp[]; lignes: EtatLigne[];
 }
-interface Apercu { champs: Champ[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan }
+interface SyntheseHistorique { bilanCarboneTotalGlobal: number | null; avertissementsCalcul: string[] }
+interface ComparaisonSynthese { annee: number; revision: string; source: 'ARCHIVE' | 'RECALCUL'; archive: SyntheseHistorique; recalcul: SyntheseHistorique }
+interface Apercu { anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan }
 
 @Component({
   selector: 'app-import-historique', standalone: true, imports: [CommonModule, FormsModule],
@@ -35,12 +39,16 @@ export class ImportHistoriqueComponent implements OnInit {
   @Input() entiteId = 0;
   @Input() superAdmin = false;
   @Output() bilanModifie = new EventEmitter<void>();
+  comparaison?: ComparaisonSynthese;
+  erreurRecalcul = '';
+  cibleRecalcul?: { entiteId: number; annee: number };
   suppression?: ApercuSuppression;
   cibleSuppression?: { entiteId: number; annee: number };
   annulerDonnees = false;
   erreurSuppression = '';
   get conflitsSuppression(): number {
-    return this.suppression?.champs.filter(c => c.conflit).length ?? 0;
+    return (this.suppression?.champs.filter(c => c.conflit).length ?? 0) +
+      (this.suppression?.lignes.filter(c => c.conflit).length ?? 0);
   }
   private http = inject(HttpClient);
   private auth = inject(AuthService);
@@ -176,6 +184,34 @@ export class ImportHistoriqueComponent implements OnInit {
         if (e.status === 409 || e.status === 404) this.suppression = undefined;
       }
     });
+  }
+
+  ouvrirRecalcul(annee: number, dialogue: HTMLDialogElement) {
+    if (this.occupe || !this.entiteId) return;
+    this.comparaison = undefined;
+    this.erreurRecalcul = '';
+    const cible = { entiteId: this.entiteId, annee };
+    this.cibleRecalcul = cible;
+    dialogue.showModal();
+    this.occupe = true;
+    this.http.get<ComparaisonSynthese>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/recalcul',
+      {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
+        next: c => { if (this.cibleRecalcul === cible) this.comparaison = c; },
+        error: e => this.erreurRecalcul = this.texteErreurSuppression(e)
+      });
+  }
+
+  changerSource(source: 'ARCHIVE' | 'RECALCUL', dialogue: HTMLDialogElement) {
+    const c = this.comparaison, cible = this.cibleRecalcul;
+    if (this.occupe || !c || !cible || cible.entiteId !== this.entiteId || c.annee !== cible.annee || c.source === source) return;
+    this.occupe = true;
+    this.http.put<void>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/source-synthese', null,
+      {headers: this.headers, params: { source, revision: c.revision }}).pipe(finalize(() => this.occupe = false))
+      .subscribe({
+        next: () => { dialogue.close(); this.bilanModifie.emit(); this.message = source === 'ARCHIVE'
+          ? 'Synthèse issue du classeur historique.' : 'Synthèse recalculée depuis les formulaires.'; },
+        error: e => { this.erreurRecalcul = this.texteErreurSuppression(e); this.comparaison = undefined; }
+      });
   }
 
   telecharger(annee:number) {

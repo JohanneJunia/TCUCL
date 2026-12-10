@@ -24,14 +24,20 @@ public class SyntheseAvecHistorique implements SyntheseEGESService {
         this.db=db;
         this.json=json;
     }
+    static final String AVERTISSEMENT_RECALCUL = "Bilan historique recalculé à partir des formulaires : des données Excel peuvent ne pas avoir été transférées. Vérifiez les postes et les facteurs d’émission.";
     @Override
     public SyntheseEGESResultatDto getSyntheseEGESResultat(Long entiteId,Integer annee) {
-        List<String> lignes=db.queryForList("""
-            select (historique - 'postes' - 'avertissements')::text
+        List<String[]> lignes=db.query("""
+            select (historique - 'postes' - 'avertissements')::text,source_synthese
             from bilan_historique where entite_id=? and annee=?
-            """,String.class,entiteId,annee);
+            """,(rs,i)->new String[]{rs.getString(1),rs.getString(2)},entiteId,annee);
         if(lignes.isEmpty()) return saisie.getSyntheseEGESResultat(entiteId,annee);
-        try { return projeter(json.readTree(lignes.get(0))); }
+        if ("RECALCUL".equals(lignes.get(0)[1])) {
+            var resultat=saisie.getSyntheseEGESResultat(entiteId,annee);
+            resultat.ajouterAvertissementCalcul(AVERTISSEMENT_RECALCUL);
+            return resultat;
+        }
+        try { return projeter(json.readTree(lignes.get(0)[0])); }
         catch(com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("Synthèse historique illisible",e); }
     }
     @Override

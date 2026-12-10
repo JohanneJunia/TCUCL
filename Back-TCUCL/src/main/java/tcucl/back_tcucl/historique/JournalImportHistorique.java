@@ -16,10 +16,9 @@ final class JournalImportHistorique {
 
     record Cible(String table, String colonne, String filtre) {
         List<Ligne> lire(JdbcTemplate db, long anneeId, boolean verrouiller) {
-            if (verrouiller && table.equals("achat_consommable")) {
+            if (verrouiller && (table.equals("achat_consommable") || table.equals("achat_textile") || table.equals("dechet"))) {
                 // Empêche le remplacement du lien vers le consommable pendant la restauration.
-                db.queryForList("select achat_consommable_id from achat_onglet where annee_id=? for update",
-                        Long.class, anneeId);
+                db.queryForList("select annee_id from " + (table.equals("dechet") ? "dechet_onglet" : "achat_onglet") + " where annee_id=? for update", Long.class, anneeId);
             }
             return db.query("select id," + colonne + " from " + table + " where " + filtre
                     + (verrouiller ? " for update" : ""), (rs, i) ->

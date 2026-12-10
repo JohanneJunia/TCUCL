@@ -63,7 +63,7 @@ final class ImportActivites {
                     bilan.avertissements().add(c.cle()+" : quantité incompatible avec le formulaire.");
                     continue;
                 }
-                var lignes = db.queryForList("select "+c.colonne+" from "+c.table+" where "+c.filtre+
+                var lignes = id == 0 ? java.util.Collections.<BigDecimal>singletonList(null) : db.queryForList("select "+c.colonne+" from "+c.table+" where "+c.filtre+
                     (verrouiller?" for update":""),BigDecimal.class,id);
                 if (lignes.size()!=1) {
                     bilan.erreurs().add(c.cle()+" : ligne métier absente ou ambiguë.");

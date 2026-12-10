@@ -33,6 +33,8 @@
           <span class="tag">{{apercu ? 'Aperçu' : 'Historique'}}</span>
         </header>
         <p class="notice" *ngIf="apercu?.existe">Un classeur historique a déjà été importé pour cet établissement et cette année. Import suspendu.</p>
+        <p class="notice" *ngIf="apercu?.anneeACreer">Cette année n’existe pas encore. Les onglets métier seront initialisés lors de la confirmation.</p>
+        <p class="notice" *ngIf="apercu">Les résultats du classeur restent la référence historique. Après import, comparez-les au recalcul métier avant de changer la source de synthèse.</p>
         <div class="indicators">
           <div class="indicator total"><span>Émissions historiques</span><strong>{{b.total | number:'1.0-3':'fr'}} <small>t CO₂e</small></strong></div>
           <div class="indicator"><span>Salariés</span><strong>{{b.salaries | number:'1.0-0':'fr'}}</strong></div>
@@ -86,7 +88,7 @@
             <p class="notice error" *ngFor="let erreur of b.erreurs" role="alert">{{erreur}}</p>
             <section *ngIf="apercu?.champs?.length">
               <h3>Valeurs des formulaires</h3>
-              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les autres données du classeur restent consultables dans l’historique.</p>
+              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. La quantité et son unité (ou traitement) sont transférées ensemble : acceptez tous les conflits de cette ligne pour les remplacer. Les autres données du classeur restent consultables dans l’historique.</p>
               <div class="table-wrap">
                 <table class="comparison">
                   <thead><tr><th>Champ / cellule</th><th>En base</th><th>Classeur</th><th>Décision</th></tr></thead>
@@ -99,6 +101,15 @@
                   </tr></tbody>
                 </table>
               </div>
+            </section>
+            <section *ngIf="apercu?.lignes?.length">
+              <h3>Listes de véhicules et d’équipements</h3>
+              <p>Les lignes valides sont ajoutées uniquement aux listes vides. Une liste déjà renseignée est conservée intégralement.</p>
+              <div class="table-wrap"><table class="comparison">
+                <thead><tr><th>Cellule</th><th>Élément</th><th>Décision</th></tr></thead>
+                <tbody><tr *ngFor="let l of apercu?.lignes"><td>{{l.source}}</td><td>{{l.description}}</td>
+                  <td>{{l.listeOccupee ? 'Liste existante conservée' : 'Ajouter'}}</td></tr></tbody>
+              </table></div>
             </section>
             <h3>Avertissements de lecture</h3>
             <p *ngIf="!b.avertissements.length">Aucun avertissement.</p>
@@ -119,6 +130,7 @@
           <strong>Bilan {{an}}</strong>
           <div class="archive-actions">
             <button type="button" (click)="consulter(an)">Consulter</button>
+            <button type="button" (click)="ouvrirRecalcul(an, dialogueRecalcul)">Comparer / recalculer</button>
             <button type="button" (click)="telecharger(an)">Télécharger le classeur</button>
             <button type="button" class="supprimer" (click)="ouvrirSuppression(an, dialogueSuppression)">Supprimer</button>
           </div>
@@ -127,6 +139,33 @@
     </div>
   </fieldset>
   <p class="feedback" aria-live="polite" *ngIf="occupe || message">{{occupe ? 'Traitement en cours…' : message}}</p>
+  <dialog #dialogueRecalcul aria-labelledby="titre-recalcul" (cancel)="occupe && $event.preventDefault()">
+    <header class="modal-header"><h2 id="titre-recalcul">Source de synthèse · {{cibleRecalcul?.annee}}</h2>
+      <button type="button" [disabled]="occupe" (click)="dialogueRecalcul.close()">Fermer</button></header>
+    <div class="modal-content">
+      <p *ngIf="occupe && !comparaison">Calcul en cours…</p>
+      <p class="notice error" *ngIf="erreurRecalcul" role="alert">{{erreurRecalcul}}</p>
+      <ng-container *ngIf="comparaison as c">
+        <p>Le fichier d’origine reste intact. Le recalcul utilise les formulaires modifiables et les facteurs applicables à cette année.</p>
+        <div class="table-wrap"><table class="comparison">
+          <thead><tr><th>Source</th><th>Total (t CO₂e)</th><th>État</th></tr></thead>
+          <tbody>
+            <tr><td>Classeur historique</td><td>{{c.archive.bilanCarboneTotalGlobal | number:'1.0-3':'fr'}}</td><td>{{c.source === 'ARCHIVE' ? 'Active' : 'Conservée'}}</td></tr>
+            <tr><td>Formulaires métier</td><td>{{c.recalcul.bilanCarboneTotalGlobal | number:'1.0-3':'fr'}}</td><td>{{c.source === 'RECALCUL' ? 'Active' : 'Aperçu'}}</td></tr>
+          </tbody>
+        </table></div>
+        <p class="notice" *ngFor="let a of c.recalcul.avertissementsCalcul">{{a}}</p>
+        <p>Changer la source affecte aussi les synthèses et le suivi qui utilisent ce bilan. Les données métier et l’archive ne sont pas effacées.</p>
+      </ng-container>
+    </div>
+    <footer class="modal-footer">
+      <button type="button" [disabled]="occupe" (click)="dialogueRecalcul.close()">Annuler</button>
+      <button class="primary" type="button" *ngIf="comparaison?.source === 'ARCHIVE'" [disabled]="occupe"
+              (click)="changerSource('RECALCUL', dialogueRecalcul)">Utiliser le recalcul</button>
+      <button class="primary" type="button" *ngIf="comparaison?.source === 'RECALCUL'" [disabled]="occupe"
+              (click)="changerSource('ARCHIVE', dialogueRecalcul)">Revenir au classeur</button>
+    </footer>
+  </dialog>
   <dialog #dialogueSuppression class="dialogue-suppression" aria-labelledby="titre-suppression"
           (cancel)="occupe && $event.preventDefault()">
     <header class="modal-header">
@@ -154,7 +193,7 @@
           Import antérieur à la journalisation : les valeurs d’origine ne sont pas connues. Seule la suppression de l’archive est possible.
         </p>
         <ng-container *ngIf="a.journalDisponible">
-          <p>{{a.champs.length}} champ(s) modifié(s) lors de l’import. {{conflitsSuppression}} conflit(s) détecté(s).</p>
+          <p>{{a.champs.length}} champ(s) journalisé(s) et {{a.lignes.length}} ligne(s) créée(s) lors de l’import. {{conflitsSuppression}} conflit(s) détecté(s).</p>
           <p class="suppression-alerte" *ngIf="conflitsSuppression">
             Certaines valeurs ont changé depuis l’import. L’annulation complète est bloquée afin de ne pas écraser ces modifications.
           </p>
@@ -172,6 +211,11 @@
               </tbody>
             </table>
           </div>
+          <div class="table-wrap" *ngIf="a.lignes.length"><table class="comparison">
+            <thead><tr><th>Ligne importée</th><th>État</th></tr></thead>
+            <tbody><tr *ngFor="let l of a.lignes" [class.conflict]="l.conflit"><td>{{l.modification.source}}</td>
+              <td>{{l.conflit ? l.motif : 'Supprimable'}}</td></tr></tbody>
+          </table></div>
         </ng-container>
       </ng-container>
     </div>
