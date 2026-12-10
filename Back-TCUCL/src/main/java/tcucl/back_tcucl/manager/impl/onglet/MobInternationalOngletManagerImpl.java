@@ -45,6 +45,7 @@ public class MobInternationalOngletManagerImpl implements MobInternationalOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateMobInternationalOngletPartiel(Long ongletId, MobInternationalOngletDto mobInternationalOngletDto) {
         MobInternationalOnglet mobInternationalOnglet = getMobInternationalOngletById(ongletId);
 
@@ -69,6 +70,7 @@ public class MobInternationalOngletManagerImpl implements MobInternationalOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterVoyage(Long ongletId, VoyageDto voyageDto) {
         MobInternationalOnglet mobInternationalOnglet = getMobInternationalOngletById(ongletId);
 
@@ -94,6 +96,7 @@ public class MobInternationalOngletManagerImpl implements MobInternationalOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerVoyage(Long ongletId, Long voyageId) {
         MobInternationalOnglet mobInternationalOnglet = getMobInternationalOngletById(ongletId);
 
@@ -114,6 +117,7 @@ public class MobInternationalOngletManagerImpl implements MobInternationalOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateVoyagePartiel(Long ongletId, Long voyageId, VoyageDto voyageDto) {
         MobInternationalOnglet mobInternationalOnglet = getMobInternationalOngletById(ongletId);
 

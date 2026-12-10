@@ -37,6 +37,7 @@ public class VehiculeOngletManagerImpl implements VehiculeOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateVehiculeOngletPartiel(Long ongletId, VehiculeOngletDto vehiculeOngletDto) {
         VehiculeOnglet vehiculeOnglet = getVehiculeOngletById(ongletId);
 
@@ -55,6 +56,7 @@ public class VehiculeOngletManagerImpl implements VehiculeOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterVehicule(Long ongletId, VehiculeDto vehiculeDto) {
         VehiculeOnglet vehiculeOnglet = getVehiculeOngletById(ongletId);
         vehiculeOnglet.ajouterVehiculeViaDto(vehiculeDto);
@@ -62,6 +64,7 @@ public class VehiculeOngletManagerImpl implements VehiculeOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerVehicule(Long ongletId, Long vehiculeId) {
         VehiculeOnglet vehiculeOnglet = getVehiculeOngletById(ongletId);
 
@@ -77,6 +80,7 @@ public class VehiculeOngletManagerImpl implements VehiculeOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateVehiculePartiel(Long ongletId, Long vehiculeId, VehiculeDto vehiculeDto) {
         VehiculeOnglet vehiculeOnglet = getVehiculeOngletById(ongletId);
 

@@ -19,11 +19,13 @@ public class EquipementNumerique {
     private Float emissionsReellesParProduitKgCO2e;
 
     @AssertTrue(message = "L'indicateur 'emissionsGesPrecisesConnues' doit être renseigné.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isEmissionsConnuesNonNull() {
         return emissionsGesPrecisesConnues != null;
     }
 
     @AssertTrue(message = "Si les émissions GES sont connues, la valeur doit être renseignée et > 0.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isValeurPresenteSiConnue() {
         if (Boolean.TRUE.equals(emissionsGesPrecisesConnues)) {
             return emissionsReellesParProduitKgCO2e != null && emissionsReellesParProduitKgCO2e > 0.0f;
@@ -32,6 +34,7 @@ public class EquipementNumerique {
     }
 
     @AssertTrue(message = "Si les émissions GES ne sont pas connues, la valeur doit être nulle ou 0.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isValeurVideSiInconnue() {
         if (Boolean.FALSE.equals(emissionsGesPrecisesConnues)) {
             return emissionsReellesParProduitKgCO2e == null || emissionsReellesParProduitKgCO2e == 0.0f;

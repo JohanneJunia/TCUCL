@@ -52,10 +52,10 @@ export class BatimentOngletMapperService {
       surfaceEnM2: b.surfaceEnM2,
       dateConstruction: b.dateConstruction,
       dateDerniereGrosseRenovation: b.dateDerniereGrosseRenovation,
-      typeBatiment: b.typeBatiment,
-      typeStructure: b.typeStructure,
+      typeBatiment: b.acvBatimentRealisee ? "NA" : b.typeBatiment,
+      typeStructure: b.acvBatimentRealisee ? "NA" : b.typeStructure,
       acvBatimentRealisee: b.acvBatimentRealisee,
-      emissionsGesReellesTCO2: b.emissionsGesReellesTCO2
+      emissionsGesReellesTCO2: b.acvBatimentRealisee ? b.emissionsGesReellesTCO2 : 0
     };
   }
 

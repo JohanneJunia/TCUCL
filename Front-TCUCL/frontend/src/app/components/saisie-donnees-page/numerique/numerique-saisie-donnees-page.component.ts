@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, OnInit, inject} from '@angular/core';
 import {HttpClientModule} from '@angular/common/http';
 import {ActivatedRoute} from '@angular/router';
@@ -22,6 +23,7 @@ import {numeriqueEquipmentLabels} from '../../../models/numerique-equipment-labe
   imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
 })
 export class NumeriqueSaisieDonneesPageComponent implements OnInit {
+  erreurSauvegarde = "";
   private numeriqueService = inject(NumeriqueService);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -154,8 +156,8 @@ export class NumeriqueSaisieDonneesPageComponent implements OnInit {
 
     const payload = this.mapper.toDto(model);
     this.numeriqueService.updateOnglet(id, payload, headers).subscribe({
-      next: () => this.loadResultats(id),
-      error: err => console.error('Erreur lors de la mise à jour des données numériques', err)
+      next: () => { this.erreurSauvegarde = ""; this.loadResultats(id); },
+      error: err => { this.erreurSauvegarde = messageErreurSaisie(err); console.error("Erreur lors de la mise à jour des données numériques", err); }
     });
   }
 

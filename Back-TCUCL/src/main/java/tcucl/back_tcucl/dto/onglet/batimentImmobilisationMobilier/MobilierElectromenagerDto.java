@@ -59,6 +59,8 @@ public class MobilierElectromenagerDto {
         return quantite;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setQuantite(Integer quantite) {
         this.quantite = quantite;
     }
@@ -67,6 +69,8 @@ public class MobilierElectromenagerDto {
         return poidsDuProduit;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setPoidsDuProduit(Float poidsDuProduit) {
         this.poidsDuProduit = poidsDuProduit;
     }
@@ -74,6 +78,8 @@ public class MobilierElectromenagerDto {
     public Integer getDureeAmortissement() {
         return dureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setDureeAmortissement(Integer dureeAmortissement) {
         this.dureeAmortissement = dureeAmortissement;

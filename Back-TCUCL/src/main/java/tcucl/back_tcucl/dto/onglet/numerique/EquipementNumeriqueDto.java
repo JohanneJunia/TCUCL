@@ -49,6 +49,8 @@ public class EquipementNumeriqueDto {
         return nombre;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNombre(Integer nombre) {
         this.nombre = nombre;
     }
@@ -56,6 +58,8 @@ public class EquipementNumeriqueDto {
     public Integer getDureeAmortissement() {
         return dureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setDureeAmortissement(Integer dureeAmortissement) {
         this.dureeAmortissement = dureeAmortissement;
@@ -72,6 +76,8 @@ public class EquipementNumeriqueDto {
     public Float getEmissionsReellesParProduitKgCO2e() {
         return emissionsReellesParProduitKgCO2e;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEmissionsReellesParProduitKgCO2e(Float emissionsReellesParProduitKgCO2e) {
         this.emissionsReellesParProduitKgCO2e = emissionsReellesParProduitKgCO2e;

@@ -117,6 +117,8 @@ public class AutreImmobilisationOngletDto {
         return note;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNote(String note) {
         this.note = note;
     }
@@ -133,6 +135,8 @@ public class AutreImmobilisationOngletDto {
         return installationComplete_EmissionDeGes;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setInstallationComplete_EmissionDeGes(Float installationComplete_EmissionDeGes) {
         this.installationComplete_EmissionDeGes = installationComplete_EmissionDeGes;
     }
@@ -141,6 +145,8 @@ public class AutreImmobilisationOngletDto {
         return panneaux_PuissanceTotale;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setPanneaux_PuissanceTotale(Float panneaux_PuissanceTotale) {
         this.panneaux_PuissanceTotale = panneaux_PuissanceTotale;
     }
@@ -148,6 +154,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getPanneaux_DureeDeVie() {
         return panneaux_DureeDeVie;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setPanneaux_DureeDeVie(Integer panneaux_DureeDeVie) {
         this.panneaux_DureeDeVie = panneaux_DureeDeVie;
@@ -165,6 +173,8 @@ public class AutreImmobilisationOngletDto {
         return panneaux_EmissionDeGes;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setPanneaux_EmissionDeGes(Float panneaux_EmissionDeGes) {
         this.panneaux_EmissionDeGes = panneaux_EmissionDeGes;
     }
@@ -173,6 +183,8 @@ public class AutreImmobilisationOngletDto {
         return onduleur_PuissanceTotale;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setOnduleur_PuissanceTotale(Float onduleur_PuissanceTotale) {
         this.onduleur_PuissanceTotale = onduleur_PuissanceTotale;
     }
@@ -180,6 +192,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getOnduleur_DureeDeVie() {
         return onduleur_DureeDeVie;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setOnduleur_DureeDeVie(Integer onduleur_DureeDeVie) {
         this.onduleur_DureeDeVie = onduleur_DureeDeVie;
@@ -197,6 +211,8 @@ public class AutreImmobilisationOngletDto {
         return onduleur_EmissionDeGes;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setOnduleur_EmissionDeGes(Float onduleur_EmissionDeGes) {
         this.onduleur_EmissionDeGes = onduleur_EmissionDeGes;
     }
@@ -204,6 +220,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getGroupesElectrogenes_Nombre() {
         return groupesElectrogenes_Nombre;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setGroupesElectrogenes_Nombre(Integer groupesElectrogenes_Nombre) {
         this.groupesElectrogenes_Nombre = groupesElectrogenes_Nombre;
@@ -213,6 +231,8 @@ public class AutreImmobilisationOngletDto {
         return groupesElectrogenes_PoidsDuProduit;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setGroupesElectrogenes_PoidsDuProduit(Float groupesElectrogenes_PoidsDuProduit) {
         this.groupesElectrogenes_PoidsDuProduit = groupesElectrogenes_PoidsDuProduit;
     }
@@ -220,6 +240,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getGroupesElectrogenes_DureeAmortissement() {
         return groupesElectrogenes_DureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setGroupesElectrogenes_DureeAmortissement(Integer groupesElectrogenes_DureeAmortissement) {
         this.groupesElectrogenes_DureeAmortissement = groupesElectrogenes_DureeAmortissement;
@@ -237,6 +259,8 @@ public class AutreImmobilisationOngletDto {
         return groupesElectrogenes_EmissionReelle;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setGroupesElectrogenes_EmissionReelle(Float groupesElectrogenes_EmissionReelle) {
         this.groupesElectrogenes_EmissionReelle = groupesElectrogenes_EmissionReelle;
     }
@@ -244,6 +268,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getMoteurElectrique_Nombre() {
         return moteurElectrique_Nombre;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setMoteurElectrique_Nombre(Integer moteurElectrique_Nombre) {
         this.moteurElectrique_Nombre = moteurElectrique_Nombre;
@@ -253,6 +279,8 @@ public class AutreImmobilisationOngletDto {
         return moteurElectrique_PoidsDuProduit;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setMoteurElectrique_PoidsDuProduit(Float moteurElectrique_PoidsDuProduit) {
         this.moteurElectrique_PoidsDuProduit = moteurElectrique_PoidsDuProduit;
     }
@@ -260,6 +288,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getMoteurElectrique_DureeAmortissement() {
         return moteurElectrique_DureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setMoteurElectrique_DureeAmortissement(Integer moteurElectrique_DureeAmortissement) {
         this.moteurElectrique_DureeAmortissement = moteurElectrique_DureeAmortissement;
@@ -277,6 +307,8 @@ public class AutreImmobilisationOngletDto {
         return moteurElectrique_EmissionReelle;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setMoteurElectrique_EmissionReelle(Float moteurElectrique_EmissionReelle) {
         this.moteurElectrique_EmissionReelle = moteurElectrique_EmissionReelle;
     }
@@ -284,6 +316,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getAutresMachinesKg_Nombre() {
         return autresMachinesKg_Nombre;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setAutresMachinesKg_Nombre(Integer autresMachinesKg_Nombre) {
         this.autresMachinesKg_Nombre = autresMachinesKg_Nombre;
@@ -293,6 +327,8 @@ public class AutreImmobilisationOngletDto {
         return autresMachinesKg_PoidsDuProduit;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setAutresMachinesKg_PoidsDuProduit(Float autresMachinesKg_PoidsDuProduit) {
         this.autresMachinesKg_PoidsDuProduit = autresMachinesKg_PoidsDuProduit;
     }
@@ -300,6 +336,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getAutresMachinesKg_DureeAmortissement() {
         return autresMachinesKg_DureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setAutresMachinesKg_DureeAmortissement(Integer autresMachinesKg_DureeAmortissement) {
         this.autresMachinesKg_DureeAmortissement = autresMachinesKg_DureeAmortissement;
@@ -317,6 +355,8 @@ public class AutreImmobilisationOngletDto {
         return autresMachinesKg_EmissionReelle;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setAutresMachinesKg_EmissionReelle(Float autresMachinesKg_EmissionReelle) {
         this.autresMachinesKg_EmissionReelle = autresMachinesKg_EmissionReelle;
     }
@@ -324,6 +364,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getAutresMachinesEur_Nombre() {
         return autresMachinesEur_Nombre;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setAutresMachinesEur_Nombre(Integer autresMachinesEur_Nombre) {
         this.autresMachinesEur_Nombre = autresMachinesEur_Nombre;
@@ -333,6 +375,8 @@ public class AutreImmobilisationOngletDto {
         return autresMachinesEur_PoidsDuProduit;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setAutresMachinesEur_PoidsDuProduit(Float autresMachinesEur_PoidsDuProduit) {
         this.autresMachinesEur_PoidsDuProduit = autresMachinesEur_PoidsDuProduit;
     }
@@ -340,6 +384,8 @@ public class AutreImmobilisationOngletDto {
     public Integer getAutresMachinesEur_DureeAmortissement() {
         return autresMachinesEur_DureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setAutresMachinesEur_DureeAmortissement(Integer autresMachinesEur_DureeAmortissement) {
         this.autresMachinesEur_DureeAmortissement = autresMachinesEur_DureeAmortissement;
@@ -356,6 +402,8 @@ public class AutreImmobilisationOngletDto {
     public Float getAutresMachinesEur_EmissionReelle() {
         return autresMachinesEur_EmissionReelle;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setAutresMachinesEur_EmissionReelle(Float autresMachinesEur_EmissionReelle) {
         this.autresMachinesEur_EmissionReelle = autresMachinesEur_EmissionReelle;

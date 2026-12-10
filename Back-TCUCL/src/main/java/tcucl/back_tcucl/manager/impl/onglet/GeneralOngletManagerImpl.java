@@ -22,6 +22,7 @@ public class GeneralOngletManagerImpl implements GeneralOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateGeneralOngletPartiel(Long ongletId, GeneralOngletDto generalOngletDto) {
         GeneralOnglet generalOnglet = getGeneralOngletById(ongletId);
 

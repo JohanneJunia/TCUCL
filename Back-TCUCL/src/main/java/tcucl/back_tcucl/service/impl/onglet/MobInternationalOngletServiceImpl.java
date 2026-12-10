@@ -579,12 +579,12 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
                 throw new ValidationCustomException(violations);
             }
 
-            if (imported == 0) throw new IllegalArgumentException("Aucune ligne importable. " + String.join("\n", warnings));
+            if (imported == 0) throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Aucune ligne importable. " + String.join("\n", warnings));
             mobInternationalOngletManager.save(mobInternationalOngletById);
             return imported + " ligne(s) importée(s). " + String.join("\n", warnings);
 
         } catch (java.io.IOException e) {
-            throw new RuntimeException("Erreur lors de l'import du fichier Excel des mobilités internationales : " + e.getMessage(), e);
+            throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Classeur des mobilités internationales illisible.", e);
         }
     }
 

@@ -129,7 +129,7 @@ public class DechetOngletServiceImpl implements DechetOngletService {
                 var facteur = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                         categorie.getCategorie(), categorie.getTraitement(), unite);
                 if (facteur.getId() == null)
-                    throw new IllegalStateException("Facteur absent : " + categorie.getCategorie()
+                    throw new tcucl.back_tcucl.exceptionPersonnalisee.FacteurManquantException("Facteur absent : " + categorie.getCategorie()
                             + " / " + categorie.getTraitement() + " / " + unite);
                 float emission = ligne.getValue().floatValue() * facteur.getFacteurEmission() / 1000f;
                 if ("produit".equals(unite)) resultatDto.setTotalProduit(resultatDto.getTotalProduit() + emission);

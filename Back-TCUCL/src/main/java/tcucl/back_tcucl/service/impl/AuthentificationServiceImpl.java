@@ -75,7 +75,7 @@ public class AuthentificationServiceImpl implements AuthentificationService {
                 throw new MauvaisIdentifiantsException();
             }
         } catch (Exception e) {
-            e.printStackTrace(); logger.error("Erreur exacte:", e);
+            logger.warn("Authentification refusée ({})", e.getClass().getSimpleName());
             throw new MauvaisIdentifiantsException();
         }
     }

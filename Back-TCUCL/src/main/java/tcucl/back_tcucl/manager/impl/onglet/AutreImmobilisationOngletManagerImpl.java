@@ -32,6 +32,7 @@ public class AutreImmobilisationOngletManagerImpl implements AutreImmobilisation
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateAutreImmobilisationOngletPartiel(Long ongletId, AutreImmobilisationOngletDto autreImmobilisationOngletDto) {
         AutreImmobilisationOnglet autreImmobilisationOnglet = getAutreImmobilisationOngletById(ongletId);
 

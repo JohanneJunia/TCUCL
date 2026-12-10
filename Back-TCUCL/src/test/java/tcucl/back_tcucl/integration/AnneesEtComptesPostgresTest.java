@@ -205,11 +205,13 @@ class AnneesEtComptesPostgresTest extends SupportParcoursPostgres {
     }
 
     @Test
-    void i29_leServeurInitialiseLesMigrationsEtExposeUneRouteDeControle() throws Exception {
+    void i29_leServeurInitialiseLesMigrationsEtProtegeLesRoutesDeControle() throws Exception {
         assertThat(jdbc.queryForObject("""
                 select count(*) from flyway_schema_history where version in ('1', '2') and success
                 """, Long.class)).isEqualTo(2L);
-        mvc.perform(get("/api/test")).andExpect(status().isOk());
+        mvc.perform(get("/api/test")).andExpect(status().isForbidden());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isForbidden());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isForbidden());
     }
 
     @Test

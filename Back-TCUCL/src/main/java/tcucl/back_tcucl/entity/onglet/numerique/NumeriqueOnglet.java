@@ -29,14 +29,18 @@ public class NumeriqueOnglet extends Onglet {
     }
 
     @AssertTrue(message = "La part de Trafic en France doit être comprise entre 0 et 1.")
-    public Boolean assertPartTraficFranceEtrangerValid() {
-        return PartTraficFranceEtranger >= 0 && PartTraficFranceEtranger <= 1;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPartTraficFranceEtrangerValid() {
+        return PartTraficFranceEtranger == null || (Float.isFinite(PartTraficFranceEtranger) && PartTraficFranceEtranger >= 0 && PartTraficFranceEtranger <= 1);
     }
 
 
-    @AssertTrue(message = "Si useMethodSimplifiee est true, les autres champs doivent être null ou vides.")
-    public Boolean assertUseMethodSimplifieeValid() {
-        return useMethodSimplifiee || (TraficCloudUtilisateur == null && TraficTipUtilisateur == null && PartTraficFranceEtranger == null);
+    @AssertTrue(message = "La méthode simplifiée ne doit pas contenir de trafic cloud ou TIP positif.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isUseMethodSimplifieeValid() {
+        return !Boolean.TRUE.equals(useMethodSimplifiee)
+                || ((TraficCloudUtilisateur == null || TraficCloudUtilisateur == 0f)
+                    && (TraficTipUtilisateur == null || TraficTipUtilisateur == 0f));
     }
 
     public Boolean getUseMethodSimplifiee() {

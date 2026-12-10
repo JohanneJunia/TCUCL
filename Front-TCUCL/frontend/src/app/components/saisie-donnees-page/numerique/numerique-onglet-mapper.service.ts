@@ -24,7 +24,7 @@ export class NumeriqueOngletMapperService {
     return {
       estTermine: dto.estTermine,
       note: dto.note,
-      cloudDataDisponible: dto.cloudDataDisponible ?? null,
+      cloudDataDisponible: dto.cloudDataDisponible ?? (dto.useMethodSimplifiee === true ? false : null),
       traficCloud: dto.traficCloudUtilisateur != null ? Number(dto.traficCloudUtilisateur) : null,
       tipUtilisateur: dto.traficTipUtilisateur != null ? Number(dto.traficTipUtilisateur) : null,
       partTraficFranceEtranger:
@@ -40,6 +40,7 @@ export class NumeriqueOngletMapperService {
       estTermine: model.estTermine,
       note: model.note,
       cloudDataDisponible: model.cloudDataDisponible,
+      useMethodSimplifiee: model.cloudDataDisponible == null ? undefined : !model.cloudDataDisponible,
       traficCloudUtilisateur: model.traficCloud != null ? Number(model.traficCloud) : null,
       traficTipUtilisateur: model.tipUtilisateur != null ? Number(model.tipUtilisateur) : null,
       partTraficFranceEtranger:
@@ -52,7 +53,7 @@ export class NumeriqueOngletMapperService {
         nombre: e.nombre,
         dureeAmortissement: e.dureeAmortissement,
         emissionsGesPrecisesConnues: e.emissionsGesPrecisesConnues,
-        emissionsReellesParProduitKgCO2e: e.emissionsReellesParProduitKgCO2e,
+        emissionsReellesParProduitKgCO2e: e.emissionsGesPrecisesConnues ? e.emissionsReellesParProduitKgCO2e : 0,
       })),
     };
   }
@@ -64,7 +65,7 @@ export class NumeriqueOngletMapperService {
       nombre: e.nombre,
       dureeAmortissement: e.dureeAmortissement,
       emissionsGesPrecisesConnues: e.emissionsGesPrecisesConnues,
-      emissionsReellesParProduitKgCO2e: e.emissionsReellesParProduitKgCO2e,
+      emissionsReellesParProduitKgCO2e: e.emissionsGesPrecisesConnues ? e.emissionsReellesParProduitKgCO2e : 0,
     };
   }
 }

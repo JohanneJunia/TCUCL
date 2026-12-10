@@ -11,6 +11,10 @@ import java.time.LocalDate;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class EntretienCourantDto {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean dateTravauxPresente;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isDateTravauxPresente() { return dateTravauxPresente; }
 
     private Long id;
     private LocalDate dateAjout;
@@ -55,6 +59,8 @@ public class EntretienCourantDto {
         return nom_adresse;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNom_adresse(String nom_adresse) {
         this.nom_adresse = nom_adresse;
     }
@@ -72,6 +78,7 @@ public class EntretienCourantDto {
     }
 
     public void setDateTravaux(LocalDate dateTravaux) {
+        dateTravauxPresente = true;
         this.dateTravaux = dateTravaux;
     }
 
@@ -87,6 +94,8 @@ public class EntretienCourantDto {
         return surfaceConcernee;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSurfaceConcernee(Float surfaceConcernee) {
         this.surfaceConcernee = surfaceConcernee;
     }
@@ -94,6 +103,8 @@ public class EntretienCourantDto {
     public Integer getDureeAmortissement() {
         return dureeAmortissement;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setDureeAmortissement(Integer dureeAmortissement) {
         this.dureeAmortissement = dureeAmortissement;

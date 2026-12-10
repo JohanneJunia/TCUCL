@@ -405,4 +405,31 @@ class ImportsEtSaisiesPostgresTest extends SupportParcoursPostgres {
         throw new AssertionError("Ligne absente de l'export : " + libelle);
     }
 
+
+    @Test
+    @Transactional
+    void lot2_effacementJsonEstPersisteSansChangerLesChampsOmis() throws Exception {
+        var entite = nouvelleEntite(9976);
+        var bilan = entite.getAnnees().get(0);
+        bilan.getEnergieOnglet().setConsoGaz(120f);
+        bilan.getEnergieOnglet().setConsoEau(45f);
+        entites.saveAndFlush(entite);
+        String autorisation = creerCompte(entite, false);
+        Long id = bilan.getEnergieOnglet().getId();
+        relireDepuisPostgres();
+        mvc.perform(patch("/api/energieOnglet/{id}", id).header(AUTHORIZATION, autorisation)
+                .contentType(APPLICATION_JSON).content("{\"consoGaz\":null}"))
+                .andExpect(status().isOk());
+        relireDepuisPostgres();
+        assertThat(jdbc.queryForObject("select conso_gaz from energie_onglet where id=?", Float.class, id)).isEqualTo(0f);
+        assertThat(jdbc.queryForObject("select conso_eau from energie_onglet where id=?", Float.class, id)).isEqualTo(45f);
+    }
+
+    @Test
+    void lot2_jetonInvalideNeRevelePasDeDiagnosticTechnique() throws Exception {
+        mvc.perform(get("/api/energieOnglet/1").header(AUTHORIZATION, "Bearer jeton-invalide"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("Authentification invalide ou expirée."));
+    }
 }

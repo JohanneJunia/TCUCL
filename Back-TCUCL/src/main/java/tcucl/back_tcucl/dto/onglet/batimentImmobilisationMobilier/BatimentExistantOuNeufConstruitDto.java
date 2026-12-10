@@ -10,6 +10,14 @@ import java.time.LocalDate;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class BatimentExistantOuNeufConstruitDto {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean dateDerniereGrosseRenovationPresente;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isDateDerniereGrosseRenovationPresente() { return dateDerniereGrosseRenovationPresente; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean dateConstructionPresente;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isDateConstructionPresente() { return dateConstructionPresente; }
 
     private Long id;
     private String nom_ou_adresse;
@@ -48,6 +56,8 @@ public class BatimentExistantOuNeufConstruitDto {
         return nom_ou_adresse;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNom_ou_adresse(String nom_ou_adresse) {
         this.nom_ou_adresse = nom_ou_adresse;
     }
@@ -57,6 +67,7 @@ public class BatimentExistantOuNeufConstruitDto {
     }
 
     public void setDateConstruction(LocalDate dateConstruction) {
+        dateConstructionPresente = true;
         this.dateConstruction = dateConstruction;
     }
 
@@ -65,6 +76,7 @@ public class BatimentExistantOuNeufConstruitDto {
     }
 
     public void setDateDerniereGrosseRenovation(LocalDate dateDerniereGrosseRenovation) {
+        dateDerniereGrosseRenovationPresente = true;
         this.dateDerniereGrosseRenovation = dateDerniereGrosseRenovation;
     }
 
@@ -81,6 +93,8 @@ public class BatimentExistantOuNeufConstruitDto {
         return emissionsGesReellesTCO2;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEmissionsGesReellesTCO2(Float emissionsGesReellesTCO2) {
         this.emissionsGesReellesTCO2 = emissionsGesReellesTCO2;
     }
@@ -88,6 +102,8 @@ public class BatimentExistantOuNeufConstruitDto {
     public Float getSurfaceEnM2() {
         return surfaceEnM2;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSurfaceEnM2(Float surfaceEnM2) {
         this.surfaceEnM2 = surfaceEnM2;

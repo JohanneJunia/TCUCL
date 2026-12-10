@@ -47,6 +47,7 @@ public class EmissionFugitiveOngletManagerImpl implements EmissionFugitiveOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateEmissionFugitiveOnglet(Long ongletId, EmissionFugitiveOngletDto emissionFugitiveOngletDto) {
         EmissionFugitiveOnglet emissionFugitiveOnglet = getEmissionFugitiveOngletById(ongletId);
 
@@ -74,6 +75,7 @@ public class EmissionFugitiveOngletManagerImpl implements EmissionFugitiveOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterMachine(Long ongletId, MachineEmissionFugitiveDto machineEmissionFugitiveDto) {
         EmissionFugitiveOnglet emissionFugitiveOnglet = getEmissionFugitiveOngletById(ongletId);
         emissionFugitiveOnglet.ajouterMachineViaDto(machineEmissionFugitiveDto);
@@ -86,6 +88,7 @@ public class EmissionFugitiveOngletManagerImpl implements EmissionFugitiveOnglet
 
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerMachineFromOnglet(Long ongletId, Long machineId) {
         EmissionFugitiveOnglet emissionFugitiveOnglet = getEmissionFugitiveOngletById(ongletId);
 
@@ -108,6 +111,7 @@ public class EmissionFugitiveOngletManagerImpl implements EmissionFugitiveOnglet
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateMachinePartiel(Long ongletId, Long machineId, MachineEmissionFugitiveDto dto) {
         EmissionFugitiveOnglet emissionFugitiveOnglet = getEmissionFugitiveOngletById(ongletId);
 

@@ -52,32 +52,34 @@ public class BatimentExistantOuNeufConstruit {
     }
 
     @AssertTrue(message = "Le type de bâtiment doit être vide ou 'NA' si une ACV bâtiment est réalisée.")
-    public Boolean assertTypeBatimentVideSiAcv() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTypeBatimentVideSiAcv() {
         if (Boolean.TRUE.equals(acvBatimentRealisee)) {
             return valeurEnumTypeBatiment == null
-                    || valeurEnumTypeBatiment == 0
                     || valeurEnumTypeBatiment.equals(EnumBatiment_TypeBatiment.NA.getCode());
         }
         return true;
     }
     @AssertTrue(message = "Le type de structure doit être vide ou 'NA' si une ACV bâtiment est réalisée.")
-    public Boolean assertTypeStructureVideSiAcv() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTypeStructureVideSiAcv() {
         if (Boolean.TRUE.equals(acvBatimentRealisee)) {
             return valeurEnumTypeStructure == null
-                    || valeurEnumTypeStructure == 0
                     || valeurEnumTypeStructure.equals(EnumBatiment_TypeStructure.NA.getCode());
         }
         return true;
     }
     @AssertTrue(message = "Les émissions GES réelles doivent être nulles ou 0 si aucune ACV bâtiment n'est réalisée.")
-    public Boolean assertEmissionVideSiPasAcv() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isEmissionVideSiPasAcv() {
         if (Boolean.FALSE.equals(acvBatimentRealisee)) {
             return emissionsGesReellesTCO2 == null || emissionsGesReellesTCO2 == 0.0f;
         }
         return true;
     }
     @AssertTrue(message = "L'information sur la réalisation d'une ACV bâtiment doit être renseignée.")
-    public Boolean assertAcvRenseignee() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isAcvRenseignee() {
         return acvBatimentRealisee != null;
     }
 
@@ -135,7 +137,7 @@ public class BatimentExistantOuNeufConstruit {
 
 
     public void setTypeBatiment(EnumBatiment_TypeBatiment valeur) {
-        this.valeurEnumTypeBatiment = valeur.getCode();
+        this.valeurEnumTypeBatiment = valeur == null ? null : valeur.getCode();
     }
 
     public EnumBatiment_TypeBatiment getTypeBatiment() {
@@ -151,7 +153,7 @@ public class BatimentExistantOuNeufConstruit {
     }
 
     public void setTypeStructure(EnumBatiment_TypeStructure valeur) {
-        this.valeurEnumTypeStructure = valeur.getCode();
+        this.valeurEnumTypeStructure = valeur == null ? null : valeur.getCode();
     }
 
     public EnumBatiment_TypeStructure getTypeStructure() {

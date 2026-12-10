@@ -33,8 +33,8 @@ export class TransportDataDomTravMapperService {
 
   buildFlatPayload(
     items: TransportDomTrav[],
-    nbJoursEtudiant?: number,
-    nbJoursSalarie?: number
+    nbJoursEtudiant?: number | null,
+    nbJoursSalarie?: number | null
   ): any {
     const payload: any = {};
 
@@ -50,10 +50,10 @@ export class TransportDataDomTravMapperService {
         payload[key] = item.distanceKm;
       }
     }
-    if (nbJoursEtudiant != null) {
+    if (nbJoursEtudiant !== undefined) {
       payload['nbJoursDeplacementEtudiant'] = nbJoursEtudiant;
     }
-    if (nbJoursSalarie != null) {
+    if (nbJoursSalarie !== undefined) {
       payload['nbJoursDeplacementSalarie'] = nbJoursSalarie;
     }
 

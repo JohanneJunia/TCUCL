@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
@@ -19,6 +20,7 @@ import { MobInternationalOngletModel, Voyage } from '../../../models/mob-interna
   imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
 })
 export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit {
+  erreurSauvegarde = "";
 
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
@@ -154,9 +156,10 @@ export class MobiliteInternationaleSaisieDonneesPageComponent implements OnInit 
 
     this.http.patch(ApiEndpoints.mobInternationaleOnglet.update(id), payload, { headers }).subscribe({
       next: () => {
+        this.erreurSauvegarde = "";
         this.loadResultats(id);
       },
-      error: err => console.error('PATCH mobilite internationale echoue', err)
+      error: err => { this.erreurSauvegarde = messageErreurSaisie(err); console.error("PATCH mobilite internationale echoue", err); }
     });
   }
 

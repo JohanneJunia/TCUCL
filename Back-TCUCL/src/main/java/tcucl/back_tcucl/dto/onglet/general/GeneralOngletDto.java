@@ -37,6 +37,8 @@ public class GeneralOngletDto {
         return note;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNote(String note) {
         this.note = note;
     }
@@ -53,6 +55,8 @@ public class GeneralOngletDto {
         return nbSalarie;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNbSalarie(Integer nbSalarie) {
         this.nbSalarie = nbSalarie;
     }
@@ -60,6 +64,8 @@ public class GeneralOngletDto {
     public Integer getNbEtudiant() {
         return nbEtudiant;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNbEtudiant(Integer nbEtudiant) {
         this.nbEtudiant = nbEtudiant;

@@ -42,6 +42,8 @@ public class DechetDto {
         return quantiteTonne;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setQuantiteTonne(Integer quantiteTonne) {
         this.quantiteTonne = quantiteTonne;
     }

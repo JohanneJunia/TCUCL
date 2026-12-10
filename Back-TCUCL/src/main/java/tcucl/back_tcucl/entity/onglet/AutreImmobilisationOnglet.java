@@ -50,55 +50,62 @@ public class AutreImmobilisationOnglet extends Onglet {
     }
 
     @AssertTrue(message = "Si 'installationComplete_IsEmissionGESConnues' est faux, alors 'installationComplete_EmissionDeGes' doit être égal à 0.")
-    public Boolean isInstallationEmissionGesValide() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isInstallationEmissionGesValide() {
         if (Boolean.FALSE.equals(installationComplete_IsEmissionGESConnues)) {
-            return installationComplete_EmissionDeGes != null && installationComplete_EmissionDeGes == 0f;
+            return installationComplete_EmissionDeGes == null || installationComplete_EmissionDeGes == 0f;
         }
         return true;
     }
     @AssertTrue(message = "Si 'panneaux_IsEmissionGESConnues' est faux, alors 'panneaux_EmissionDeGes' doit être égal à 0.")
-    public Boolean isPanneauxEmissionGesValide() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPanneauxEmissionGesValide() {
         if (Boolean.FALSE.equals(panneaux_IsEmissionGESConnues)) {
-            return panneaux_EmissionDeGes != null && panneaux_EmissionDeGes == 0f;
+            return panneaux_EmissionDeGes == null || panneaux_EmissionDeGes == 0f;
         }
         return true;
     }
     @AssertTrue(message = "Si 'onduleur_IsEmissionGESConnues' est faux, alors 'onduleur_EmissionDeGes' doit être égal à 0.")
-    public Boolean isOnduleurEmissionGesValide() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isOnduleurEmissionGesValide() {
         if (Boolean.FALSE.equals(onduleur_IsEmissionGESConnues)) {
-            return onduleur_EmissionDeGes != null && onduleur_EmissionDeGes == 0f;
+            return onduleur_EmissionDeGes == null || onduleur_EmissionDeGes == 0f;
         }
         return true;
     }
 
     @AssertTrue(message = "Si 'groupesElectrogenes_IsEmissionConnue' est faux, alors 'groupesElectrogenes_EmissionReelle' doit être égal à 0.")
-    public Boolean isGroupesElectrogenesEmissionValid() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isGroupesElectrogenesEmissionValid() {
         if (Boolean.FALSE.equals(groupesElectrogenes_IsEmissionConnue)) {
-            return groupesElectrogenes_EmissionReelle != null && groupesElectrogenes_EmissionReelle == 0f;
+            return groupesElectrogenes_EmissionReelle == null || groupesElectrogenes_EmissionReelle == 0f;
         }
         return true;
     }
 
     @AssertTrue(message = "Si 'moteurElectrique_IsEmissionConnue' est faux, alors 'moteurElectrique_EmissionReelle' doit être égal à 0.")
-    public Boolean isMoteurElectriqueEmissionValid() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isMoteurElectriqueEmissionValid() {
         if (Boolean.FALSE.equals(moteurElectrique_IsEmissionConnue)) {
-            return moteurElectrique_EmissionReelle != null && moteurElectrique_EmissionReelle == 0f;
+            return moteurElectrique_EmissionReelle == null || moteurElectrique_EmissionReelle == 0f;
         }
         return true;
     }
 
     @AssertTrue(message = "Si 'autresMachinesKg_IsEmissionConnue' est faux, alors 'autresMachinesKg_EmissionReelle' doit être égal à 0.")
-    public Boolean isAutresMachinesKgEmissionValid() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isAutresMachinesKgEmissionValid() {
         if (Boolean.FALSE.equals(autresMachinesKg_IsEmissionConnue)) {
-            return autresMachinesKg_EmissionReelle != null && autresMachinesKg_EmissionReelle == 0f;
+            return autresMachinesKg_EmissionReelle == null || autresMachinesKg_EmissionReelle == 0f;
         }
         return true;
     }
 
     @AssertTrue(message = "Si 'autresMachinesEur_IsEmissionConnue' est faux, alors 'autresMachinesEur_EmissionReelle' doit être égal à 0.")
-    public Boolean isAutresMachinesEurEmissionValid() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isAutresMachinesEurEmissionValid() {
         if (Boolean.FALSE.equals(autresMachinesEur_IsEmissionConnue)) {
-            return autresMachinesEur_EmissionReelle != null && autresMachinesEur_EmissionReelle == 0f;
+            return autresMachinesEur_EmissionReelle == null || autresMachinesEur_EmissionReelle == 0f;
         }
         return true;
     }

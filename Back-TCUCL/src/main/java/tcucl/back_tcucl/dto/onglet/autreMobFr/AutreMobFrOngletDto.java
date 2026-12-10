@@ -99,6 +99,8 @@ public class AutreMobFrOngletDto {
         return note;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNote(String note) {
         this.note = note;
     }
@@ -106,6 +108,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieNbAllerSimple_VoitureThermique() {
         return salarieNbAllerSimple_VoitureThermique;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieNbAllerSimple_VoitureThermique(Float salarieNbAllerSimple_VoitureThermique) {
         this.salarieNbAllerSimple_VoitureThermique = salarieNbAllerSimple_VoitureThermique;
@@ -115,6 +119,8 @@ public class AutreMobFrOngletDto {
         return salarieNbAllerSimple_VoitureElectrique;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieNbAllerSimple_VoitureElectrique(Float salarieNbAllerSimple_VoitureElectrique) {
         this.salarieNbAllerSimple_VoitureElectrique = salarieNbAllerSimple_VoitureElectrique;
     }
@@ -122,6 +128,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieNbAllerSimple_Avion() {
         return salarieNbAllerSimple_Avion;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieNbAllerSimple_Avion(Float salarieNbAllerSimple_Avion) {
         this.salarieNbAllerSimple_Avion = salarieNbAllerSimple_Avion;
@@ -131,6 +139,8 @@ public class AutreMobFrOngletDto {
         return salarieNbAllerSimple_France_TrainRegional;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieNbAllerSimple_France_TrainRegional(Float salarieNbAllerSimple_France_TrainRegional) {
         this.salarieNbAllerSimple_France_TrainRegional = salarieNbAllerSimple_France_TrainRegional;
     }
@@ -138,6 +148,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieNbAllerSimple_France_TrainGrandesLignes() {
         return salarieNbAllerSimple_France_TrainGrandesLignes;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieNbAllerSimple_France_TrainGrandesLignes(Float salarieNbAllerSimple_France_TrainGrandesLignes) {
         this.salarieNbAllerSimple_France_TrainGrandesLignes = salarieNbAllerSimple_France_TrainGrandesLignes;
@@ -147,6 +159,8 @@ public class AutreMobFrOngletDto {
         return salarieNbAllerSimple_Autocar;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieNbAllerSimple_Autocar(Float salarieNbAllerSimple_Autocar) {
         this.salarieNbAllerSimple_Autocar = salarieNbAllerSimple_Autocar;
     }
@@ -154,6 +168,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieDistanceTotale_VoitureThermique() {
         return salarieDistanceTotale_VoitureThermique;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieDistanceTotale_VoitureThermique(Float salarieDistanceTotale_VoitureThermique) {
         this.salarieDistanceTotale_VoitureThermique = salarieDistanceTotale_VoitureThermique;
@@ -163,6 +179,8 @@ public class AutreMobFrOngletDto {
         return salarieDistanceTotale_VoitureElectrique;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieDistanceTotale_VoitureElectrique(Float salarieDistanceTotale_VoitureElectrique) {
         this.salarieDistanceTotale_VoitureElectrique = salarieDistanceTotale_VoitureElectrique;
     }
@@ -170,6 +188,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieDistanceTotale_Avion() {
         return salarieDistanceTotale_Avion;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieDistanceTotale_Avion(Float salarieDistanceTotale_Avion) {
         this.salarieDistanceTotale_Avion = salarieDistanceTotale_Avion;
@@ -179,6 +199,8 @@ public class AutreMobFrOngletDto {
         return salarieDistanceTotale_France_TrainRegional;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieDistanceTotale_France_TrainRegional(Float salarieDistanceTotale_France_TrainRegional) {
         this.salarieDistanceTotale_France_TrainRegional = salarieDistanceTotale_France_TrainRegional;
     }
@@ -186,6 +208,8 @@ public class AutreMobFrOngletDto {
     public Float getSalarieDistanceTotale_France_TrainGrandesLignes() {
         return salarieDistanceTotale_France_TrainGrandesLignes;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSalarieDistanceTotale_France_TrainGrandesLignes(Float salarieDistanceTotale_France_TrainGrandesLignes) {
         this.salarieDistanceTotale_France_TrainGrandesLignes = salarieDistanceTotale_France_TrainGrandesLignes;
@@ -195,6 +219,8 @@ public class AutreMobFrOngletDto {
         return salarieDistanceTotale_Autocar;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSalarieDistanceTotale_Autocar(Float salarieDistanceTotale_Autocar) {
         this.salarieDistanceTotale_Autocar = salarieDistanceTotale_Autocar;
     }
@@ -202,6 +228,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantNbAllerSimple_VoitureThermique() {
         return etudiantNbAllerSimple_VoitureThermique;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantNbAllerSimple_VoitureThermique(Float etudiantNbAllerSimple_VoitureThermique) {
         this.etudiantNbAllerSimple_VoitureThermique = etudiantNbAllerSimple_VoitureThermique;
@@ -211,6 +239,8 @@ public class AutreMobFrOngletDto {
         return etudiantNbAllerSimple_VoitureElectrique;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantNbAllerSimple_VoitureElectrique(Float etudiantNbAllerSimple_VoitureElectrique) {
         this.etudiantNbAllerSimple_VoitureElectrique = etudiantNbAllerSimple_VoitureElectrique;
     }
@@ -218,6 +248,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantNbAllerSimple_Avion() {
         return etudiantNbAllerSimple_Avion;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantNbAllerSimple_Avion(Float etudiantNbAllerSimple_Avion) {
         this.etudiantNbAllerSimple_Avion = etudiantNbAllerSimple_Avion;
@@ -227,6 +259,8 @@ public class AutreMobFrOngletDto {
         return etudiantNbAllerSimple_France_TrainRegional;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantNbAllerSimple_France_TrainRegional(Float etudiantNbAllerSimple_France_TrainRegional) {
         this.etudiantNbAllerSimple_France_TrainRegional = etudiantNbAllerSimple_France_TrainRegional;
     }
@@ -234,6 +268,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantNbAllerSimple_France_TrainGrandesLignes() {
         return etudiantNbAllerSimple_France_TrainGrandesLignes;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantNbAllerSimple_France_TrainGrandesLignes(Float etudiantNbAllerSimple_France_TrainGrandesLignes) {
         this.etudiantNbAllerSimple_France_TrainGrandesLignes = etudiantNbAllerSimple_France_TrainGrandesLignes;
@@ -243,6 +279,8 @@ public class AutreMobFrOngletDto {
         return etudiantNbAllerSimple_Autocar;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantNbAllerSimple_Autocar(Float etudiantNbAllerSimple_Autocar) {
         this.etudiantNbAllerSimple_Autocar = etudiantNbAllerSimple_Autocar;
     }
@@ -250,6 +288,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantDistanceTotale_VoitureThermique() {
         return etudiantDistanceTotale_VoitureThermique;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantDistanceTotale_VoitureThermique(Float etudiantDistanceTotale_VoitureThermique) {
         this.etudiantDistanceTotale_VoitureThermique = etudiantDistanceTotale_VoitureThermique;
@@ -259,6 +299,8 @@ public class AutreMobFrOngletDto {
         return etudiantDistanceTotale_VoitureElectrique;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantDistanceTotale_VoitureElectrique(Float etudiantDistanceTotale_VoitureElectrique) {
         this.etudiantDistanceTotale_VoitureElectrique = etudiantDistanceTotale_VoitureElectrique;
     }
@@ -266,6 +308,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantDistanceTotale_Avion() {
         return etudiantDistanceTotale_Avion;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantDistanceTotale_Avion(Float etudiantDistanceTotale_Avion) {
         this.etudiantDistanceTotale_Avion = etudiantDistanceTotale_Avion;
@@ -275,6 +319,8 @@ public class AutreMobFrOngletDto {
         return etudiantDistanceTotale_France_TrainRegional;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantDistanceTotale_France_TrainRegional(Float etudiantDistanceTotale_France_TrainRegional) {
         this.etudiantDistanceTotale_France_TrainRegional = etudiantDistanceTotale_France_TrainRegional;
     }
@@ -283,6 +329,8 @@ public class AutreMobFrOngletDto {
         return etudiantDistanceTotale_France_TrainGrandesLignes;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setEtudiantDistanceTotale_France_TrainGrandesLignes(Float etudiantDistanceTotale_France_TrainGrandesLignes) {
         this.etudiantDistanceTotale_France_TrainGrandesLignes = etudiantDistanceTotale_France_TrainGrandesLignes;
     }
@@ -290,6 +338,8 @@ public class AutreMobFrOngletDto {
     public Float getEtudiantDistanceTotale_Autocar() {
         return etudiantDistanceTotale_Autocar;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEtudiantDistanceTotale_Autocar(Float etudiantDistanceTotale_Autocar) {
         this.etudiantDistanceTotale_Autocar = etudiantDistanceTotale_Autocar;

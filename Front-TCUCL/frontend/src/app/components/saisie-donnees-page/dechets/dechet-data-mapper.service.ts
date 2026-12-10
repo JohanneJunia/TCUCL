@@ -15,12 +15,10 @@ export class DechetDataMapperService {
   buildPayload(items: DechetData[]): any {
     const payload: any = {};
     items.forEach(item => {
-      if (item.traitement !== null || item.quantiteTonne !== null) {
-        payload[item.type] = {
-          traitement: item.traitement,
-          quantiteTonne: item.quantiteTonne
-        };
-      }
+      payload[item.type] = {
+        traitement: item.traitement,
+        quantiteTonne: item.quantiteTonne
+      };
     });
     return payload;
   }

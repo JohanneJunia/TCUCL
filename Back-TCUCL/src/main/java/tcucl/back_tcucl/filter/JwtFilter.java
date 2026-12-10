@@ -66,30 +66,39 @@ public class JwtFilter extends OncePerRequestFilter {
         String username = null;
         String jwt = null;
 
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            jwt = authorizationHeader.substring(7);
-            username = jwtUtils.extractUsername(jwt);
-        }
-
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
-
-            Utilisateur utilisateur = utilisateurRepository.findByEmail(username).orElse(null);
-            var issuedAt = jwtUtils.extractIssuedAt(jwt);
-            if (utilisateur != null && utilisateur.getPasswordChangedAt() != null && issuedAt != null
-                    && issuedAt.toInstant().isBefore(utilisateur.getPasswordChangedAt())) {
-                filterChain.doFilter(request, response);
-                return;
+        try {
+            if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+                jwt = authorizationHeader.substring(7);
+                username = jwtUtils.extractUsername(jwt);
             }
 
-            if (jwtUtils.validateToken(jwt, userDetails)) {
-                UsernamePasswordAuthenticationToken authenticationToken =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authenticationToken);
-            }
-        }
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
 
+                Utilisateur utilisateur = utilisateurRepository.findByEmail(username).orElse(null);
+                var issuedAt = jwtUtils.extractIssuedAt(jwt);
+                if (utilisateur != null && utilisateur.getPasswordChangedAt() != null && issuedAt != null
+                        && issuedAt.toInstant().isBefore(utilisateur.getPasswordChangedAt())) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    return;
+                }
+
+                if (jwtUtils.validateToken(jwt, userDetails)) {
+                    UsernamePasswordAuthenticationToken authenticationToken =
+                            new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+                }
+            }
+
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException |
+                 org.springframework.security.core.userdetails.UsernameNotFoundException ex) {
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("text/plain;charset=UTF-8");
+            response.getWriter().write("Authentification invalide ou expirée.");
+            return;
+        }
         filterChain.doFilter(request, response);
     }
 }

@@ -125,7 +125,7 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
                     warnings.add("Année de référence " + refYear + " : effectifs non renseignés, objectifs par usager non calculables.");
                 }
             } catch (Exception ex) {
-                warnings.add("Impossible de calculer la référence " + refYear + " : " + ex.getMessage());
+                warnings.add("Impossible de calculer la référence " + refYear + ".");
             }
         } else if (refYear != null) {
             warnings.add("Année de référence " + refYear + " introuvable dans les données.");
@@ -145,8 +145,8 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
                 try {
                     synth = loadSyntheseForScope(entiteId, isGlobal, year);
                 } catch (Exception ex) {
-                    warnings.add("Erreur lors du calcul de l'année " + year + " : " + ex.getMessage());
-                    issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Calcul impossible : " + ex.getMessage());
+                    warnings.add("Erreur lors du calcul de l'année " + year + ".");
+                    issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Calcul impossible pour cette année.");
                 }
             }
 

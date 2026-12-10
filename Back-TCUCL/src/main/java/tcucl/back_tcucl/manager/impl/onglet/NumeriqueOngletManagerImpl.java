@@ -46,6 +46,7 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateNumeriqueOngletPartiel(Long ongletId, NumeriqueOngletDto numeriqueOngletDto) {
         NumeriqueOnglet numeriqueOnglet = getNumeriqueOngletById(ongletId);
 
@@ -59,7 +60,7 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
             numeriqueOnglet.setTraficCloudUtilisateur(numeriqueOngletDto.getTraficCloudUtilisateur());
         if (numeriqueOngletDto.getTraficTipUtilisateur() != null)
             numeriqueOnglet.setTraficTipUtilisateur(numeriqueOngletDto.getTraficTipUtilisateur());
-        if (numeriqueOngletDto.getPartTraficFranceEtranger() != null)
+        if (numeriqueOngletDto.getPartTraficFranceEtranger() != null || numeriqueOngletDto.isPartTraficFranceEtrangerPresente())
             numeriqueOnglet.setPartTraficFranceEtranger(numeriqueOngletDto.getPartTraficFranceEtranger());
 
 
@@ -79,6 +80,7 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterEquipementNumerique(Long ongletId, EquipementNumeriqueDto equipementNumeriqueDto) {
         NumeriqueOnglet numeriqueOnglet = getNumeriqueOngletById(ongletId);
         numeriqueOnglet.ajouterEquipementNumeriqueViaDto(equipementNumeriqueDto);
@@ -91,6 +93,7 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerEquipementNumerique(Long ongletId, Long equipementId) {
         NumeriqueOnglet numeriqueOnglet = getNumeriqueOngletById(ongletId);
 
@@ -111,6 +114,7 @@ public class NumeriqueOngletManagerImpl implements NumeriqueOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateEquipementNumeriquePartiel(Long ongletId, Long equipementId, EquipementNumeriqueDto equipementNumeriqueDto) {
         NumeriqueOnglet numeriqueOnglet = getNumeriqueOngletById(ongletId);
 

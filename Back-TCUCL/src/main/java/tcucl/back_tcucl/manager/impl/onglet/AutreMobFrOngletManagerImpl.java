@@ -23,6 +23,7 @@ public class AutreMobFrOngletManagerImpl implements AutreMobFrOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateAutreMobFrOngletPartiel(Long ongletId, AutreMobFrOngletDto autreMobFrOngletDto) {
         AutreMobFrOnglet autreMobFrOnglet = getAutreMobFrOngletById(ongletId);
 

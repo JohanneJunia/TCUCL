@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, inject, OnInit} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {ActivatedRoute} from '@angular/router';
@@ -266,7 +267,7 @@ export class EmissFugiSaisieDonneesPageComponent implements OnInit {
       },
       error: (err) => {
         console.error("Erreur lors de l'ajout de la machine", err);
-        alert("Erreur lors de l'enregistrement de la machine.");
+        alert(messageErreurSaisie(err));
       }
     });
   }

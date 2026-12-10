@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpClientModule} from '@angular/common/http';
@@ -498,7 +499,7 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     if (!this.batimentOngletId) return;
     const payload = this.mapper.createPayloadFromModel(this.batimentOnglet);
     this.batService.updateOnglet(this.batimentOngletId, payload, this.getAuthHeaders()).subscribe({
-      error: err => console.error('Erreur mise à jour batiments', err)
+      error: err => { this.erreurServeur = messageErreurSaisie(err); }
     });
   }
 

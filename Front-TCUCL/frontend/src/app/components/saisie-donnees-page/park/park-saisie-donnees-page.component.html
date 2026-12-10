@@ -1,6 +1,7 @@
 <div class="main-container">
   <div class="panels-wrapper">
     <div class="left-panel">
+      <p *ngIf="erreurSauvegarde" role="alert" style="background:#f8eeee;border:1px solid #d7b8b8;padding:10px;border-radius:6px;color:#793c3c;white-space:pre-line;">{{ erreurSauvegarde }}</p>
       <div class="page-title">
         <h2>Parkings</h2>
         <span class="help-icon" title="Merci de renseigner uniquement les parkings de moins de 10 ans">
