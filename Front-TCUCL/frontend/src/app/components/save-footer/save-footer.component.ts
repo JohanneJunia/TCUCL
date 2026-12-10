@@ -13,7 +13,6 @@ import { Subscription } from 'rxjs';
 export class SaveFooterComponent implements OnInit, OnDestroy {
   @Input() path = '';
   @Output() estTermineChange = new EventEmitter<boolean>();
-  loading = false;
   estTermine = false;
   private sub?: Subscription;
 
@@ -33,13 +32,6 @@ export class SaveFooterComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
-  }
-
-  save(): void {
-    this.loading = true;
-    setTimeout(() => {
-      this.loading = false;
-    }, 2000);
   }
 
   toggleTermine(): void {

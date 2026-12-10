@@ -43,7 +43,7 @@
         <div class="table-wrap">
           <table class="sectors">
             <caption>Émissions enregistrées dans le classeur</caption>
-            <thead><tr><th scope="col">Secteur</th><th scope="col">Tonnes CO₂e</th></tr></thead>
+            <thead><tr><th scope="col">Secteur</th><th scope="col">tCO₂e</th></tr></thead>
             <tbody><tr *ngFor="let s of b.secteurs | keyvalue"><td>{{s.key}}</td><td>{{s.value | number:'1.0-3':'fr'}}</td></tr></tbody>
             <tfoot><tr><th scope="row">Total</th><td>{{b.total | number:'1.0-3':'fr'}}</td></tr></tfoot>
           </table>

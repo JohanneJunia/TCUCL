@@ -33,7 +33,7 @@ type YearRange = { label: string; value: number };
 })
 export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
   constructor(private router: Router, private ongletService: OngletService, private auth: AuthService, private yearService: AnneeService, private cdr: ChangeDetectorRef) {
-    this.currentYear = new Date().getFullYear();
+    this.currentYear = this.yearService.getCurrentAcademicYear();
     this.selectedYear = this.currentYear;
     const user = this.auth.getUserInfo()();
     const superAdminEntiteId = user?.superAdmin ? this.ongletService.getSelectedEntiteId() : null;
@@ -55,7 +55,6 @@ export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
   tabs = Object.keys(ONGLET_ROUTES);
   startIndex = 0;
   visibleCount = 13;
-  loading = false;
 
   activeTab: string | null = null;
   currentYear: number;
@@ -67,26 +66,28 @@ export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
   @ViewChild('tabsElement') tabsRef!: ElementRef<HTMLDivElement>; // nom changé
   @ViewChildren('tabBtn') tabButtons!: QueryList<ElementRef<HTMLButtonElement>>;
   private yearSub?: Subscription;
+  private idsSub?: Subscription;
+  erreurAnnee = '';
 
   ngOnInit(): void {
-    this.currentYear = new Date().getFullYear();
+    this.currentYear = this.yearService.getCurrentAcademicYear();
     this.years = Array.from({ length: this.currentYear - 2018 }, (_, i) => {
       const end = this.currentYear - i;
       const start = end - 1;
       return { label: `${start}-${end}`, value: end };
     });
 
+    this.ongletYear = this.yearService.getSelectedYear();
     this.yearSub = this.yearService.selectedYear$.subscribe((year: number) => {
+      const changement = this.ongletYear !== 0 && this.ongletYear !== year;
       this.selectedYear = year;
-      this.loadOngletIds();
+      this.loadOngletIds(changement);
     });
 
-    this.ongletYear = this.selectedYear;
   }
 
   onYearChange(newYear: number): void {
-    this.yearService.setSelectedYear(newYear);
-    this.loadOngletIds();
+    this.yearService.setSelectedYear(Number(newYear));
   }
 
   ngAfterViewInit(): void {
@@ -114,34 +115,47 @@ export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
     }
   }
 
-  loadOngletIds(): void {
-    this.ongletService.getOngletIds(this.entiteId, this.selectedYear)?.subscribe({
+  loadOngletIds(naviguer = false): void {
+    const annee = this.selectedYear;
+    this.idsSub?.unsubscribe();
+    this.ongletIdMap = {};
+    this.erreurAnnee = '';
+    this.idsSub = this.ongletService.getOngletIds(this.entiteId, annee)?.subscribe({
       next: (result: { [key: string]: number }) => {
         if (!result[ONGLET_KEYS.MobInternationale] && result['mobInternationalOnglet']) {
           result[ONGLET_KEYS.MobInternationale] = result['mobInternationalOnglet'];
           delete result['mobInternationalOnglet'];
         }
+        const onglet = this.router.url.split(/[/?#]/).filter(Boolean)[0];
+        if (naviguer && onglet && !result[onglet]) {
+          this.retablirAnnee('Aucun onglet disponible pour cette année.');
+          return;
+        }
         this.ongletIdMap = result;
+        this.ongletYear = annee;
+        if (naviguer && onglet && result[onglet]) {
+          this.router.navigate(['/', onglet, result[onglet]]);
+        }
       },
-      error: (err: unknown) => {
-        console.error('Erreur récupération onglet IDs:', err);
-      }
+      error: () => { this.retablirAnnee('Impossible de charger les onglets de cette année.'); }
     });
+  }
+
+  private retablirAnnee(message: string): void {
+    if (this.selectedYear !== this.ongletYear) this.yearService.setSelectedYear(this.ongletYear);
+    this.erreurAnnee = message;
+  }
+
+  ngOnDestroy(): void {
+    this.yearSub?.unsubscribe();
+    this.idsSub?.unsubscribe();
   }
 
   visibleTabs() {
     return this.tabs.slice(this.startIndex, this.startIndex + this.visibleCount);
   }
 
-  save() {
-    this.loading = true;
-    setTimeout(() => {
-      this.loading = false;
-    }, 2000);
-  }
-
   navigateTo(tab: string) {
-    this.activeTab = tab;
 
     const urlPart = this.tabToRoute[tab];
     if (!urlPart) {
@@ -155,12 +169,15 @@ export class HeaderSaisieDonneesComponent implements OnInit, AfterViewInit {
       return;
     }
 
+    this.activeTab = tab;
     this.router.navigate([`/${urlPart}/${ongletId}`]);
   }
 
   navigateToDashboard() {
     this.router.navigate(['/dashboard']);
   }
+
+  tabToRoutePublic(tab: string): string { return this.tabToRoute[tab]; }
 
   getTabClass(tab: string) {
     return this.activeTab === tab ? 'tab active' : 'tab';

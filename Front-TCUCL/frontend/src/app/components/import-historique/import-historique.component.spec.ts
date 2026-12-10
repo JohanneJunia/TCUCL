@@ -13,7 +13,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
   const url = ApiEndpoints.historiques(2);
   const apercu = {
     annee: 2025, etablissement: 'Faculté Test', revision: 'revision-1',
-    journalDisponible: true, champs: []
+    journalDisponible: true, champs: [], lignes: []
   };
 
   beforeEach(() => {

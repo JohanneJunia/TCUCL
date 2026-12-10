@@ -34,9 +34,9 @@ export class GeneralSaisieDonneesPageComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.estTermine = this.statusService.getStatus(ONGLET_KEYS.Energie);
+    this.estTermine = this.statusService.getStatus(ONGLET_KEYS.General);
     this.statusService.statuses$.subscribe((statuses: Record<string, boolean>) => {
-      this.estTermine = statuses[ONGLET_KEYS.Energie] ?? false;
+      this.estTermine = statuses[ONGLET_KEYS.General] ?? false;
     });
     this.route.paramMap.subscribe(params => {
       const id = params.get('id');
@@ -66,7 +66,7 @@ export class GeneralSaisieDonneesPageComponent implements OnInit {
           nombreEtudiants: data.nbEtudiant ?? null
         };
         this.estTermine = data.estTermine ?? false;
-        this.statusService.setStatus(ONGLET_KEYS.Energie, this.estTermine);
+        this.statusService.setStatus(ONGLET_KEYS.General, this.estTermine);
       },
       (error) => {
         console.error("Erreur lors du chargement des données", error);

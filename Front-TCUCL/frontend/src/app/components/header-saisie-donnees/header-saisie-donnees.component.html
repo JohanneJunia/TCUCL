@@ -8,21 +8,7 @@
     >
       <mat-icon>arrow_back</mat-icon> Accueil
     </button>
-    <!-- Bouton Sauvegarder -->
     <div class="right-buttons-container">
-      <button
-        class="button primary-button"
-        (click)="save()"
-        [disabled]="loading"
-      >
-        Sauvegarder
-      </button>
-      <div class="loader" *ngIf="loading"></div>
-
-      <!-- Trait séparateur -->
-      <div class="splitter"><br class="splitter" /></div>
-
-
       <!-- Changer d'année + Sélecteur -->
       <!--    // todo  faire la méthode au clique-->
       <button class="button year-change-container">
@@ -41,6 +27,7 @@
     </div>
   </div>
 
+  <p *ngIf="erreurAnnee" role="alert">{{ erreurAnnee }}</p>
   <!-- Barre de navigation dans un rectangle blanc -->
   <div class="nav-wrapper">
     <div class="nav-container">
@@ -52,6 +39,7 @@
             #tabBtn
             [ngClass]="getTabClass(tab)"
             class="tab"
+            [disabled]="!ongletIdMap[tabToRoutePublic(tab)]"
             (click)="navigateTo(tab)"
           >
             {{ tab }}
