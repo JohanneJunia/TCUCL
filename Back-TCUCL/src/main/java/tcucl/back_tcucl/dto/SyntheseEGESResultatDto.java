@@ -1,6 +1,54 @@
 package tcucl.back_tcucl.dto;
 
 public class SyntheseEGESResultatDto {
+    // Les nombres restent des sous-totaux calculables, jamais un bilan certifié en présence d'avertissements.
+    public record FacteurManquant(int annee,String categorie,String type,String unite) {}
+    private final java.util.Set<FacteurManquant> facteursManquants = new java.util.LinkedHashSet<>();
+    public java.util.Set<FacteurManquant> getFacteursManquants() { return java.util.Collections.unmodifiableSet(facteursManquants); }
+    public void ajouterFacteurManquant(FacteurManquant facteur) { facteursManquants.add(facteur); }
+    private final java.util.Set<String> avertissementsCalcul = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<String> getAvertissementsCalcul() {
+        return java.util.Collections.unmodifiableSet(avertissementsCalcul);
+    }
+
+    public boolean isCalculComplet() {
+        return avertissementsCalcul.isEmpty();
+    }
+
+    public void ajouterAvertissementCalcul(String message) {
+        avertissementsCalcul.add(message);
+    }
+
+    public void retirerAvertissementEcartScopesHistorique() {
+        avertissementsCalcul.removeIf(a -> a.startsWith("Bilan historique : écart secteur/scopes de "));
+    }
+    private String noteReconciliationScopes;
+    public String getNoteReconciliationScopes() { return noteReconciliationScopes; }
+    public void setNoteReconciliationScopes(String note) { this.noteReconciliationScopes = note; }
+
+    // Les limites méthodologiques ne sont pas des contributions manquantes par secteur.
+    // Projection indicative : la référence Excel et les champs réglementaires restent intacts.
+    private Float dechetScopeAjuste;
+    private Float totalScopeAjuste;
+    public Float getDechetScopeAjuste() { return dechetScopeAjuste; }
+    public void setDechetScopeAjuste(Float valeur) { dechetScopeAjuste = valeur; }
+    public Float getTotalScopeAjuste() { return totalScopeAjuste; }
+    public void setTotalScopeAjuste(Float valeur) { totalScopeAjuste = valeur; }
+    private String sourceBilan;
+    private String dateValidationReconciliation;
+    private SyntheseEGESResultatDto referenceHistorique;
+    private final java.util.Set<String> limitesBilan = new java.util.LinkedHashSet<>();
+    public String getSourceBilan() { return sourceBilan != null ? sourceBilan : (bilanHistorique ? "ARCHIVE" : "RECALCUL"); }
+    public void setSourceBilan(String source) { sourceBilan = source; }
+    public String getDateValidationReconciliation() { return dateValidationReconciliation; }
+    public void setDateValidationReconciliation(String date) { dateValidationReconciliation = date; }
+    public SyntheseEGESResultatDto getReferenceHistorique() { return referenceHistorique; }
+    public void setReferenceHistorique(SyntheseEGESResultatDto reference) { referenceHistorique = reference; }
+    public java.util.Set<String> getLimitesBilan() { return java.util.Collections.unmodifiableSet(limitesBilan); }
+    public void ajouterLimiteBilan(String limite) { limitesBilan.add(limite); }
+    public boolean isBilanReconcilie() { return "RECONCILIE".equals(getSourceBilan()); }
+
     private Float emissionFugitivesGlobal;
     private Float emissionFugitivesParUsager;
 
@@ -26,6 +74,47 @@ public class SyntheseEGESResultatDto {
     private Float bilanCarboneTotalParUsager;
     private Float emissionEvitee;
 
+
+    private boolean bilanHistorique;
+    public boolean isBilanHistorique() { return bilanHistorique; }
+    public void setBilanHistorique(boolean bilanHistorique) { this.bilanHistorique = bilanHistorique; }
+
+    private Float emissionDirecteHorsEnergie;
+    public Float getEmissionDirecteHorsEnergie() { return emissionDirecteHorsEnergie; }
+    public void setEmissionDirecteHorsEnergie(Float valeur) { this.emissionDirecteHorsEnergie = valeur; }
+    private Float emissionBiomasse;
+    public Float getEmissionBiomasse() { return emissionBiomasse; }
+    public void setEmissionBiomasse(Float valeur) { this.emissionBiomasse = valeur; }
+    private Float transportMarchandiseAmont;
+    public Float getTransportMarchandiseAmont() { return transportMarchandiseAmont; }
+    public void setTransportMarchandiseAmont(Float valeur) { this.transportMarchandiseAmont = valeur; }
+    private Float leasingAmont;
+    public Float getLeasingAmont() { return leasingAmont; }
+    public void setLeasingAmont(Float valeur) { this.leasingAmont = valeur; }
+    private Float investissement;
+    public Float getInvestissement() { return investissement; }
+    public void setInvestissement(Float valeur) { this.investissement = valeur; }
+    private Float transportVisiteursClients;
+    public Float getTransportVisiteursClients() { return transportVisiteursClients; }
+    public void setTransportVisiteursClients(Float valeur) { this.transportVisiteursClients = valeur; }
+    private Float transportMarchandiseAval;
+    public Float getTransportMarchandiseAval() { return transportMarchandiseAval; }
+    public void setTransportMarchandiseAval(Float valeur) { this.transportMarchandiseAval = valeur; }
+    private Float utilisationProduitVendu;
+    public Float getUtilisationProduitVendu() { return utilisationProduitVendu; }
+    public void setUtilisationProduitVendu(Float valeur) { this.utilisationProduitVendu = valeur; }
+    private Float finVieProduitVendu;
+    public Float getFinVieProduitVendu() { return finVieProduitVendu; }
+    public void setFinVieProduitVendu(Float valeur) { this.finVieProduitVendu = valeur; }
+    private Float franchiseAval;
+    public Float getFranchiseAval() { return franchiseAval; }
+    public void setFranchiseAval(Float valeur) { this.franchiseAval = valeur; }
+    private Float leasingAval;
+    public Float getLeasingAval() { return leasingAval; }
+    public void setLeasingAval(Float valeur) { this.leasingAval = valeur; }
+    private Float autreEmissionIndirecte;
+    public Float getAutreEmissionIndirecte() { return autreEmissionIndirecte; }
+    public void setAutreEmissionIndirecte(Float valeur) { this.autreEmissionIndirecte = valeur; }
 
     private Float emissionDirecteCombustion;
     private Float emissionDirecteMoteurThermique;

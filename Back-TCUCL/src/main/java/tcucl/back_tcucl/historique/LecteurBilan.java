@@ -8,12 +8,20 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 public class LecteurBilan {
-    public record Cellule(String adresse, Object valeur, boolean formule) {}
+    public record Cellule(String adresse, Object valeur, boolean formule, String format) {
+        public Cellule(String adresse,Object valeur,boolean formule) { this(adresse,valeur,formule,null); }
+    }
     public record LigneFacteur(String adresse, String categorie, String type, String unite, BigDecimal valeur) {}
     public record Poste(String nom, List<Cellule> cellules) {}
     public record Bilan(int annee, int salaries, int etudiants, String nomSource,
                         Map<String,BigDecimal> secteurs, BigDecimal total,
-                        List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs) {}
+                        List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs,
+                        DetailsSyntheseHistorique details) {
+        public Bilan(int annee, int salaries, int etudiants, String nomSource, Map<String,BigDecimal> secteurs, BigDecimal total,
+                     List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs) {
+            this(annee,salaries,etudiants,nomSource,secteurs,total,postes,facteurs,avertissements,erreurs,null);
+        }
+    }
 
     static final List<String> POSTES = List.of("ENERGIE","EMISSIONS FUGITIVES","MOBILITE DOM-TRAV",
         "AUTRE MOB FR","MOB INTERNATIO","BATIMENTS","PARKINGS","AUTO","NUMERIQUE","AUTRES IMMOB",
@@ -102,7 +110,7 @@ public class LecteurBilan {
                     for(Row r:s) for(Cell c:r) {
                         try {
                             Object v=valeur(c);
-                            if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA));
+                            if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA,c.getCellStyle().getDataFormatString()));
                         } catch(IllegalArgumentException ex) {
                             alertes.add(nom+"!"+c.getAddress()+" : "+ex.getMessage());
                         }
@@ -129,7 +137,9 @@ public class LecteurBilan {
         if(total!=null && secteurs.size()==SECTEURS.size() &&
             total.subtract(secteurs.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add)).abs().compareTo(new BigDecimal("0.01"))>0)
             erreurs.add("ACCUEIL — le total diffère de la somme des secteurs de plus de 0,01 tCO₂e.");
+        var details = DetailsSyntheseHistorique.lire(contenu,total);
+        alertes.addAll(details.avertissements());
         return new Bilan(annee,salaries,etudiants,String.valueOf(accueil.getOrDefault(cle("Nom établissement"),"")),
-            secteurs,total,postes,facteurs,alertes,erreurs);
+            secteurs,total,postes,facteurs,alertes,erreurs,details);
     }
 }

@@ -16,16 +16,16 @@ public class Dechet {
     private Long id;
 
     private Integer valeurEnumTraitement = 0;
-    private Integer quantiteTonne = 0;
+    private Float quantiteTonne = 0f;
 
     public Dechet() {
     }
 
-    public int getQuantiteTonne() {
+    public float getQuantiteTonne() {
         return quantiteTonne;
     }
 
-    public void setQuantiteTonne(int quantiteTonne) {
+    public void setQuantiteTonne(float quantiteTonne) {
         this.quantiteTonne = quantiteTonne;
     }
 

@@ -69,6 +69,8 @@ public class EnergieOngletDto {
         return consoGaz;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setConsoGaz(Float consoGaz) {
         this.consoGaz = consoGaz;
     }
@@ -76,6 +78,8 @@ public class EnergieOngletDto {
     public Float getConsoFioul() {
         return consoFioul;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setConsoFioul(Float consoFioul) {
         this.consoFioul = consoFioul;
@@ -85,6 +89,8 @@ public class EnergieOngletDto {
         return consoBois;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setConsoBois(Float consoBois) {
         this.consoBois = consoBois;
     }
@@ -92,6 +98,8 @@ public class EnergieOngletDto {
     public Float getConsoReseauVille() {
         return consoReseauVille;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setConsoReseauVille(Float consoReseauVille) {
         this.consoReseauVille = consoReseauVille;
@@ -101,6 +109,8 @@ public class EnergieOngletDto {
         return consoElecChauffage;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setConsoElecChauffage(Float consoElecChauffage) {
         this.consoElecChauffage = consoElecChauffage;
     }
@@ -108,6 +118,8 @@ public class EnergieOngletDto {
     public Float getConsoElecSpecifique() {
         return consoElecSpecifique;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setConsoElecSpecifique(Float consoElecSpecifique) {
         this.consoElecSpecifique = consoElecSpecifique;
@@ -117,6 +129,8 @@ public class EnergieOngletDto {
         return consoEau;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setConsoEau(Float consoEau) {
         this.consoEau = consoEau;
     }
@@ -124,6 +138,8 @@ public class EnergieOngletDto {
     public String getNote() {
         return note;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNote(String note) {
         this.note = note;

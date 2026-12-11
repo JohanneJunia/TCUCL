@@ -11,6 +11,7 @@
   </div>
   <div class="panels-wrapper">
     <div class="left-panel">
+      <p *ngIf="erreurSauvegarde" role="alert" style="background:#f8eeee;border:1px solid #d7b8b8;padding:10px;border-radius:6px;color:#793c3c;white-space:pre-line;">{{ erreurSauvegarde }}</p>
     <div class="import-buttons">
       <!-- Input fichier caché -->
       <p>Importer ou remplacer le fichier excel des mobilités internationales</p>

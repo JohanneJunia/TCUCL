@@ -87,11 +87,11 @@ describe('Routes de réinitialisation (ticket 7)', () => {
 
 /**
  * Anomalie S12 (et contexte des tickets 28 et 30) : ces pages doivent exiger une connexion.
- * Ces tests échouent tant que S12 n'est pas corrigé : retirer le « x » de « xit » une fois les routes protégées.
+ * Les routes sensibles doivent rester protégées.
  */
 describe('Routes protégées (S12)', () => {
   ['outil-de-suivi', 'trajectoire-carbone', 'pilotage-scenario'].forEach(path => {
-    xit(`/${path} exige authGuard`, () => {
+    it(`/${path} exige authGuard`, () => {
       const r = routes.find(x => x.path === path);
       expect(r?.canActivate).toContain(authGuard);
     });

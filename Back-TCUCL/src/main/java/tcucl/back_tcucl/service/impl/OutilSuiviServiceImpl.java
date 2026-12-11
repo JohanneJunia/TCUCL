@@ -110,6 +110,7 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
 
         Map<String, Float> baselineParPoste = new LinkedHashMap<>();
         Float baselineTotal = null;
+        boolean referenceExploitable = false;
         if (refYear != null && availableYears.contains(refYear)) {
             try {
                 SyntheseEGESResultatDto base = loadSyntheseForScope(entiteId, isGlobal, refYear);
@@ -117,12 +118,16 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
                 if (baselineTotal != null && !Float.isFinite(baselineTotal)) {
                     baselineTotal = null;
                 }
+                referenceExploitable = exploitable(base);
                 baselineParPoste = extractPosteParUsager(base);
+                if (base != null && !base.isCalculComplet()) {
+                    warnings.add("Année de référence " + refYear + " : bilan incomplet, objectifs provisoires à ne pas utiliser comme référence validée.");
+                }
                 if (base != null && (base.getEffectifTotal() == null || base.getEffectifTotal() <= 0)) {
                     warnings.add("Année de référence " + refYear + " : effectifs non renseignés, objectifs par usager non calculables.");
                 }
             } catch (Exception ex) {
-                warnings.add("Impossible de calculer la référence " + refYear + " : " + ex.getMessage());
+                warnings.add("Impossible de calculer la référence " + refYear + ".");
             }
         } else if (refYear != null) {
             warnings.add("Année de référence " + refYear + " introuvable dans les données.");
@@ -136,38 +141,55 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
         Map<Integer, Map<String, Float>> indicateursParAn = new LinkedHashMap<>();
         List<Float> globalTotals = new ArrayList<>();
 
+        Map<Integer,String> etats=new LinkedHashMap<>();
+        Map<Integer,String> provenance=new LinkedHashMap<>();
+        Integer suggestion=null;
         for (Integer year : years) {
             SyntheseEGESResultatDto synth = null;
             if (availableYears.contains(year)) {
                 try {
                     synth = loadSyntheseForScope(entiteId, isGlobal, year);
                 } catch (Exception ex) {
-                    warnings.add("Erreur lors du calcul de l'année " + year + " : " + ex.getMessage());
-                    issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Calcul impossible : " + ex.getMessage());
+                    warnings.add("Erreur lors du calcul de l'année " + year + ".");
+                    issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Calcul impossible pour cette année.");
                 }
             }
 
+            if (synth != null && !synth.isCalculComplet()) {
+                issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).addAll(synth.getAvertissementsCalcul());
+                warnings.add("Année " + year + " : bilan incomplet, valeurs des graphiques provisoires.");
+            }
+            boolean vide=synth!=null && synth.isCalculComplet()
+                    && (synth.getEffectifTotal()==null || synth.getEffectifTotal()<=0)
+                    && (synth.getBilanCarboneTotalGlobal()==null || synth.getBilanCarboneTotalGlobal()==0f);
+            etats.put(year,issuesByYear.containsKey(year)?"ANOMALIE":
+                    synth==null || vide?"SANS_DONNEES":exploitable(synth)?"EXPLOITABLE":"INCOMPLET");
+            if(!referenceExploitable && suggestion==null && exploitable(synth)
+                    && (targetYear==null || year<targetYear))suggestion=year;
+            if(synth!=null && synth.isBilanReconcilie() && synth.getSurfaceTotaleBatiments()!=null)
+                provenance.put(year,"Surface historique ; ratio carbone réconcilié ; ratios énergétiques historiques si disponibles.");
             Float reaVal = synth != null ? synth.getBilanCarboneTotalParUsager() : null;
             if (reaVal != null && !Float.isFinite(reaVal)) {
                 reaVal = null;
             }
-            realise.add(reaVal);
-            postesRealiseParAn.put(year, extractPosteParUsagerList(synth));
+            realise.add(vide?null:reaVal);
+            postesRealiseParAn.put(year, extractPosteParUsagerList(vide?null:synth));
             Map<String, Float> yearIndicators = new LinkedHashMap<>();
-            if (synth != null) {
-                if (synth.getSurfaceTotaleBatiments() != null) {
+            if (synth != null && !vide) {
+                boolean surfaceValide=synth.getSurfaceTotaleBatiments()!=null && Float.isFinite(synth.getSurfaceTotaleBatiments()) && synth.getSurfaceTotaleBatiments()>0;
+                if (surfaceValide) {
                     yearIndicators.put("surfaceTotaleBatiments", synth.getSurfaceTotaleBatiments());
                 }
-                if (synth.getConsoEnergieFinaleParM2() != null) {
+                if (surfaceValide && synth.getConsoEnergieFinaleParM2() != null) {
                     yearIndicators.put("consoEnergieFinaleParM2", synth.getConsoEnergieFinaleParM2());
                 }
-                if (synth.getConsoEnergiePrimaireParM2() != null) {
+                if (surfaceValide && synth.getConsoEnergiePrimaireParM2() != null) {
                     yearIndicators.put("consoEnergiePrimaireParM2", synth.getConsoEnergiePrimaireParM2());
                 }
-                if (synth.getIntensiteCarboneParM2() != null) {
+                if (surfaceValide && synth.getIntensiteCarboneParM2() != null) {
                     yearIndicators.put("intensiteCarboneParM2", synth.getIntensiteCarboneParM2());
                 }
-                if (synth.getBilanCarboneTotalParM2() != null) {
+                if (surfaceValide && synth.getBilanCarboneTotalParM2() != null) {
                     yearIndicators.put("bilanCarboneTotalParM2", synth.getBilanCarboneTotalParM2());
                 }
                 if (synth.getEffectifTotal() != null) {
@@ -182,13 +204,15 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
             if (gTotal != null && !Float.isFinite(gTotal)) {
                 gTotal = null;
             }
-            globalTotals.add(gTotal);
+            globalTotals.add(vide?null:gTotal);
 
             Float obj = computeObjectif(year, refYear, targetYear, targetPct, baselineTotal);
             objectif.add(obj);
             postesObjectifParAn.put(year, computePosteObjectifList(year, refYear, targetYear, trajectoire, baselineParPoste));
 
-            if (synth != null && (synth.getEffectifTotal() == null || synth.getEffectifTotal() <= 0)) {
+            if(vide){
+                issuesByYear.computeIfAbsent(year,y->new ArrayList<>()).add("Année préinitialisée sans effectif ni émissions renseignés.");
+            } else if (synth != null && (synth.getEffectifTotal() == null || synth.getEffectifTotal() <= 0)) {
                 issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Effectifs non renseignés : valeurs par usager indisponibles.");
             } else if (reaVal == null) {
                 issuesByYear.computeIfAbsent(year, y -> new ArrayList<>()).add("Aucune donnée validée pour cette année.");
@@ -197,8 +221,16 @@ public class OutilSuiviServiceImpl implements OutilSuiviService {
 
         OutilSuiviDto realDto = new OutilSuiviDto(entiteId, years, objectif, realise, postes, postesObjectifParAn, postesRealiseParAn, indicateursParAn, globalTotals);
         OutilSuiviResponseDto response = new OutilSuiviResponseDto(realDto, buildMockData(entiteId), warnings, issuesByYear);
+        response.setEtatsParAn(etats);
+        response.setReferenceSuggeree(suggestion);
+        response.setProvenanceIndicateurs(provenance);
         log.info("[OutilSuivi] loadForEntite terminé pour entiteId={} ({} années)", entiteId, years.size());
         return response;
+    }
+
+    private static boolean exploitable(SyntheseEGESResultatDto s){
+        return s!=null && s.isCalculComplet() && s.getEffectifTotal()!=null && s.getEffectifTotal()>0
+                && s.getBilanCarboneTotalParUsager()!=null && Float.isFinite(s.getBilanCarboneTotalParUsager());
     }
 
     private List<String> getPostesLabels() {

@@ -19,6 +19,9 @@ export interface OutilSuiviResponse {
   real: OutilSuiviData | null;
   mock: OutilSuiviData | null;
   warnings?: string[];
+  referenceSuggeree?: number | null;
+  etatsParAn?: Record<number, string>;
+  provenanceIndicateurs?: Record<number, string>;
   issuesByYear?: Record<number, string[]>;
 }
 

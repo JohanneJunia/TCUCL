@@ -40,12 +40,12 @@ public class DechetOngletServiceImpl implements DechetOngletService {
         DechetResultatDto resultatDto = new DechetResultatDto();
 
         Dechet orduresMenageres = onglet.getOrdures_menageres();
-        Float facteurEmissionProduit = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        Float facteurEmissionProduit = orduresMenageres.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.ORDURES_MENAGERES,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.PRODUIT
         ).getFacteurEmission();
-        Float facteurEmissionEvite = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        Float facteurEmissionEvite = orduresMenageres.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.ORDURES_MENAGERES,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.EVITE
@@ -54,12 +54,12 @@ public class DechetOngletServiceImpl implements DechetOngletService {
         Float orduresMenageresEvite = orduresMenageres.getQuantiteTonne() * facteurEmissionEvite / 1000f;
 
         Dechet cartons = onglet.getCartons();
-        facteurEmissionProduit = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionProduit = cartons.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.CARTONS,
                 cartons.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.PRODUIT
         ).getFacteurEmission();
-        facteurEmissionEvite = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionEvite = cartons.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.CARTONS,
                 cartons.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.EVITE
@@ -68,12 +68,12 @@ public class DechetOngletServiceImpl implements DechetOngletService {
         Float cartonsEvite = cartons.getQuantiteTonne() * facteurEmissionEvite / 1000f;
 
         Dechet verre = onglet.getVerre();
-        facteurEmissionProduit = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionProduit = verre.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.VERRE,
                 verre.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.PRODUIT
         ).getFacteurEmission();
-        facteurEmissionEvite = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionEvite = verre.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.VERRE,
                 verre.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.EVITE
@@ -82,12 +82,12 @@ public class DechetOngletServiceImpl implements DechetOngletService {
         Float verreEvite = verre.getQuantiteTonne() * facteurEmissionEvite / 1000f;
 
         Dechet metaux = onglet.getMetaux();
-        facteurEmissionProduit = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionProduit = metaux.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.METAUX,
                 metaux.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.PRODUIT
         ).getFacteurEmission();
-        facteurEmissionEvite = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionEvite = metaux.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.METAUX,
                 metaux.getTraitement().getLibelle(),
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.EVITE
@@ -96,12 +96,12 @@ public class DechetOngletServiceImpl implements DechetOngletService {
         Float metauxEvite = metaux.getQuantiteTonne() * facteurEmissionEvite / 1000f;
 
         Dechet textile = onglet.getTextile();
-        facteurEmissionProduit = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionProduit = textile.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.DECHET_TEXTILE,
                 FacteurEmissionParametre.DECHET_TEXTILE_.DEFAUT,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.PRODUIT
         ).getFacteurEmission();
-        facteurEmissionEvite = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
+        facteurEmissionEvite = textile.getQuantiteTonne() == 0f ? 0f : facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                 FacteurEmissionParametre.DECHET_TEXTILE,
                 FacteurEmissionParametre.DECHET_TEXTILE_.DEFAUT,
                 FacteurEmissionParametre.ORDURES_MENAGERES_.DEFAUT_.EVITE
@@ -128,8 +128,9 @@ public class DechetOngletServiceImpl implements DechetOngletService {
             for (String unite : java.util.List.of("produit", "evite")) {
                 var facteur = facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,
                         categorie.getCategorie(), categorie.getTraitement(), unite);
-                if (facteur.getId() == null)
-                    throw new IllegalStateException("Facteur absent : " + categorie.getCategorie()
+                if (facteur.getId() == null && tcucl.back_tcucl.historique.FacteursRecalculHistorique.secours(
+                    anneeBilan,categorie.getCategorie(),categorie.getTraitement(),unite)==null)
+                    throw new tcucl.back_tcucl.exceptionPersonnalisee.FacteurManquantException("Facteur absent : " + categorie.getCategorie()
                             + " / " + categorie.getTraitement() + " / " + unite);
                 float emission = ligne.getValue().floatValue() * facteur.getFacteurEmission() / 1000f;
                 if ("produit".equals(unite)) resultatDto.setTotalProduit(resultatDto.getTotalProduit() + emission);

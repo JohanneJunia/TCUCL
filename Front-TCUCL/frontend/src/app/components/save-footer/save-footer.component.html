@@ -1,8 +1,7 @@
 <div class="save-footer">
-  <button class="save-button" (click)="save()" [disabled]="loading">Sauvegarder</button>
+  <span class="save-info">Les saisies sont envoyées au serveur lors de leur modification.</span>
   <button class="termine-button" (click)="toggleTermine()"
           [ngClass]="estTermine ? 'complete' : 'incomplete'">
     {{ estTermine ? 'Terminé ✓' : 'Marquer comme terminé' }}
   </button>
-  <div class="loader" *ngIf="loading"></div>
 </div>

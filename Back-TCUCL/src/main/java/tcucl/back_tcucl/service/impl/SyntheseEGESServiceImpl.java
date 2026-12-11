@@ -13,6 +13,8 @@ import java.util.Objects;
 
 @Service
 public class SyntheseEGESServiceImpl implements SyntheseEGESService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SyntheseEGESServiceImpl.class);
+
 
     private final AnneeService anneeService;
     private final EntiteService entiteService;
@@ -68,17 +70,28 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         try {
             onglets = anneeService.getongletIdListForEntiteAndAnnee(entiteId, annee);
         } catch (EntityNotFoundException e) {
-            return new SyntheseEGESResultatDto();
+            var absent = new SyntheseEGESResultatDto();
+            absent.ajouterAvertissementCalcul("Aucune année de saisie disponible.");
+            return absent;
         }
 
         SyntheseEGESResultatDto syntheseEGESResultatDto = new SyntheseEGESResultatDto();
 
+        try (var diagnostic = new DiagnosticCalculEGES(syntheseEGESResultatDto)) {
+            calculer(onglets, syntheseEGESResultatDto);
+        }
+        return syntheseEGESResultatDto;
+    }
+
+    private void calculer(ListIdDto onglets, SyntheseEGESResultatDto syntheseEGESResultatDto) {
         // 1. Gestion des usagers
+        DiagnosticCalculEGES.poste("Général");
         int nbEtudiant = 0;
         int nbSalarie = 0;
         Long generalOngletId = onglets != null ? onglets.getGeneralOnglet() : null;
+        if (generalOngletId == null) DiagnosticCalculEGES.signaler("Onglet Général absent.");
         if (generalOngletId != null) {
-            GeneralOnglet generalData = generalOngletService.getGeneralOngletById(generalOngletId);
+            GeneralOnglet generalData = lire(() -> generalOngletService.getGeneralOngletById(generalOngletId));
             if (generalData != null) {
                 if (generalData.getNbEtudiant() != null) nbEtudiant = generalData.getNbEtudiant();
                 if (generalData.getNbSalarie() != null) nbSalarie = generalData.getNbSalarie();
@@ -88,28 +101,34 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setEffectifTotal(totalUsagers);
 
         // 2. Émissions fugitives
+        DiagnosticCalculEGES.poste("Émissions fugitives");
         Long emissionFugitiveOngletId = onglets != null ? onglets.getEmissionFugitiveOnglet() : null;
+        if (emissionFugitiveOngletId == null) DiagnosticCalculEGES.signaler("Onglet Émissions fugitives absent.");
         Float emissionFugitivesGlobal = 0.0f;
         if (emissionFugitiveOngletId != null) {
-            var res = emissionFugitiveOngletService.getEmissionFugitiveResult(emissionFugitiveOngletId);
+            var res = lire(() -> emissionFugitiveOngletService.getEmissionFugitiveResult(emissionFugitiveOngletId));
             if (res != null) {
-                emissionFugitivesGlobal = safeFloat(res.getTotalEmissionGES());
+                emissionFugitivesGlobal = sousTotal(res.getTotalEmissionGES());
             }
         }
         syntheseEGESResultatDto.setEmissionFugitivesGlobal(emissionFugitivesGlobal);
         syntheseEGESResultatDto.setEmissionFugitivesParUsager(calculerParUsager(emissionFugitivesGlobal, totalUsagers));
 
         // 3. Énergie
+        DiagnosticCalculEGES.poste("Énergie");
         Long energieOngletId = onglets != null ? onglets.getEnergieOnglet() : null;
+        if (energieOngletId == null) DiagnosticCalculEGES.signaler("Onglet Énergie absent.");
         Float energieGlobal = 0.0f;
         Float surfaceTotaleBatiments = 0.0f;
         Float consoEnergieFinaleParM2 = 0.0f;
         Float consoEnergiePrimaireParM2 = 0.0f;
         Float intensiteCarboneParM2 = 0.0f;
+        var resultatEnergie = energieOngletId == null ? null :
+                lire(() -> energieOngletService.getEnergieResultat(energieOngletId));
         if (energieOngletId != null) {
-            var res = energieOngletService.getEnergieResultat(energieOngletId);
+            var res = resultatEnergie;
             if (res != null) {
-                energieGlobal = safeFloat(res.getTotalPosteFluides());
+                energieGlobal = sousTotal(res.getTotalPosteFluides());
                 surfaceTotaleBatiments = safeFloat(res.getSurfaceTotaleBatiments());
                 consoEnergieFinaleParM2 = safeFloat(res.getConsoEnergieFinaleParM2());
                 consoEnergiePrimaireParM2 = safeFloat(res.getConsoEnergiePrimaireParM2());
@@ -120,24 +139,29 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setEnergieParUsager(calculerParUsager(energieGlobal, totalUsagers));
 
         // 4. Mobilité domicile-travail
+        DiagnosticCalculEGES.poste("Mobilité domicile-travail");
         Long mobiliteDomicileTravailOngletId = onglets != null ? onglets.getMobiliteDomicileTravailOnglet() : null;
+        if (mobiliteDomicileTravailOngletId == null) DiagnosticCalculEGES.signaler("Onglet Mobilité domicile-travail absent.");
         Float mobiliteDomicileTravailGlobal = 0.0f;
         if (mobiliteDomicileTravailOngletId != null) {
-            var res = mobiliteDomicileTravailOngletService.getMobiliteDomicileTravailResultat(mobiliteDomicileTravailOngletId);
+            var res = lire(() -> mobiliteDomicileTravailOngletService.getMobiliteDomicileTravailResultat(mobiliteDomicileTravailOngletId));
             if (res != null) {
-                mobiliteDomicileTravailGlobal = safeFloat(res.getTotalPosteMobiliteFrance());
+                mobiliteDomicileTravailGlobal = sousTotal(res.getTotalPosteMobiliteFrance());
             }
         }
         syntheseEGESResultatDto.setMobiliteDomicileTravailGlobal(mobiliteDomicileTravailGlobal);
         syntheseEGESResultatDto.setMobiliteDomicileTravailParUsager(calculerParUsager(mobiliteDomicileTravailGlobal, totalUsagers));
 
         // 5. Autre mobilité France (inclut Véhicules)
+        DiagnosticCalculEGES.poste("Autres déplacements France");
         Long autreMobFrOngletId = onglets != null ? onglets.getAutreMobFrOnglet() : null;
+        if (autreMobFrOngletId == null) DiagnosticCalculEGES.signaler("Onglet Autres déplacements France absent.");
         Long vehiculeOngletId = onglets != null ? onglets.getVehiculeOnglet() : null;
+        if (vehiculeOngletId == null) DiagnosticCalculEGES.signaler("Onglet Véhicules absent.");
         Float autreMobFrTotal = 0.0f;
         if (autreMobFrOngletId != null) {
-            var res = autreMobFrOngletService.getAutreMobFrResultat(autreMobFrOngletId);
-            if (res != null) autreMobFrTotal = safeFloat(res.getTotalPosteMobiliteFrance());
+            var res = lire(() -> autreMobFrOngletService.getAutreMobFrResultat(autreMobFrOngletId));
+            if (res != null) autreMobFrTotal = sousTotal(res.getTotalPosteMobiliteFrance());
         }
 
         Float vehiculeTotal = 0.0f;
@@ -145,9 +169,9 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         Float totalEmissionGESElectrique = 0.0f;
         Float totalEmissionGESFabrication = 0.0f;
         if (vehiculeOngletId != null) {
-            var res = vehiculeOngletService.getVehiculeResult(vehiculeOngletId);
+            var res = lire(() -> vehiculeOngletService.getVehiculeResult(vehiculeOngletId));
             if (res != null) {
-                vehiculeTotal = safeFloat(res.getTotalEmissionGES());
+                vehiculeTotal = sousTotal(res.getTotalEmissionGES());
                 totalEmissionGESPetrole = safeFloat(res.getTotalEmissionGESPetrole());
                 totalEmissionGESElectrique = safeFloat(res.getTotalEmissionGESElectrique());
                 totalEmissionGESFabrication = safeFloat(res.getTotalEmissionGESFabrication());
@@ -155,14 +179,17 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         }
 
         Float autreMobiliteFrGlobal = autreMobFrTotal + vehiculeTotal;
+        autreMobiliteFrGlobal = safeFloat(autreMobiliteFrGlobal);
         syntheseEGESResultatDto.setAutreMobiliteFrGlobal(autreMobiliteFrGlobal);
         syntheseEGESResultatDto.setAutreMobiliteFrParUsager(calculerParUsager(autreMobiliteFrGlobal, totalUsagers));
 
         // 6. Mobilité internationale
+        DiagnosticCalculEGES.poste("Mobilité internationale");
         Long mobInternationalOngletId = onglets != null ? onglets.getMobInternationalOnglet() : null;
+        if (mobInternationalOngletId == null) DiagnosticCalculEGES.signaler("Onglet Mobilité internationale absent.");
         Float mobiliteInternationalGlobal = 0.0f;
         if (mobInternationalOngletId != null) {
-            var res = mobInternationalOngletService.getMobInternationalResultat(mobInternationalOngletId);
+            var res = lire(() -> mobInternationalOngletService.getMobInternationalResultat(mobInternationalOngletId));
             if (res != null) {
                 Float proEu = safeFloat(res.getEmissionGesProEurope());
                 Float stageEu = safeFloat(res.getEmissionGesStageEurope());
@@ -170,105 +197,124 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                 Float proHorsEu = safeFloat(res.getEmissionGesProHorsEurope());
                 Float stageHorsEu = safeFloat(res.getEmissionGesStagesHorsEurope());
                 Float semHorsEu = safeFloat(res.getEmissionGesSemestresEtudiantsHorsEurope());
-                mobiliteInternationalGlobal = proEu + stageEu + semEu + proHorsEu + stageHorsEu + semHorsEu;
+                mobiliteInternationalGlobal = proEu + stageEu + semEu + proHorsEu + stageHorsEu + semHorsEu
+                        + safeFloat(res.getEmissionGesFormationContinueEurope())
+                        + safeFloat(res.getEmissionGesFormationContinueHorsEurope());
             }
         }
+        mobiliteInternationalGlobal = safeFloat(mobiliteInternationalGlobal);
         syntheseEGESResultatDto.setMobiliteInternationalGlobal(mobiliteInternationalGlobal);
         syntheseEGESResultatDto.setMobiliteInternationalParUsager(calculerParUsager(mobiliteInternationalGlobal, totalUsagers));
 
         // 7. Bâtiment, mobilier & parking
+        DiagnosticCalculEGES.poste("Bâtiments et parkings");
         Long batimentImmobilisationMobilierOngletId = onglets != null ? onglets.getBatimentImmobilisationMobilierOnglet() : null;
+        if (batimentImmobilisationMobilierOngletId == null) DiagnosticCalculEGES.signaler("Onglet Bâtiments absent.");
         Long parkingVoirieOngletId = onglets != null ? onglets.getParkingVoirieOnglet() : null;
+        if (parkingVoirieOngletId == null) DiagnosticCalculEGES.signaler("Onglet Parkings absent.");
 
         Float totalPosteBatiment = 0.0f;
         Float totalPosteEntretien = 0.0f;
         Float totalPosteMobilier = 0.0f;
         if (batimentImmobilisationMobilierOngletId != null) {
-            var res = batimentImmobilisationMobilierOngletService.getBatimentImmobilisationMobilierResult(batimentImmobilisationMobilierOngletId);
+            var res = lire(() -> batimentImmobilisationMobilierOngletService.getBatimentImmobilisationMobilierResult(batimentImmobilisationMobilierOngletId));
             if (res != null) {
-                totalPosteBatiment = safeFloat(res.getTotalPosteBatiment());
-                totalPosteEntretien = safeFloat(res.getTotalPosteEntretien());
-                totalPosteMobilier = safeFloat(res.getTotalPosteMobilier());
+                totalPosteBatiment = sousTotal(res.getTotalPosteBatiment());
+                totalPosteEntretien = sousTotal(res.getTotalPosteEntretien());
+                totalPosteMobilier = sousTotal(res.getTotalPosteMobilier());
             }
         }
 
         Float totalEmissionGESParking = 0.0f;
         if (parkingVoirieOngletId != null) {
-            var res = parkingVoirieOngletService.getParkingVoirieResult(parkingVoirieOngletId);
+            var res = lire(() -> parkingVoirieOngletService.getParkingVoirieResult(parkingVoirieOngletId));
             if (res != null) {
-                totalEmissionGESParking = safeFloat(res.getTotalEmissionGES());
+                totalEmissionGESParking = sousTotal(res.getTotalEmissionGES());
             }
         }
 
         if (surfaceTotaleBatiments == 0.0f && batimentImmobilisationMobilierOngletId != null) {
             try {
-                var batOnglet = batimentImmobilisationMobilierOngletService.getBatimentImmobilisationMobilierOngletById(batimentImmobilisationMobilierOngletId);
+                var batOnglet = lire(() -> batimentImmobilisationMobilierOngletService.getBatimentImmobilisationMobilierOngletById(batimentImmobilisationMobilierOngletId));
                 if (batOnglet != null && batOnglet.getBatimentExistantOuNeufConstruits() != null) {
                     surfaceTotaleBatiments = batOnglet.getBatimentExistantOuNeufConstruits().stream()
                             .map(BatimentExistantOuNeufConstruit::getSurfaceEnM2)
                             .filter(Objects::nonNull)
                             .reduce(0f, Float::sum);
                 }
-            } catch (Exception ignored) {
+            } catch (RuntimeException ex) {
+                DiagnosticCalculEGES.signaler("Surface des bâtiments indisponible.");
+                log.warn("Échec du calcul de la surface", ex);
             }
         }
 
         Float batimentParkingGlobal = totalPosteBatiment + totalPosteEntretien + totalPosteMobilier + totalEmissionGESParking;
+        batimentParkingGlobal = safeFloat(batimentParkingGlobal);
         syntheseEGESResultatDto.setBatimentParkingGlobal(batimentParkingGlobal);
         syntheseEGESResultatDto.setBatimentParkingParUsager(calculerParUsager(batimentParkingGlobal, totalUsagers));
 
         // 8. Numérique
+        DiagnosticCalculEGES.poste("Numérique");
         Long numeriqueOngletId = onglets != null ? onglets.getNumeriqueOnglet() : null;
+        if (numeriqueOngletId == null) DiagnosticCalculEGES.signaler("Onglet Numérique absent.");
         Float numeriqueGlobal = 0.0f;
         if (numeriqueOngletId != null) {
-            var res = numeriqueOngletService.getNumeriqueResultat(numeriqueOngletId);
+            var res = lire(() -> numeriqueOngletService.getNumeriqueResultat(numeriqueOngletId));
             if (res != null) {
-                numeriqueGlobal = safeFloat(res.getTotalNumerique());
+                numeriqueGlobal = sousTotal(res.getTotalNumerique());
             }
         }
         syntheseEGESResultatDto.setNumeriqueGlobal(numeriqueGlobal);
         syntheseEGESResultatDto.setNumeriqueParUsager(calculerParUsager(numeriqueGlobal, totalUsagers));
 
         // 9. Autres immobilisations
+        DiagnosticCalculEGES.poste("Autres immobilisations");
         Long autreImmobilisationOngletId = onglets != null ? onglets.getAutreImmobilisationOnglet() : null;
+        if (autreImmobilisationOngletId == null) DiagnosticCalculEGES.signaler("Onglet Autres immobilisations absent.");
         Float totalPostePhotovoltaique = 0.0f;
         Float totalPosteBatimentAutre = 0.0f;
         if (autreImmobilisationOngletId != null) {
-            var res = autreImmobilisationOngletService.getAutreImmobilisationResultat(autreImmobilisationOngletId);
+            var res = lire(() -> autreImmobilisationOngletService.getAutreImmobilisationResultat(autreImmobilisationOngletId));
             if (res != null) {
-                totalPostePhotovoltaique = safeFloat(res.getTotalPostePhotovoltaique());
-                totalPosteBatimentAutre = safeFloat(res.getTotalPosteBatiment());
+                totalPostePhotovoltaique = sousTotal(res.getTotalPostePhotovoltaique());
+                totalPosteBatimentAutre = sousTotal(res.getTotalPosteBatiment());
             }
         }
         Float autreImmobilisationGlobal = totalPostePhotovoltaique + totalPosteBatimentAutre;
+        autreImmobilisationGlobal = safeFloat(autreImmobilisationGlobal);
         syntheseEGESResultatDto.setAutreImmobilisationGlobal(autreImmobilisationGlobal);
         syntheseEGESResultatDto.setAutreImmobilisationParUsager(calculerParUsager(autreImmobilisationGlobal, totalUsagers));
 
         // 10. Achats
+        DiagnosticCalculEGES.poste("Achats");
         Long achatOngletId = onglets != null ? onglets.getAchatOnglet() : null;
+        if (achatOngletId == null) DiagnosticCalculEGES.signaler("Onglet Achats absent.");
         Float totalPosteAchat = 0.0f;
         Float totalPosteTextile = 0.0f;
         Float totalPosteRestauration = 0.0f;
         if (achatOngletId != null) {
-            var res = achatOngletService.getAchatResultat(achatOngletId);
+            var res = lire(() -> achatOngletService.getAchatResultat(achatOngletId));
             if (res != null) {
-                totalPosteAchat = safeFloat(res.getTotalPosteAchat());
-                totalPosteTextile = safeFloat(res.getTotalPosteTextile());
-                totalPosteRestauration = safeFloat(res.getTotalPosteRestauration());
+                totalPosteAchat = sousTotal(res.getTotalPosteAchat());
+                totalPosteTextile = sousTotal(res.getTotalPosteTextile());
+                totalPosteRestauration = sousTotal(res.getTotalPosteRestauration());
             }
         }
         Float achatGlobal = totalPosteAchat + totalPosteTextile + totalPosteRestauration;
+        achatGlobal = safeFloat(achatGlobal);
         syntheseEGESResultatDto.setAchatGlobal(achatGlobal);
         syntheseEGESResultatDto.setAchatParUsager(calculerParUsager(achatGlobal, totalUsagers));
 
         // 11. Déchets
+        DiagnosticCalculEGES.poste("Déchets");
         Long dechetOngletId = onglets != null ? onglets.getDechetOnglet() : null;
+        if (dechetOngletId == null) DiagnosticCalculEGES.signaler("Onglet Déchets absent.");
         Float dechetGlobal = 0.0f;
         Float totalEvite = 0.0f;
         if (dechetOngletId != null) {
-            var res = dechetOngletService.getDechetResultat(dechetOngletId);
+            var res = lire(() -> dechetOngletService.getDechetResultat(dechetOngletId));
             if (res != null) {
-                dechetGlobal = safeFloat(res.getTotalProduit());
+                dechetGlobal = sousTotal(res.getTotalProduit());
                 totalEvite = safeFloat(res.getTotalEvite());
             }
         }
@@ -276,6 +322,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setDechetParUsager(calculerParUsager(dechetGlobal, totalUsagers));
 
         // 12. Bilan global consolidé
+        DiagnosticCalculEGES.poste("Total");
         float bilanCarboneTotalGlobal = safeFloat(syntheseEGESResultatDto.getEmissionFugitivesGlobal())
                 + safeFloat(syntheseEGESResultatDto.getEnergieGlobal())
                 + safeFloat(syntheseEGESResultatDto.getMobiliteDomicileTravailGlobal())
@@ -287,20 +334,26 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                 + safeFloat(syntheseEGESResultatDto.getAchatGlobal())
                 + safeFloat(syntheseEGESResultatDto.getDechetGlobal());
 
+        bilanCarboneTotalGlobal = safeFloat(bilanCarboneTotalGlobal);
         syntheseEGESResultatDto.setBilanCarboneTotalGlobal(bilanCarboneTotalGlobal);
         syntheseEGESResultatDto.setBilanCarboneTotalParUsager(calculerParUsager(bilanCarboneTotalGlobal, totalUsagers));
 
-        syntheseEGESResultatDto.setSurfaceTotaleBatiments(surfaceTotaleBatiments);
-        syntheseEGESResultatDto.setConsoEnergieFinaleParM2(consoEnergieFinaleParM2);
-        syntheseEGESResultatDto.setConsoEnergiePrimaireParM2(consoEnergiePrimaireParM2);
-        syntheseEGESResultatDto.setIntensiteCarboneParM2(intensiteCarboneParM2);
-        if (surfaceTotaleBatiments != null && surfaceTotaleBatiments > 0 && bilanCarboneTotalGlobal > 0) {
-            syntheseEGESResultatDto.setBilanCarboneTotalParM2((bilanCarboneTotalGlobal * 1000f) / surfaceTotaleBatiments);
+        surfaceTotaleBatiments = safeFloat(surfaceTotaleBatiments);
+        boolean surfaceValide = surfaceTotaleBatiments != null && surfaceTotaleBatiments > 0;
+        boolean surfaceEnergieValide = resultatEnergie != null && resultatEnergie.getSurfaceTotaleBatiments()!=null
+                && Float.isFinite(resultatEnergie.getSurfaceTotaleBatiments()) && resultatEnergie.getSurfaceTotaleBatiments()>0;
+        syntheseEGESResultatDto.setSurfaceTotaleBatiments(surfaceValide?surfaceTotaleBatiments:null);
+        syntheseEGESResultatDto.setConsoEnergieFinaleParM2(surfaceEnergieValide?consoEnergieFinaleParM2:null);
+        syntheseEGESResultatDto.setConsoEnergiePrimaireParM2(surfaceEnergieValide?consoEnergiePrimaireParM2:null);
+        syntheseEGESResultatDto.setIntensiteCarboneParM2(surfaceEnergieValide?intensiteCarboneParM2:null);
+        if (surfaceValide) {
+            syntheseEGESResultatDto.setBilanCarboneTotalParM2(safeFloat((bilanCarboneTotalGlobal * 1000f) / surfaceTotaleBatiments));
         } else {
-            syntheseEGESResultatDto.setBilanCarboneTotalParM2(0.0f);
+            syntheseEGESResultatDto.setBilanCarboneTotalParM2(null);
         }
 
         // 13. Calcul des Scopes
+        DiagnosticCalculEGES.poste("Scopes");
         float amontFioul = 571.0f;
         float amontBois = 0.0f;
         Float consoGaz = 0.0f, consoFioul = 0.0f, consoBois = 0.0f;
@@ -309,8 +362,8 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         Float consoElecChauffageOnglet = 0.0f, consoElecSpecifiqueOnglet = 0.0f;
         Float consoReseauVille = 0.0f, consoEau = 0.0f;
 
-        if (energieOngletId != null) {
-            var energieOnglet = energieOngletService.getEnergieOngletById(energieOngletId);
+        if (energieOngletId != null && resultatEnergie != null) {
+            var energieOnglet = lire(() -> energieOngletService.getEnergieOngletById(energieOngletId));
             if (energieOnglet != null) {
                 if (energieOnglet.getUniteFioul() == EnumEnergie_UniteFioul.TONNE) {
                     amontFioul = 676.0f;
@@ -331,7 +384,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                 consoElecSpecifiqueOnglet = safeFloat(energieOnglet.getConsoElecSpecifique());
             }
 
-            var energieResultat = energieOngletService.getEnergieResultat(energieOngletId);
+            var energieResultat = resultatEnergie;
             if (energieResultat != null) {
                 consoGaz = safeFloat(energieResultat.getConsoGaz());
                 consoFioul = safeFloat(energieResultat.getConsoFioul());
@@ -343,39 +396,39 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
             }
         }
 
-        syntheseEGESResultatDto.setEmissionDirecteCombustion(
+        syntheseEGESResultatDto.setEmissionDirecteCombustion(safeFloat(
                 consoGaz + consoFioul + consoBois
                 - (float) (consoGazOnglet * 0.385 / 1000.0)
                 - (float) (consoFioulOnglet * amontFioul / 1000.0)
                 - (float) (consoBoisOnglet * amontBois / 1000.0)
-        );
+        ));
         syntheseEGESResultatDto.setEmissionDirecteMoteurThermique(totalEmissionGESPetrole);
         syntheseEGESResultatDto.setEmissionDirecteFugitives(emissionFugitivesGlobal);
 
-        syntheseEGESResultatDto.setEmissionIndirecteConsoElec(
+        syntheseEGESResultatDto.setEmissionIndirecteConsoElec(safeFloat(
                 consoElecChauffage + consoElecSpecifique
                 - (float) (consoElecChauffageOnglet * 23.8 / 1000.0)
                 - (float) (consoElecSpecifiqueOnglet * 13.8 / 1000.0)
                 + totalEmissionGESElectrique
-        );
+        ));
         syntheseEGESResultatDto.setEmissionIndirecteConsoVapeurChaleurFroid(consoReseauVille);
 
-        syntheseEGESResultatDto.setEmissionNonIncluseDansDirectOuIndirecte(
+        syntheseEGESResultatDto.setEmissionNonIncluseDansDirectOuIndirecte(safeFloat(
                 (float) (consoGazOnglet * 0.385 / 1000.0)
                 + (float) (consoFioulOnglet * amontFioul / 1000.0)
                 + (float) (consoBoisOnglet * amontBois / 1000.0)
                 + (float) (consoElecChauffageOnglet * 23.8 / 1000.0)
                 + (float) (consoElecSpecifiqueOnglet * 13.8 / 1000.0)
-        );
+        ));
 
-        syntheseEGESResultatDto.setAchatProduitOuService(totalPosteAchat + totalPosteTextile + totalPosteRestauration + consoEau);
-        syntheseEGESResultatDto.setImmobilisationBien(
+        syntheseEGESResultatDto.setAchatProduitOuService(safeFloat(totalPosteAchat + totalPosteTextile + totalPosteRestauration + consoEau));
+        syntheseEGESResultatDto.setImmobilisationBien(safeFloat(
                 totalPosteBatiment + totalPosteMobilier + totalPosteEntretien
                 + totalEmissionGESParking + numeriqueGlobal + totalPostePhotovoltaique
                 + totalPosteBatimentAutre + totalEmissionGESFabrication
-        );
+        ));
         syntheseEGESResultatDto.setDechet(dechetGlobal);
-        syntheseEGESResultatDto.setDeplacementProfessionnel(autreMobFrTotal + mobiliteInternationalGlobal);
+        syntheseEGESResultatDto.setDeplacementProfessionnel(safeFloat(autreMobFrTotal + mobiliteInternationalGlobal));
         syntheseEGESResultatDto.setDeplacementDomicileTravail(mobiliteDomicileTravailGlobal);
 
         float totalScope = safeFloat(syntheseEGESResultatDto.getEmissionDirecteCombustion())
@@ -390,21 +443,47 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                 + safeFloat(syntheseEGESResultatDto.getDeplacementProfessionnel())
                 + safeFloat(syntheseEGESResultatDto.getDeplacementDomicileTravail());
 
+        totalScope = safeFloat(totalScope);
         syntheseEGESResultatDto.setBilanCarboneTotalScope(totalScope);
         syntheseEGESResultatDto.setEmissionEvitee(totalEvite);
 
-        return syntheseEGESResultatDto;
+    }
+
+    private <T> T lire(java.util.function.Supplier<T> lecture) {
+        try {
+            T resultat = lecture.get();
+            if (resultat == null) DiagnosticCalculEGES.signaler("Résultat indisponible.");
+            return resultat;
+        } catch (RuntimeException ex) {
+            DiagnosticCalculEGES.signaler("Calcul du poste impossible ; résultat partiel.");
+            log.warn("Échec d'un poste de la synthèse EGES", ex);
+            return null;
+        }
     }
 
     private Float calculerParUsager(Float valeurGlobale, int totalUsagers) {
         if (totalUsagers <= 0 || valeurGlobale == null || !Float.isFinite(valeurGlobale)) {
             return null;
         }
-        return (valeurGlobale * 1000f) / totalUsagers;
+        float valeur = (float) (valeurGlobale * 1000d / totalUsagers);
+        if (!Float.isFinite(valeur)) {
+            DiagnosticCalculEGES.signaler("Indicateur par usager non fini.");
+            return null;
+        }
+        return valeur;
+    }
+
+    private float sousTotal(Float v) {
+        if (v == null) DiagnosticCalculEGES.signaler("Sous-total non renseigné.");
+        return safeFloat(v);
     }
 
     private float safeFloat(Float v) {
-        return (v != null && Float.isFinite(v)) ? v : 0.0f;
+        if (v != null && !Float.isFinite(v)) {
+            DiagnosticCalculEGES.signaler("Valeur non finie écartée du calcul.");
+            return 0f;
+        }
+        return v == null ? 0f : v;
     }
 
     @Override
@@ -427,7 +506,20 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
             if (typeUpper.contains("SUPERADMIN") || "GLOBAL".equals(typeUpper) || "GLOBAL_DEFAULT".equals(nomUpper)) {
                 continue;
             }
-            SyntheseEGESResultatDto res = lireSynthese.apply(entite.getId(), annee);
+            SyntheseEGESResultatDto res;
+            try {
+                res = lireSynthese.apply(entite.getId(), annee);
+                if (res == null) throw new IllegalStateException("Synthèse absente");
+            } catch (RuntimeException ex) {
+                log.warn("Échec de la synthèse pour entité {}", entite.getId(), ex);
+                res = new SyntheseEGESResultatDto();
+                res.ajouterAvertissementCalcul("Synthèse de l'établissement indisponible.");
+            }
+            if(res.isBilanReconcilie()) total.setSourceBilan("CONSOLIDE_MIXTE");
+            for(String limite:res.getLimitesBilan())total.ajouterLimiteBilan(entite.getNom()+" : "+limite);
+            for (String avertissement : res.getAvertissementsCalcul()) {
+                total.ajouterAvertissementCalcul(entite.getNom() + " : " + avertissement);
+            }
             tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto item = new tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto();
             item.setEntiteId(entite.getId());
             item.setEntiteNom(entite.getNom());
@@ -435,18 +527,29 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
             item.setSynthese(res);
             consolide.getEntites().add(item);
 
-            fug += safeFloat(res.getEmissionFugitivesGlobal());
-            nrj += safeFloat(res.getEnergieGlobal());
-            dom += safeFloat(res.getMobiliteDomicileTravailGlobal());
-            mobFr += safeFloat(res.getAutreMobiliteFrGlobal());
-            mobInt += safeFloat(res.getMobiliteInternationalGlobal());
-            bat += safeFloat(res.getBatimentParkingGlobal());
-            num += safeFloat(res.getNumeriqueGlobal());
-            immob += safeFloat(res.getAutreImmobilisationGlobal());
-            achat += safeFloat(res.getAchatGlobal());
-            dechet += safeFloat(res.getDechetGlobal());
-            global += safeFloat(res.getBilanCarboneTotalGlobal());
-            if (res.getEffectifTotal() != null) effectif += res.getEffectifTotal();
+            try (var diagnostic = new DiagnosticCalculEGES(total)) {
+                DiagnosticCalculEGES.poste("Consolidation — " + entite.getNom());
+                fug += safeFloat(res.getEmissionFugitivesGlobal());
+                nrj += safeFloat(res.getEnergieGlobal());
+                dom += safeFloat(res.getMobiliteDomicileTravailGlobal());
+                mobFr += safeFloat(res.getAutreMobiliteFrGlobal());
+                mobInt += safeFloat(res.getMobiliteInternationalGlobal());
+                bat += safeFloat(res.getBatimentParkingGlobal());
+                num += safeFloat(res.getNumeriqueGlobal());
+                immob += safeFloat(res.getAutreImmobilisationGlobal());
+                achat += safeFloat(res.getAchatGlobal());
+                dechet += safeFloat(res.getDechetGlobal());
+                global += safeFloat(res.getBilanCarboneTotalGlobal());
+                if (res.getEffectifTotal() != null) effectif += res.getEffectifTotal();
+            }
+        }
+
+        try (var diagnostic = new DiagnosticCalculEGES(total)) {
+            DiagnosticCalculEGES.poste("Consolidation");
+            fug = safeFloat(fug); nrj = safeFloat(nrj); dom = safeFloat(dom);
+            mobFr = safeFloat(mobFr); mobInt = safeFloat(mobInt); bat = safeFloat(bat);
+            num = safeFloat(num); immob = safeFloat(immob); achat = safeFloat(achat);
+            dechet = safeFloat(dechet); global = safeFloat(global);
         }
 
         total.setEmissionFugitivesGlobal(fug);
@@ -474,6 +577,50 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         total.setDechetParUsager(calculerParUsager(dechet, effectif));
         total.setBilanCarboneTotalParUsager(calculerParUsager(global, effectif));
 
+        var resultats = consolide.getEntites().stream().map(tcucl.back_tcucl.dto.SyntheseConsolideeDto.EntiteSyntheseItemDto::getSynthese).toList();
+        if (resultats.stream().anyMatch(SyntheseEGESResultatDto::isBilanHistorique)) {
+            total.setBilanHistorique(true);
+            var notes = resultats.stream().map(SyntheseEGESResultatDto::getNoteReconciliationScopes)
+                    .filter(java.util.Objects::nonNull).toList();
+            if (!notes.isEmpty()) total.setNoteReconciliationScopes(notes.size()+" bilan(s) historique(s) réconcilié(s). Voir les décisions par établissement.");
+            if (!"CONSOLIDE_MIXTE".equals(total.getSourceBilan())) {
+                total.setEmissionDirecteCombustion(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionDirecteCombustion));
+                total.setEmissionDirecteMoteurThermique(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionDirecteMoteurThermique));
+                total.setEmissionDirecteHorsEnergie(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionDirecteHorsEnergie));
+                total.setEmissionDirecteFugitives(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionDirecteFugitives));
+                total.setEmissionBiomasse(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionBiomasse));
+                total.setEmissionIndirecteConsoElec(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionIndirecteConsoElec));
+                total.setEmissionIndirecteConsoVapeurChaleurFroid(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionIndirecteConsoVapeurChaleurFroid));
+                total.setEmissionNonIncluseDansDirectOuIndirecte(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionNonIncluseDansDirectOuIndirecte));
+                total.setAchatProduitOuService(sommeHistorique(resultats, SyntheseEGESResultatDto::getAchatProduitOuService));
+                total.setImmobilisationBien(sommeHistorique(resultats, SyntheseEGESResultatDto::getImmobilisationBien));
+                total.setDechet(sommeHistorique(resultats, SyntheseEGESResultatDto::getDechet));
+                total.setTransportMarchandiseAmont(sommeHistorique(resultats, SyntheseEGESResultatDto::getTransportMarchandiseAmont));
+                total.setDeplacementProfessionnel(sommeHistorique(resultats, SyntheseEGESResultatDto::getDeplacementProfessionnel));
+                total.setLeasingAmont(sommeHistorique(resultats, SyntheseEGESResultatDto::getLeasingAmont));
+                total.setInvestissement(sommeHistorique(resultats, SyntheseEGESResultatDto::getInvestissement));
+                total.setTransportVisiteursClients(sommeHistorique(resultats, SyntheseEGESResultatDto::getTransportVisiteursClients));
+                total.setTransportMarchandiseAval(sommeHistorique(resultats, SyntheseEGESResultatDto::getTransportMarchandiseAval));
+                total.setUtilisationProduitVendu(sommeHistorique(resultats, SyntheseEGESResultatDto::getUtilisationProduitVendu));
+                total.setFinVieProduitVendu(sommeHistorique(resultats, SyntheseEGESResultatDto::getFinVieProduitVendu));
+                total.setFranchiseAval(sommeHistorique(resultats, SyntheseEGESResultatDto::getFranchiseAval));
+                total.setLeasingAval(sommeHistorique(resultats, SyntheseEGESResultatDto::getLeasingAval));
+                total.setDeplacementDomicileTravail(sommeHistorique(resultats, SyntheseEGESResultatDto::getDeplacementDomicileTravail));
+                total.setAutreEmissionIndirecte(sommeHistorique(resultats, SyntheseEGESResultatDto::getAutreEmissionIndirecte));
+                total.setBilanCarboneTotalScope(sommeHistorique(resultats, SyntheseEGESResultatDto::getBilanCarboneTotalScope));
+                total.setEmissionEvitee(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionEvitee));
+            }
+            boolean surfacesCompletes = resultats.stream().allMatch(r -> r.getSurfaceTotaleBatiments() != null && r.getSurfaceTotaleBatiments() > 0);
+            if (surfacesCompletes) {
+                float surface = sommeHistorique(resultats,SyntheseEGESResultatDto::getSurfaceTotaleBatiments);
+                total.setSurfaceTotaleBatiments(surface);
+                total.setBilanCarboneTotalParM2(global * 1000f / surface);
+                total.setConsoEnergieFinaleParM2(moyenneSurfacique(resultats,SyntheseEGESResultatDto::getConsoEnergieFinaleParM2,surface));
+                total.setConsoEnergiePrimaireParM2(moyenneSurfacique(resultats,SyntheseEGESResultatDto::getConsoEnergiePrimaireParM2,surface));
+                total.setIntensiteCarboneParM2(moyenneSurfacique(resultats,SyntheseEGESResultatDto::getIntensiteCarboneParM2,surface));
+            } else if("CONSOLIDE_MIXTE".equals(total.getSourceBilan())) total.ajouterLimiteBilan("Consolidation : surfaces incomplètes, ratios par m² indisponibles.");
+            else total.ajouterAvertissementCalcul("Consolidation : surfaces incomplètes, ratios par m² indisponibles.");
+        }
         consolide.setNombreEntites(consolide.getEntites().size());
         consolide.setEffectifTotalConsolide(effectif);
         consolide.setBilanCarboneTotalConsolide(global);
@@ -481,4 +628,16 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         return consolide;
     }
 
+    // Une valeur absente ne devient pas un zéro. Les sous-totaux connus restent affichables.
+    private static Float sommeHistorique(java.util.List<SyntheseEGESResultatDto> resultats,
+            java.util.function.Function<SyntheseEGESResultatDto,Float> champ) {
+        if (resultats.stream().noneMatch(r -> champ.apply(r) != null)) return null;
+        return (float) resultats.stream().map(champ).filter(java.util.Objects::nonNull).mapToDouble(Float::doubleValue).sum();
+    }
+
+    private static Float moyenneSurfacique(java.util.List<SyntheseEGESResultatDto> resultats,
+            java.util.function.Function<SyntheseEGESResultatDto,Float> champ,float surface) {
+        if (resultats.stream().anyMatch(r -> champ.apply(r) == null)) return null;
+        return (float)(resultats.stream().mapToDouble(r -> (double) champ.apply(r) * r.getSurfaceTotaleBatiments()).sum() / surface);
+    }
 }

@@ -55,6 +55,8 @@ public class VoyageDto {
         return prosAvion;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setProsAvion(Integer prosAvion) {
         this.prosAvion = prosAvion;
     }
@@ -62,6 +64,8 @@ public class VoyageDto {
     public Integer getProsTrain() {
         return prosTrain;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setProsTrain(Integer prosTrain) {
         this.prosTrain = prosTrain;
@@ -71,6 +75,8 @@ public class VoyageDto {
         return stagesEtudiantsAvion;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setStagesEtudiantsAvion(Integer stagesEtudiantsAvion) {
         this.stagesEtudiantsAvion = stagesEtudiantsAvion;
     }
@@ -78,6 +84,8 @@ public class VoyageDto {
     public Integer getStagesEtudiantsTrain() {
         return stagesEtudiantsTrain;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setStagesEtudiantsTrain(Integer stagesEtudiantsTrain) {
         this.stagesEtudiantsTrain = stagesEtudiantsTrain;
@@ -87,6 +95,8 @@ public class VoyageDto {
         return semestresEtudiantsAvion;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSemestresEtudiantsAvion(Integer semestresEtudiantsAvion) {
         this.semestresEtudiantsAvion = semestresEtudiantsAvion;
     }
@@ -94,6 +104,8 @@ public class VoyageDto {
     public Integer getSemestresEtudiantsTrain() {
         return semestresEtudiantsTrain;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setSemestresEtudiantsTrain(Integer semestresEtudiantsTrain) {
         this.semestresEtudiantsTrain = semestresEtudiantsTrain;
@@ -103,6 +115,8 @@ public class VoyageDto {
         return formationContinueAvion;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setFormationContinueAvion(Integer formationContinueAvion) {
         this.formationContinueAvion = formationContinueAvion;
     }
@@ -110,6 +124,8 @@ public class VoyageDto {
     public Integer getFormationContinueTrain() {
         return formationContinueTrain;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setFormationContinueTrain(Integer formationContinueTrain) {
         this.formationContinueTrain = formationContinueTrain;

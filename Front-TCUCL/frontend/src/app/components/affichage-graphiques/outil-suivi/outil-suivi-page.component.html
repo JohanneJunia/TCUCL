@@ -43,12 +43,15 @@
     <!-- Container Onglet Trajectoire -->
     <ng-container *ngIf="activeTab === 'trajectoire'">
     
-    <div *ngIf="warnings.length || hasIssues" class="alert info">
-      <div *ngFor="let w of warnings">{{ w }}</div>
-      <div *ngFor="let item of getIssuesList()" style="margin-top: 4px;">
-        <strong>Année {{ item.year }} :</strong> {{ item.issues.join(' ; ') }}
-      </div>
-    </div>
+    <details *ngIf="warnings.length || hasIssues" class="alert info">
+      <summary><strong>Diagnostics du suivi</strong> — {{ warnings.length }} message(s), {{ getIssuesList().length - nbSansDonnees }} année(s) à examiner, {{ nbSansDonnees }} sans données</summary>
+      <p *ngIf="referenceSuggeree != null">Année de référence proposée : <strong>{{referenceSuggeree}}</strong>. La trajectoire enregistrée reste inchangée ; vous pouvez adapter sa référence dans Trajectoire carbone.</p>
+      <ul><li *ngFor="let w of warnings">{{w}}</li></ul>
+      <details *ngFor="let item of getIssuesList()">
+        <summary>Année {{item.year}} — {{etatAnnee(item.year)}}</summary>
+        <ul><li *ngFor="let issue of item.issues">{{issue}}</li></ul>
+      </details>
+    </details>
 
     <!-- ============================ -->
     <!-- Graphique 1: Évolution usager -->
@@ -269,7 +272,7 @@
             </ng-container>
 
             <!-- Ligne horizontale au niveau de l'année de référence (base) -->
-            <line [attr.x1]="margin" [attr.y1]="getGlobalY(globalRef)" [attr.x2]="svgWidth - margin" [attr.y2]="getGlobalY(globalRef)" stroke="#999" stroke-dasharray="4 4"></line>
+            <line *ngIf="isValidGlobal(globalTotals[0])" [attr.x1]="margin" [attr.y1]="getGlobalY(globalRef)" [attr.x2]="svgWidth - margin" [attr.y2]="getGlobalY(globalRef)" stroke="#999" stroke-dasharray="4 4"></line>
 
             <!-- Axe -->
             <line [attr.x1]="margin" y1="250" [attr.x2]="svgWidth - margin" y2="250" stroke="#ccc"></line>
@@ -406,9 +409,9 @@
           <div class="year-select-dropdown" *ngIf="compareMenuOpen" (click)="$event.stopPropagation()">
             <ng-container *ngFor="let y of years">
               <label class="year-checkbox-label" [ngClass]="{ 'selected': isYearSelected(y) }">
-                <input type="checkbox" [checked]="isYearSelected(y)" (change)="toggleCompareYear(y)" />
+                <input type="checkbox" [checked]="isYearSelected(y)" [disabled]="!anneeComparable(y)" (change)="toggleCompareYear(y)" />
                 <span class="year-checkbox-indicator" [style.background-color]="getYearColor(y)"></span>
-                <span>Année {{ y }}</span>
+                <span>Année {{ y }}{{ anneeComparable(y) ? "" : " — données indisponibles" }}</span>
               </label>
             </ng-container>
           </div>
@@ -440,6 +443,8 @@
       </div>
 
     <div class="legend">
+      <span *ngIf="compareYears.length===0">Aucune année comparable.</span>
+      <span *ngIf="compareYears.length===1">Une seule année disponible pour la comparaison.</span>
       <span class="legend-item" *ngFor="let y of compareYears">
         <span class="legend-color realise" [style.background-color]="getYearColor(y)"></span>
         Année {{ y }}
@@ -508,7 +513,7 @@
                     font-size="11"
                     [attr.fill]="getYearColor(year)"
                     dominant-baseline="middle">
-                {{ (postesRealiseParAn[year][posteIdx] && postesRealiseParAn[year][posteIdx] > 0) ? postesRealiseParAn[year][posteIdx] : '-' }}
+                {{ postesRealiseParAn[year][posteIdx] != null ? postesRealiseParAn[year][posteIdx] : '-' }}
               </text>
             </ng-container>
 
@@ -535,7 +540,7 @@
       <div class="chart-tooltip__row">Objectif&nbsp;: <strong>{{ getTooltipObjectif() }}</strong></div>
       <div class="chart-tooltip__row">Réalisé&nbsp;: <strong>{{ getTooltipRealise() }}</strong></div>
       <div *ngIf="getYearIssue(getTooltipYear())" class="chart-tooltip__row" style="color: #e67e22; font-style: italic; margin-top: 4px;">
-        ⚠️ {{ getYearIssue(getTooltipYear()) }}
+        ⚠️ {{ issuesByYear[getTooltipYear()]?.length || 0 }} diagnostic(s) — voir les diagnostics du suivi
       </div>
     </div>
 
@@ -549,6 +554,7 @@
     <!-- Carte Indicateurs au m² et par usager -->
     <div class="card" style="margin-top:16px;" *ngIf="years && years.length > 0">
       <h3>Indicateurs d'intensité et surface par année</h3>
+      <p *ngFor="let entry of provenanceIndicateurs | keyvalue">{{entry.key}} : {{entry.value}}</p>
       <div style="font-size:12px; color:#666; margin-bottom:12px;">Surface des bâtiments déclarés et ratios d'intensité carbone / énergie</div>
       <div style="overflow-x: auto;">
         <table class="indicator-table" style="width: 100%; font-size: 13px;">
@@ -584,6 +590,8 @@
   <!-- Container Onglet Synthèse EGES -->
   <ng-container *ngIf="activeTab === 'synthese'">
     <div class="synthese-content">
+      <app-avertissements-calcul [messages]="avertissementsCalcul" [source]="sourceBilan" [dateValidation]="dateValidation" [limites]="limitesBilan"></app-avertissements-calcul>
+      <details *ngIf="lastSyntheseResult?.noteReconciliationScopes as note"><summary>Motif de réconciliation</summary><p>{{note}}</p></details>
       <div class="filters" style="margin-bottom: 20px; flex-wrap: wrap;">
         <label for="syntheseYear">Année : </label>
         <select id="syntheseYear" [(ngModel)]="selectedSyntheseYear" (ngModelChange)="onSyntheseYearChange($event)" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
@@ -604,9 +612,9 @@
             class="btn"
             style="background: #1f7bb6;"
             (click)="exportSyntheseBegesPdf()"
-            [disabled]="exportingBegesPdf || !selectedSyntheseYear"
-            title="Télécharger le Bilan BEGES au format PDF">
-            {{ exportingBegesPdf ? 'Export PDF...' : 'Exporter PDF (BEGES)' }}
+            [disabled]="exportingBegesPdf || !selectedSyntheseYear || !lastSyntheseResult || avertissementsCalcul.length > 0"
+            [title]="bilanMixte ? 'Rapport indicatif, scopes historiques distincts' : 'Télécharger le Bilan BEGES au format PDF'">
+            {{ exportingBegesPdf ? 'Export PDF...' : (bilanMixte ? 'Exporter PDF (rapport réconcilié)' : 'Exporter PDF (BEGES)') }}
           </button>
         </div>
       </div>
@@ -617,6 +625,7 @@
 
 
 
+      <ng-container *ngIf="lastSyntheseResult">
       <h2 class="table-title">{{ syntheseTitle }}</h2>
       <table class="indicator-table">
         <thead>
@@ -631,14 +640,19 @@
             <td>{{ s.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ libelleTotal(sourceBilan,avertissementsCalcul) }}</td>
             <td>{{ total }}</td>
           </tr>
         </tbody>
       </table>
 
-      <h2 class="table-title" style="margin-top: 32px;">BILAN PAR SCOPE / POSTES</h2>
-      <table class="indicator-table">
+      <h2 class="table-title" style="margin-top: 32px;">{{ bilanMixte ? (scopesAjustes ? "SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)" : "SCOPES HISTORIQUES DE RÉFÉRENCE") : "BILAN PAR SCOPE / POSTES" }}</h2>
+      <p *ngIf="bilanMixte">Ventilation historique distincte du bilan réglementaire. Seuls les ajustements justifiés sont appliqués. Le symbole — indique une donnée indisponible, et non zéro.</p>
+      <p *ngIf="ecartScopesReference !== null">Écart résiduel entre secteurs et ventilation affichée : <strong>{{ecartScopesReference | number:'1.0-3'}} tCO₂e</strong>.</p>
+      <p *ngIf="scopesAjustes">Déchets avant ajustement : {{ referenceHistorique?.dechet | number:'1.0-3' }} tCO₂e. Les autres postes restent historiques.</p>
+      <details *ngIf="referenceHistorique?.avertissementsCalcul?.length"><summary>Limites de la référence historique</summary><ul><li *ngFor="let a of referenceHistorique?.avertissementsCalcul">{{a}}</li></ul></details>
+      <p *ngIf="bilanMixte && !scopeReference">Aucune ventilation historique disponible pour ce périmètre.</p>
+      <table *ngIf="!bilanMixte || scopeReference" class="indicator-table">
         <thead>
           <tr>
             <th></th>
@@ -648,16 +662,18 @@
         <tbody>
           <tr *ngFor="let sc of scopes">
             <td>{{ sc.label }}</td>
-            <td>{{ sc.value }}</td>
+            <td>{{ sc.value === null ? '—' : sc.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
-            <td>{{ scopesTotal }}</td>
+            <td>{{ bilanMixte ? (scopesAjustes ? "Total des scopes historiques ajustés (indicatif)" : "Total des scopes historiques (référence)") : (avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total") }}</td>
+            <td>{{ scopesTotal === null ? '—' : scopesTotal }}</td>
           </tr>
         </tbody>
       </table>
 
       <h2 class="table-title" style="margin-top: 32px;">INDICATEURS DE SURFACE ET INTENSITÉ</h2>
+      <p *ngIf="bilanMixte && surfaceTotaleBatiments != null">Surface historique ; ratio carbone calculé sur le total réconcilié. Ratios énergétiques historiques si disponibles.</p>
+      <p *ngIf="bilanMixte && surfaceTotaleBatiments == null && referenceHistorique?.surfaceTotaleBatiments != null">Surface historique de référence : {{referenceHistorique?.surfaceTotaleBatiments | number:'1.0-2'}} m² (périmètre actif non confirmé).</p>
       <table class="indicator-table">
         <thead>
           <tr>
@@ -699,6 +715,7 @@
           </tr>
         </tbody>
       </table>
+      </ng-container>
     </div>
   </ng-container>
 

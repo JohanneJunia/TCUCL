@@ -25,6 +25,7 @@
           <td>
             <input
               type="number"
+              step="any"
               class="value-input"
               (ngModelChange)="item.quantiteTonne = $event ?? 0" [ngModel]="item.quantiteTonne"
               min="0"

@@ -72,10 +72,17 @@ public class NumeriqueOngletServiceImpl implements NumeriqueOngletService {
                                 ? equipement.getEmissionsReellesParProduitKgCO2e() : 0f;
                     } else if (equipement.getEquipement() != null) {
                         try {
-                            facteurEmission = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                                    FacteurEmissionParametre.NUMERIQUE,
-                                    equipement.getEquipement().getLibelle()
-                            ).getFacteurEmission();
+                            var type=equipement.getEquipement();
+                            // Les deux catégories récupérées ont des unités distinctes ; ne pas confondre euros et produits.
+                            String unite=switch(type){
+                                case TELEVISION_GRANDE_55_POUCES -> "kgCO2e/produit";
+                                case AUTRE_NUMERIQUE_EN_EUROS -> "kgCO2e/€";
+                                default -> null;
+                            };
+                            facteurEmission=(unite==null?facteurEmissionService.findByCategorieAndType(anneeBilan,
+                                FacteurEmissionParametre.NUMERIQUE,type.getLibelle()):
+                                facteurEmissionService.findByCategorieAndTypeAndUnite(anneeBilan,FacteurEmissionParametre.NUMERIQUE,
+                                      type.getLibelle(),unite)).getFacteurEmission();
                         } catch (Exception e) {
                             facteurEmission = 0f;
                         }
@@ -86,7 +93,7 @@ public class NumeriqueOngletServiceImpl implements NumeriqueOngletService {
                     }
 
                     if (equipement.getDureeAmortissement() > 0) {
-                        egesEquipement = facteurEmission * equipement.getNombre() / (equipement.getDureeAmortissement() * 1000f);
+                        egesEquipement = (float)(facteurEmission * equipement.getNombre() / (equipement.getDureeAmortissement() * 1000d));
                     }
                 }
 

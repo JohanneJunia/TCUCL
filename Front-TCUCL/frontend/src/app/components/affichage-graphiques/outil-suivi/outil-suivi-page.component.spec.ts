@@ -97,6 +97,105 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
       expect(fixture.nativeElement.textContent).toContain('Etablissement A');
     });
 
+    it('affiche les scopes historiques sans confondre zéro et valeur absente', () => {
+      synthese.getSynthese.and.returnValue(of({
+        ...reponseSynthese,
+        bilanHistorique: true,
+        bilanCarboneTotalGlobal: 3384.48,
+        bilanCarboneTotalScope: 2669.48,
+        emissionDirecteCombustion: 0,
+        emissionIndirecteConsoElec: 82.33,
+        emissionDirecteHorsEnergie: null,
+        surfaceTotaleBatiments: 9772,
+        consoEnergieFinaleParM2: 503.99,
+        avertissementsCalcul: ['Écart de 715 tCO₂e']
+      }));
+      component.activeTab = 'synthese';
+      component.fetchSynthese();
+      fixture.detectChanges();
+      expect(component.scopes[0].value).toBe(0);
+      expect(component.scopes[2].value).toBeNull();
+      expect(component.scopes[5].value).toBe(82.33);
+      expect(component.scopesTotal).toBe(2669.48);
+      expect(component.surfaceTotaleBatiments).toBe(9772);
+      const tables = fixture.nativeElement.querySelectorAll('.indicator-table');
+      expect(tables[1].textContent).toContain('—');
+      expect(tables[1].textContent).toContain('2669.48');
+      expect(fixture.nativeElement.querySelector('button[title="Télécharger le Bilan BEGES au format PDF"]').disabled).toBeTrue();
+    });
+
+    it('sépare le total réconcilié de la ventilation historique', () => {
+      synthese.getSynthese.and.returnValue(of({
+        ...reponseSynthese,
+        sourceBilan: 'RECONCILIE',
+        bilanHistorique: true,
+        bilanCarboneTotalGlobal: 3386.9836,
+        bilanCarboneTotalScope: null,
+        calculComplet: true,
+        referenceHistorique: {
+          ...reponseSynthese,
+          bilanHistorique: true,
+          bilanCarboneTotalScope: 2669.4836,
+          emissionDirecteCombustion: 0,
+          emissionDirecteHorsEnergie: null,
+          dechet: 24.607517
+        },
+        limitesBilan: ['Scopes distincts du bilan actif']
+      }));
+      component.activeTab = 'synthese';
+      component.fetchSynthese();
+      fixture.detectChanges();
+      expect(component.total).toBe(3386.9836);
+      expect(component.scopesTotal).toBe(2669.4836);
+      expect(component.ecartScopesReference).toBeCloseTo(717.5, 3);
+      expect(component.scopes[0].value).toBe(0);
+      expect(component.scopes[2].value).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Total carbone réconcilié');
+      expect(fixture.nativeElement.textContent).toContain('SCOPES HISTORIQUES DE RÉFÉRENCE');
+      expect(fixture.nativeElement.textContent).not.toContain('Bilan incomplet — résultats provisoires');
+    });
+
+    it('affiche une ventilation indicative ajustée et conserve la valeur historique', () => {
+      synthese.getSynthese.and.returnValue(of({
+        ...reponseSynthese,
+        sourceBilan: 'RECONCILIE',
+        bilanHistorique: true,
+        bilanCarboneTotalGlobal: 3386.9836,
+        totalScopeAjuste: 3386.9836,
+        dechetScopeAjuste: 27.107517,
+        surfaceTotaleBatiments: 9772,
+        bilanCarboneTotalParM2: 346.60,
+        referenceHistorique: {
+          ...reponseSynthese,
+          bilanHistorique: true,
+          bilanCarboneTotalScope: 3384.4836,
+          dechet: 24.607517
+        }
+      }));
+      component.activeTab = 'synthese';
+      component.fetchSynthese();
+      fixture.detectChanges();
+      expect(component.scopesAjustes).toBeTrue();
+      expect(component.ecartScopesReference).toBeCloseTo(0, 3);
+      expect(component.scopes.find(s => s.label === 'Déchets')?.value).toBe(27.107517);
+      expect(component.referenceHistorique?.dechet).toBe(24.607517);
+      expect(component.surfaceTotaleBatiments).toBe(9772);
+      expect(fixture.nativeElement.textContent).toContain('SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)');
+    });
+
+    it('sélectionne uniquement les années comparables au chargement', () => {
+      suivi.loadAll.and.returnValue(of({
+        real:{years:[2019,2025,2030],objectif:[null,null,null],realise:[null,750.83,null],
+          postes:['Énergie'],postesObjectifParAn:{},postesRealiseParAn:{2019:[null],2025:[94],2030:[null]},
+          indicateursParAn:{},globalTotals:[null,3386.98,null]},
+        mock:null,etatsParAn:{2019:'SANS_DONNEES',2025:'EXPLOITABLE',2030:'SANS_DONNEES'}
+      }));
+      (component as any).loadAllFromService();
+      expect(component.compareYears).toEqual([2025]);
+      component.toggleCompareYear(2030);
+      expect(component.compareYears).toEqual([2025]);
+    });
+
     it('l’onglet Synthèse reste sur son établissement', () => {
       component.activeTab = 'synthese';
       fixture.detectChanges();

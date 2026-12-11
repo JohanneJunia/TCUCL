@@ -46,12 +46,16 @@ public class Voyage {
     }
 
     @AssertTrue(message = "Les champs train ne doivent pas être remplis pour ce pays.")
-    public Boolean assertTrainExistForThisDestination() {
-        if (!EnumMobInternationale_Pays.fromCode(this.valeurEnumMobInternationale_Pays).getIsAccessibleEnTrain()) {
-            return prosTrain == 0 && stagesEtudiantsTrain == 0 && semestresEtudiantsTrain == 0 && formationContinueTrain == 0; // ajouter la valeur de la nouvelle colonne pour le train
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTrainExistForThisDestination() {
+        if (valeurEnumMobInternationale_Pays == null) return false;
+        if (!Boolean.TRUE.equals(getPays().getIsAccessibleEnTrain())) {
+            return vide(prosTrain) && vide(stagesEtudiantsTrain) && vide(semestresEtudiantsTrain) && vide(formationContinueTrain); // ajouter la valeur de la nouvelle colonne pour le train
         }
         return true;
     }
+
+    private static boolean vide(Integer nombre) { return nombre == null || nombre == 0; }
 
     public void setId(Long id) {
         this.id = id;

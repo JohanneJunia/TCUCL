@@ -12,6 +12,7 @@ registerLocaleData(localeFr);
 interface Cellule { adresse: string; valeur: number | boolean | string; formule: boolean }
 interface Bilan {
   annee: number; salaries: number; etudiants: number; nomSource: string; total: number;
+  details?: { valeurs: Record<string, number> };
   secteurs: Record<string, number>; avertissements: string[]; erreurs: string[];
   postes: { nom: string; cellules: Cellule[] }[];
 }
@@ -20,11 +21,46 @@ interface EtatChamp {
   modification: { source: string; avant: number | null; apres: number | null };
   actuelle: number | null; conflit: boolean; motif: string | null;
 }
+interface LigneHistorique { poste: string; source: string; description: string; valeurs?: unknown[]; listeOccupee: boolean; statut?: string; existants?: string | null; motif?: string | null; differences?: {champ: string; actuelle: unknown; proposee: unknown}[] }
+interface EtatLigne { modification: { source: string }; conflit: boolean; motif: string | null }
 interface ApercuSuppression {
   annee: number; etablissement: string; revision: string;
-  journalDisponible: boolean; champs: EtatChamp[];
+  journalDisponible: boolean; champs: EtatChamp[]; lignes: EtatLigne[];
 }
-interface Apercu { champs: Champ[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan }
+interface SyntheseHistorique { bilanCarboneTotalGlobal: number | null; avertissementsCalcul: string[] }
+interface FacteurArchive { annee: number; categorie: string; type: string; unite: string; valeur: number; source: string }
+interface PropositionFacteur { id: string; demande: {annee: number; categorie: string; type: string; unite: string | null}; facteur: FacteurArchive | null; constat: string }
+interface ChoixSecteur {id: string; secteur: string; historique: number | null; recalcule: number | null; eligible: boolean; constat: string}
+interface DecisionBilan {secteurs: {id: string; secteur: string; historique: number; retenue: number; recalcule: boolean}[]; effectif: number; auteur: string; date: string; motif: string}
+interface ApercuComplement {revision: string; empreinte: string; groupes: {id: string; champs: Champ[]}[]; lignes: LigneHistorique[]; nomsManquants: string[]; avertissements: string[]}
+interface ComparaisonSynthese {
+  annee: number; revision: string; source: 'ARCHIVE' | 'RECALCUL' | 'RECONCILIE'; archive: SyntheseHistorique; recalcul: SyntheseHistorique;
+  rapport: { secteurs: {secteur: string; historique: number | null; recalcule: number | null; ecart: number | null; constat: string}[];
+    anomaliesExcel: string[]; donneesNonTransferees: string[]; blocages: string[]; activationPossible: boolean; contributions?: {secteur: string; source: string; constat: string; variation: number}[]; ecartsExpliques?: {secteur: string; variationExpliquee: number; residuel: number; expliqueNumeriquement: boolean}[] };
+  facteurs: PropositionFacteur[];
+  choixSecteurs?: ChoixSecteur[];
+  empreinteSecteurs?: string;
+  reconciliationBilan?: DecisionBilan | null;
+  facteursValides: {facteur: FacteurArchive; auteur: string; date: string; motif: string}[];
+}
+type PosteScope = 'FUGITIVES' | 'DOMICILE_TRAVAIL' | 'DECHETS' | 'ACHATS' | 'IMMOBILISATIONS' | 'DEPLACEMENTS_PROFESSIONNELS' | 'AUTRES_EMISSIONS_INDIRECTES';
+interface AffectationScope { secteur: string; poste: PosteScope; libelle: string; scope: number; avant: number | null;
+  apres: number | null; delta: number; justification: string }
+interface HypotheseScope { id: string; type: string; affectations: AffectationScope[]; variation: number;
+  totalApres: number; ecartRestant: number; justification: string }
+interface DecisionScope {
+  action: 'VALIDER' | 'ANNULER' | 'REFUSER'; poste: PosteScope | null; montant: number; posteAvant: number | null; posteApres: number | null;
+  totalAvant: number | null; totalApres: number | null; motif: string; auteur: string; date: string;
+  hypotheseId?: string | null; affectations?: AffectationScope[] | null;
+}
+interface ApercuReconciliation {
+  annee: number; revision: string; source: 'ARCHIVE' | 'RECALCUL' | 'RECONCILIE';
+  proposition: { totalSecteurs: number; totalScopes: number | null; ecart: number | null;
+    hypotheses: HypotheseScope[]; diagnostics: {secteur: string; montant: number; constat: string}[];
+    limiteAtteinte: boolean; eligible: boolean; message: string };
+  journal: DecisionScope[]; active: DecisionScope | null;
+}
+interface Apercu { anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
 @Component({
   selector: 'app-import-historique', standalone: true, imports: [CommonModule, FormsModule],
@@ -35,12 +71,250 @@ export class ImportHistoriqueComponent implements OnInit {
   @Input() entiteId = 0;
   @Input() superAdmin = false;
   @Output() bilanModifie = new EventEmitter<void>();
+  comparaison?: ComparaisonSynthese;
+  facteursSelectionnes = new Set<string>();
+  motifFacteurs = '';
+  confirmerValeursFacteurs = false;
+  selectionFacteur(id: string, checked: boolean) {
+    if (checked) this.facteursSelectionnes.add(id); else this.facteursSelectionnes.delete(id);
+  }
+  validerFacteurs() {
+    const c=this.comparaison, cible=this.cibleRecalcul;
+    if(this.occupe || !c || !cible || cible.entiteId!==this.entiteId || cible.annee!==c.annee ||
+       !this.facteursSelectionnes.size || !this.motifFacteurs.trim() || !this.confirmerValeursFacteurs)return;
+    this.occupe=true;this.erreurRecalcul='';
+    this.http.post<ComparaisonSynthese>(ApiEndpoints.historiques(cible.entiteId)+'/'+cible.annee+'/facteurs-recalcul',
+      {revision:c.revision,ids:[...this.facteursSelectionnes],motif:this.motifFacteurs.trim(),confirmer:true},
+      {headers:this.headers}).pipe(finalize(()=>this.occupe=false)).subscribe({
+        next:r=>{this.comparaison=r;this.resetComplement();this.resetBilan();this.afficherComplement=false;this.facteursSelectionnes.clear();this.motifFacteurs='';this.confirmerValeursFacteurs=false;this.bilanModifie.emit();},
+        error:e=>{this.erreurRecalcul=this.texteErreurSuppression(e);this.comparaison=undefined;}
+      });
+  }
+  complement?: ApercuComplement;
+  afficherComplement = false;
+  nomsComplement: Record<string,string> = {};
+  groupesComplement = new Set<string>();
+  listesComplement = new Set<string>();
+  secteursChoisis = new Set<string>();
+  motifComplement = '';
+  motifBilan = '';
+  confirmationComplement = false;
+  confirmationBilan = false;
+
+  selection(set: Set<string>, id: string, checked: boolean) {
+    if (checked) set.add(id); else set.delete(id);
+  }
+  get categoriesComplement(): string[] {
+    return [...new Set(this.complement?.lignes.map(l=>l.poste) ?? [])];
+  }
+  lignesComplement(categorie: string): LigneHistorique[] {
+    return this.complement?.lignes.filter(l=>l.poste===categorie) ?? [];
+  }
+  listeBloquee(categorie: string): boolean {
+    const lignes=this.lignesComplement(categorie);
+    return this.rapprochement(categorie)?lignes.every(l=>l.listeOccupee):lignes.some(l=>l.listeOccupee);
+  }
+  rapprochement(categorie: string): boolean {
+    return ['AUTO','FUGITIVES','NUMERIQUE','ENTRETIENS','VOYAGES','BATIMENTS','PARKINGS','MOBILIER'].includes(categorie);
+  }
+  statutLigne(l: LigneHistorique): string {
+    if(l.statut==='DEJA_PRESENT')return 'Déjà présent — conservé';
+    if(l.statut==='CONFLIT')return l.motif ?? 'Identité existante / ambiguë — vérifier le formulaire';
+    return l.listeOccupee?'Bloqué':'À ajouter';
+  }
+  valeurComparaison(v: unknown): string {
+    return v==null?'—':typeof v==='number'?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:6}).format(v):typeof v==='boolean'?(v?'Oui':'Non'):String(v);
+  }
+  libelleDifference(champ: string): string {return champ.replace(/_/g,' ');}
+  get diagnosticsComplement(): {titre: string; messages: string[]}[] {
+    const groupes=new Map<string,string[]>();
+    for(const m of this.complement?.avertissements ?? []){
+      const titre=m.includes('erreur Excel')?'Erreurs Excel':m.includes('non transfér')||m.includes('non import')||m.includes('conservée dans le classeur')?'Données à compléter ou non transférées':'Informations et vérifications';
+      if(!groupes.has(titre))groupes.set(titre,[]);
+      groupes.get(titre)!.push(m);
+    }
+    return Array.from(groupes,([titre,messages])=>({titre,messages}));
+  }
+  inventaire(categorie: string): string[] {
+    const contenu=this.lignesComplement(categorie)[0]?.existants;
+    if(!contenu)return [];
+    return contenu.split('\n').map(l=>{
+      try {
+        const e=JSON.parse(l);
+        if(categorie==='AUTO') return 'ID '+e.id+' · '+e.modele_ou_immatriculation+' · '+e.nombre_vehicules_identiques+' véhicule(s) · '+e.nombre_kilometres_par_voiture_moyen+' km/an';
+        if(categorie==='FUGITIVES') return 'ID '+e.id+' · '+e.description_machine+' · '+e.quantite_fluide_kg+' kg · '+(e.taux_de_fuite_connu ? 'taux réel '+e.taux_de_fuite+' %' : 'taux théorique');
+        if(categorie==='PARKINGS') return 'ID '+e.id+' · '+e.nom_ou_adresse+' · '+e.date_construction+' · '+(e.nombrem2 ?? 'surface inconnue')+' · '+(e.emissions_ges_reelles ?? '—')+' tCO₂e/an';
+        if(categorie==='MOBILIER') return 'ID '+e.id+' · type '+e.valeur_enum_mobilier+' · '+e.quantite+' · '+e.date_ajout;
+        if(categorie==='BATIMENTS') return 'ID '+e.id+' · '+e.nom_ou_adresse+' · '+e.date_construction+' · '+e.surface_enm2+' m²';
+        if(categorie==='VOYAGES') {
+          const source=this.lignesComplement(categorie).find(x=>x.valeurs?.[0]===e.valeur_enum_mob_internationale_pays);
+          const pays=source?.description.split(' · ')[0] ?? ('Pays (code '+e.valeur_enum_mob_internationale_pays+')');
+          return 'ID '+e.id+' · '+pays+
+            ' · Pros : '+(e.pros_avion ?? 0)+' avion / '+(e.pros_train ?? 0)+' train'+
+            ' · Stages : '+(e.stages_etudiants_avion ?? 0)+' avion / '+(e.stages_etudiants_train ?? 0)+' train'+
+            ' · Semestres : '+(e.semestres_etudiants_avion ?? 0)+' avion / '+(e.semestres_etudiants_train ?? 0)+' train'+
+            ' · Formation continue : '+(e.formation_continue_avion ?? 0)+' avion / '+(e.formation_continue_train ?? 0)+' train';
+        }
+        const equipements=['Écran','Enceintes','Imprimante jet d’encre','Imprimante laser','Ordinateur fixe','Ordinateur fixe haute performance','Ordinateur portable','Photocopieurs','Smartphone','Tablette','Télévision 30-49 pouces','Télévision 55 pouces','Écran publicitaire','Vidéoprojecteurs','Baie de disques','Modem','Racks','Serveur','Switch/routeur/firewall','Autre numérique en €'];
+        const batiments=['Bureaux','Enseignement','Équipement sportif','Hôpital','Logement collectif','Restauration','Autre','Non applicable'];
+        const travaux=['Voirie','Fondations/infrastructures','Superstructures/maçonnerie','Couverture/étanchéité','Cloisonnement/doublage','Façades/menuiseries','Revêtements sols/murs','Chauffage, ventilation, climatisation','Sanitaires','Électricité','Communication'];
+        return categorie==='NUMERIQUE'
+          ? 'ID '+e.id+' · '+(equipements[e.valeur_enum_equipement] ?? e.valeur_enum_equipement)+' · '+e.nombre+(e.valeur_enum_equipement===19?' €':' unités')+' · '+e.duree_amortissement+' ans'
+          : 'ID '+e.id+' · '+e.nom_adresse+' · '+e.date_travaux+' · '+(batiments[e.valeur_enum_type_batiment] ?? e.valeur_enum_type_batiment)+' · '+(travaux[e.valeur_enum_type_travaux] ?? e.valeur_enum_type_travaux)+' · '+e.surface_concernee+' m² · '+e.duree_amortissement+' ans';
+      }catch{return l;}
+    });
+  }
+  get totalReconciliation(): number | null {
+    const lignes=this.comparaison?.choixSecteurs;
+    if(!lignes?.length)return null;
+    const montants=lignes.map(l=>this.secteursChoisis.has(l.id)?l.recalcule:l.historique);
+    return montants.some(v=>v==null)?null:montants.reduce<number>((a,v)=>a+(v??0),0);
+  }
+  get totalDecision(): number | null {
+    return this.comparaison?.reconciliationBilan?.secteurs.reduce((a,v)=>a+v.retenue,0) ?? null;
+  }
+  private resetComplement() {
+    this.complement=undefined;this.groupesComplement.clear();this.listesComplement.clear();
+    this.confirmationComplement=false;
+  }
+  private resetBilan() {
+    this.secteursChoisis.clear();this.motifBilan='';this.confirmationBilan=false;
+  }
+  ouvrirComplement() {
+    this.afficherComplement=true;this.nomsComplement={};this.motifComplement='';
+    this.chargerComplement();
+  }
+  modifierNom(source: string, nom: string) {
+    this.nomsComplement[source]=nom;
+    this.groupesComplement.clear();this.listesComplement.clear();
+    this.confirmationComplement=false;
+    // L'empreinte ne couvre pas les nouveaux noms tant que l'aperçu n'est pas renouvelé.
+    this.complementSale=true;
+  }
+  complementSale=false;
+  chargerComplement() {
+    const c=this.comparaison, cible=this.cibleRecalcul;
+    if(this.occupe||!c||!cible||cible.entiteId!==this.entiteId||cible.annee!==c.annee)return;
+    this.resetComplement();this.erreurRecalcul='';this.occupe=true;
+    const noms=Object.fromEntries(Object.entries(this.nomsComplement).filter(([_,v])=>v.trim()).map(([k,v])=>[k,v.trim()]));
+    this.http.post<ApercuComplement>(ApiEndpoints.historiques(cible.entiteId)+'/'+cible.annee+'/complement/apercu',noms,{headers:this.headers})
+      .pipe(finalize(()=>this.occupe=false)).subscribe({
+        next:r=>{if(this.cibleRecalcul===cible){this.complement=r;this.complementSale=false;}},
+        error:e=>this.erreurRecalcul=this.texteErreurSuppression(e)
+      });
+  }
+  confirmerComplement() {
+    const c=this.comparaison, a=this.complement, cible=this.cibleRecalcul;
+    if(this.occupe||!c||!a||!cible||cible.entiteId!==this.entiteId||cible.annee!==c.annee||a.revision!==c.revision||
+      this.complementSale||!this.confirmationComplement||!this.motifComplement.trim()||(!this.groupesComplement.size&&!this.listesComplement.size))return;
+    this.occupe=true;this.erreurRecalcul='';
+    const noms=Object.fromEntries(Object.entries(this.nomsComplement).filter(([_,v])=>v.trim()).map(([k,v])=>[k,v.trim()]));
+    this.http.post<ComparaisonSynthese>(ApiEndpoints.historiques(cible.entiteId)+'/'+cible.annee+'/complement/confirmer',
+      {revision:a.revision,empreinte:a.empreinte,groupes:[...this.groupesComplement],listes:[...this.listesComplement],noms,motif:this.motifComplement.trim(),confirmer:true},
+      {headers:this.headers}).pipe(finalize(()=>this.occupe=false)).subscribe({
+        next:r=>{if(this.cibleRecalcul===cible){this.comparaison=r;this.resetComplement();this.resetBilan();this.facteursSelectionnes.clear();
+          this.afficherComplement=false;this.bilanModifie.emit();}},
+        error:e=>{this.erreurRecalcul=this.texteErreurSuppression(e);this.resetComplement();}
+      });
+  }
+  confirmerBilan() {
+    const c=this.comparaison, cible=this.cibleRecalcul;
+    if(this.occupe||!c||!cible||cible.entiteId!==this.entiteId||cible.annee!==c.annee||!c.empreinteSecteurs||
+      !this.confirmationBilan||!this.motifBilan.trim()||!this.secteursChoisis.size||this.secteursChoisis.size>=10)return;
+    this.occupe=true;this.erreurRecalcul='';
+    this.http.post<ComparaisonSynthese>(ApiEndpoints.historiques(cible.entiteId)+'/'+cible.annee+'/reconciliation-bilan',
+      {revision:c.revision,empreinte:c.empreinteSecteurs,secteurs:[...this.secteursChoisis],motif:this.motifBilan.trim(),confirmer:true},
+      {headers:this.headers}).pipe(finalize(()=>this.occupe=false)).subscribe({
+        next:r=>{if(this.cibleRecalcul===cible){this.comparaison=r;this.resetBilan();this.resetComplement();this.afficherComplement=false;
+          this.bilanModifie.emit();}},
+        error:e=>{this.erreurRecalcul=this.texteErreurSuppression(e);this.comparaison=undefined;}
+      });
+  }
+  reconciliation?: ApercuReconciliation;
+  cibleReconciliation?: { entiteId: number; annee: number };
+  erreurReconciliation = '';
+  hypotheseScope = '';
+  motifScope = '';
+  absenceDoubleComptage = false;
+
+  get ecartScopesImport(): number | null {
+    const b = this.apercu?.bilan;
+    const scopes = b?.details?.valeurs?.['bilanCarboneTotalScope'];
+    return b && scopes != null ? b.total - scopes : null;
+  }
+  get optionScope(): HypotheseScope | undefined {
+    return this.reconciliation?.proposition.hypotheses.find(o => o.id === this.hypotheseScope);
+  }
+  libelleScope(poste: PosteScope | null): string {
+    const labels: Record<PosteScope,string> = {
+      FUGITIVES:'Émissions fugitives', DOMICILE_TRAVAIL:'Déplacements domicile-travail', DECHETS:'Déchets',
+      ACHATS:'Achats', IMMOBILISATIONS:'Immobilisations', DEPLACEMENTS_PROFESSIONNELS:'Déplacements professionnels',
+      AUTRES_EMISSIONS_INDIRECTES:'Autres émissions indirectes'
+    };
+    return poste ? labels[poste] : 'Plusieurs postes';
+  }
+  libelleHypothese(h: HypotheseScope): string {
+    return h.affectations.map(a => a.secteur + ' → ' + a.libelle + ' (scope ' + a.scope + ')').join(' ; ');
+  }
+  libelleType(type: string): string {
+    switch(type) {
+      case "OMISSION_FORMULE_VERIFIEE": return "Omission détectée dans les formules du classeur";
+      case 'EXCES_POTENTIEL': return 'Excès / doublon potentiel';
+      case 'TRANSFERT_OU_COMPENSATION': return 'Transfert ou compensation';
+      case 'OMISSIONS_MULTIPLES': return 'Omissions multiples';
+      default: return 'Omission ou écart partiel';
+    }
+  }
+  ouvrirReconciliation(annee: number, dialogue: HTMLDialogElement) {
+    if (this.occupe || !this.entiteId) return;
+    const cible = { entiteId: this.entiteId, annee };
+    this.cibleReconciliation = cible;
+    this.reconciliation = undefined;
+    this.erreurReconciliation = '';
+    this.hypotheseScope = '';
+    this.motifScope = '';
+    this.absenceDoubleComptage = false;
+    dialogue.showModal();
+    this.occupe = true;
+    this.http.get<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/reconciliation-scopes',
+      {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
+        next: r => {
+          if (this.cibleReconciliation === cible && this.entiteId === cible.entiteId) {
+            this.reconciliation = r;
+          }
+        },
+        error: e => this.erreurReconciliation = this.texteErreurSuppression(e)
+      });
+  }
+  confirmerReconciliation(annuler: boolean, dialogue: HTMLDialogElement, refuser = false) {
+    const r = this.reconciliation, cible = this.cibleReconciliation;
+    if (this.occupe || !r || !cible || cible.entiteId !== this.entiteId || cible.annee !== r.annee ||
+        !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active : !!r.active || !this.optionScope || !this.absenceDoubleComptage)) return;
+    this.occupe = true;
+    this.erreurReconciliation = '';
+    this.http.post<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/reconciliation-scopes',
+      { revision: r.revision, hypotheseId: annuler ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
+        confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser },
+      {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
+        next: a => {
+          this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = '';
+          this.message = refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
+            'Réconciliation enregistrée. Le classeur original reste inchangé.';
+          this.bilanModifie.emit();
+        },
+        error: e => { this.erreurReconciliation = this.texteErreurSuppression(e); this.reconciliation = undefined; }
+      });
+  }
+
+  erreurRecalcul = '';
+  cibleRecalcul?: { entiteId: number; annee: number };
   suppression?: ApercuSuppression;
   cibleSuppression?: { entiteId: number; annee: number };
   annulerDonnees = false;
   erreurSuppression = '';
   get conflitsSuppression(): number {
-    return this.suppression?.champs.filter(c => c.conflit).length ?? 0;
+    return (this.suppression?.champs.filter(c => c.conflit).length ?? 0) +
+      (this.suppression?.lignes.filter(c => c.conflit).length ?? 0);
   }
   private http = inject(HttpClient);
   private auth = inject(AuthService);
@@ -101,14 +375,18 @@ export class ImportHistoriqueComponent implements OnInit {
     this.http.post<Apercu>(this.url+'/apercu',body,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
       .subscribe({next:a=>{ this.apercu=a; this.bilan=a.bilan; },error:e=>this.erreur(e)});
   }
-  confirmer() {
+  confirmer(dialogue?: HTMLDialogElement) {
     if(!this.apercu || !this.fichier || this.apercu.existe || this.apercu.bilan.erreurs.length) return;
+    const ecart = this.ecartScopesImport;
+    const entiteImport = this.entiteId;
+    const ouvrir = !!this.apercu.propositionScopes?.eligible || (ecart != null && Math.abs(ecart) > 0.01);
+    let nouvelAn: number | undefined;
     const body=new FormData(); body.append('file',this.fichier); body.append('empreinte',this.apercu.empreinte);
     for (const cle of this.remplacements) body.append("remplacer",cle);
     this.occupe=true;
     this.http.post<{annee:number}>(this.url+'/confirmer',body,{headers:this.headers})
-      .pipe(finalize(()=>this.occupe=false)).subscribe({
-        next:r=>{ this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.message='Bilan historique enregistré.'; this.bilanModifie.emit(); },
+      .pipe(finalize(()=>{ this.occupe=false; if (ouvrir && nouvelAn != null && dialogue && this.entiteId === entiteImport) this.ouvrirReconciliation(nouvelAn,dialogue); })).subscribe({
+        next:r=>{ nouvelAn=r.annee; this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.message='Bilan historique enregistré.'; this.bilanModifie.emit(); },
         error:e=>{ if(e.status===409) this.apercu=undefined; this.erreur(e); }
       });
   }
@@ -176,6 +454,36 @@ export class ImportHistoriqueComponent implements OnInit {
         if (e.status === 409 || e.status === 404) this.suppression = undefined;
       }
     });
+  }
+
+  ouvrirRecalcul(annee: number, dialogue: HTMLDialogElement) {
+    if (this.occupe || !this.entiteId) return;
+    this.comparaison = undefined;
+    this.resetComplement();this.resetBilan();this.afficherComplement=false;
+    this.facteursSelectionnes.clear(); this.motifFacteurs=''; this.confirmerValeursFacteurs=false;
+    this.erreurRecalcul = '';
+    const cible = { entiteId: this.entiteId, annee };
+    this.cibleRecalcul = cible;
+    dialogue.showModal();
+    this.occupe = true;
+    this.http.get<ComparaisonSynthese>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/recalcul',
+      {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
+        next: c => { if (this.cibleRecalcul === cible) this.comparaison = c; },
+        error: e => this.erreurRecalcul = this.texteErreurSuppression(e)
+      });
+  }
+
+  changerSource(source: 'ARCHIVE' | 'RECALCUL', dialogue: HTMLDialogElement) {
+    const c = this.comparaison, cible = this.cibleRecalcul;
+    if (this.occupe || !c || !cible || cible.entiteId !== this.entiteId || c.annee !== cible.annee || c.source === source || (source === 'RECALCUL' && !c.rapport.activationPossible)) return;
+    this.occupe = true;
+    this.http.put<void>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/source-synthese', null,
+      {headers: this.headers, params: { source, revision: c.revision }}).pipe(finalize(() => this.occupe = false))
+      .subscribe({
+        next: () => { dialogue.close(); this.bilanModifie.emit(); this.message = source === 'ARCHIVE'
+          ? 'Synthèse issue du classeur historique.' : 'Synthèse recalculée depuis les formulaires.'; },
+        error: e => { this.erreurRecalcul = this.texteErreurSuppression(e); this.comparaison = undefined; }
+      });
   }
 
   telecharger(annee:number) {

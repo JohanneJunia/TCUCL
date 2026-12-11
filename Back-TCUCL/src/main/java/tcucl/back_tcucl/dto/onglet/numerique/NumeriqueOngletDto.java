@@ -21,6 +21,10 @@ public class NumeriqueOngletDto {
     private Float TraficCloudUtilisateur;
     private Float TraficTipUtilisateur;
     private Float PartTraficFranceEtranger;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean partTraficFranceEtrangerPresente;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPartTraficFranceEtrangerPresente() { return partTraficFranceEtrangerPresente; }
 
     public NumeriqueOngletDto() {
     }
@@ -62,6 +66,8 @@ public class NumeriqueOngletDto {
         return note;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNote(String note) {
         this.note = note;
     }
@@ -86,6 +92,8 @@ public class NumeriqueOngletDto {
         return TraficCloudUtilisateur;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setTraficCloudUtilisateur(Float traficCloudUtilisateur) {
         TraficCloudUtilisateur = traficCloudUtilisateur;
     }
@@ -93,6 +101,8 @@ public class NumeriqueOngletDto {
     public Float getTraficTipUtilisateur() {
         return TraficTipUtilisateur;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTraficTipUtilisateur(Float traficTipUtilisateur) {
         TraficTipUtilisateur = traficTipUtilisateur;
@@ -103,6 +113,7 @@ public class NumeriqueOngletDto {
     }
 
     public void setPartTraficFranceEtranger(Float partTraficFranceEtranger) {
+        partTraficFranceEtrangerPresente = true;
         PartTraficFranceEtranger = partTraficFranceEtranger;
     }
 

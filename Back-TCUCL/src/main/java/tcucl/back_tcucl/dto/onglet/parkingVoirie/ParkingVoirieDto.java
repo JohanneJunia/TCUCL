@@ -12,6 +12,10 @@ import java.time.LocalDate;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ParkingVoirieDto {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean dateConstructionPresente;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isDateConstructionPresente() { return dateConstructionPresente; }
 
     private Long id;
 
@@ -52,6 +56,8 @@ public class ParkingVoirieDto {
         return nomOuAdresse;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNomOuAdresse(String nomOuAdresse) {
         this.nomOuAdresse = nomOuAdresse;
     }
@@ -61,6 +67,7 @@ public class ParkingVoirieDto {
     }
 
     public void setDateConstruction(LocalDate dateConstruction) {
+        dateConstructionPresente = true;
         this.dateConstruction = dateConstruction;
     }
 
@@ -75,6 +82,8 @@ public class ParkingVoirieDto {
     public Float getEmissionsGesReelles() {
         return emissionsGesReelles;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setEmissionsGesReelles(Float emissionsGesReelles) {
         this.emissionsGesReelles = emissionsGesReelles;
@@ -91,6 +100,8 @@ public class ParkingVoirieDto {
     public Float getNombreM2() {
         return nombreM2;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNombreM2(Float nombreM2) {
         this.nombreM2 = nombreM2;

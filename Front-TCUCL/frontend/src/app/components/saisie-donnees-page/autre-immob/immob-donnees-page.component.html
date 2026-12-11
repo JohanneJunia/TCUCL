@@ -1,6 +1,7 @@
 <div class="main-container">
   <div class="panels-wrapper">
     <div class="left-panel">
+      <p *ngIf="erreurSauvegarde" role="alert" style="background:#f8eeee;border:1px solid #d7b8b8;padding:10px;border-radius:6px;color:#793c3c;white-space:pre-line;">{{ erreurSauvegarde }}</p>
       <div class="page-title">
         <h2>Autres immobilisations</h2>
         <span class="help-icon" title="Lorem ipsum">
@@ -147,6 +148,12 @@
                   "
                 />
               </td>
+            </tr>
+            <tr>
+              <td>Câblage et structures — émissions annuelles déclarées ou calculées</td>
+              <td colspan="2">—</td>
+              <td><select [(ngModel)]="items.pvCablageGESConnu" (change)="items.pvCablageGESConnu === false ? onGesConnuChange('pvCablageGESConnu','pvCablageGESReel') : null"><option [ngValue]="true">Oui</option><option [ngValue]="false">Non</option></select></td>
+              <td><input type="number" min="0" step="any" [(ngModel)]="items.pvCablageGESReel" (blur)="updateData()" [disabled]="items.pvCablageGESConnu !== true"/></td>
             </tr>
           </tbody>
         </table>

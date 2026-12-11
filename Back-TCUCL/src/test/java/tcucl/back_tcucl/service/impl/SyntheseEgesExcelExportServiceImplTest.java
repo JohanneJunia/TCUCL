@@ -102,4 +102,95 @@ class SyntheseEgesExcelExportServiceImplTest {
             assertEquals("—", syntheseSheet.getRow(16).getCell(2).getStringCellValue());
         }
     }
+
+    @Test
+    void exportPartielContientLesAvertissementsDansLeClasseur() throws Exception {
+        var dto = new SyntheseEGESResultatDto();
+        dto.setBilanCarboneTotalGlobal(12f);
+        dto.ajouterAvertissementCalcul("Énergie : facteur absent");
+        when(entiteService.getEntiteById(4L)).thenReturn(new Entite("École", "EDUC_SUP"));
+        when(syntheseEGESService.getSyntheseEGESResultat(4L, 2026)).thenReturn(dto);
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(exportService.exportSyntheseExcel(4L, 2026)))) {
+            assertEquals(3, wb.getNumberOfSheets());
+            assertTrue(wb.getSheet("Synthèse par poste").getRow(5).getCell(0).getStringCellValue().contains("provisoires"));
+            assertTrue(wb.getSheet("Bilan BEGES (Scopes)").getRow(5).getCell(0).getStringCellValue().contains("provisoires"));
+            assertEquals("Énergie : facteur absent", wb.getSheet("Avertissements").getRow(1).getCell(0).getStringCellValue());
+        }
+    }
+    @Test
+    void exportHistoriqueDistingueValeursAbsentesEtZeros() throws Exception {
+        var dto = new SyntheseEGESResultatDto();
+        dto.setBilanHistorique(true);
+        dto.setEmissionDirecteCombustion(0f);
+        dto.setTransportMarchandiseAmont(12f);
+        dto.setBilanCarboneTotalScope(12f);
+        dto.ajouterAvertissementCalcul("Postes non renseignés");
+        when(entiteService.getEntiteById(99L)).thenReturn(null);
+        when(syntheseEGESService.getSyntheseEGESResultat(99L,2025)).thenReturn(dto);
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(exportService.exportSyntheseExcel(99L,2025)))) {
+            var sheet = wb.getSheet("Bilan BEGES (Scopes)");
+            for (var row : sheet) {
+                var label = row.getCell(1);
+                if (label == null || label.getCellType() != org.apache.poi.ss.usermodel.CellType.STRING) continue;
+                switch (label.getStringCellValue()) {
+                    case "Émissions directes des sources fixes de combustion" -> assertEquals(0d,row.getCell(2).getNumericCellValue());
+                    case "Émissions directes des procédés hors énergie" -> assertEquals("—",row.getCell(2).getStringCellValue());
+                    case "Transport de marchandise amont" -> assertEquals(12d,row.getCell(2).getNumericCellValue());
+                }
+            }
+            assertNotNull(wb.getSheet("Avertissements"));
+        }
+    }
+    @Test
+    void exportReconcilieNeConfondPasTotalActifEtScopesHistoriques() throws Exception {
+        var mixte = new SyntheseEGESResultatDto();
+        mixte.setBilanHistorique(true);
+        mixte.setSourceBilan("RECONCILIE");
+        mixte.setBilanCarboneTotalGlobal(3386.9836f);
+        mixte.setDateValidationReconciliation("2026-12-10T23:21:18Z");
+        mixte.ajouterLimiteBilan("Scopes historiques distincts");
+        var archive = new SyntheseEGESResultatDto();
+        archive.setBilanHistorique(true);
+        archive.setBilanCarboneTotalScope(2669.4836f);
+        archive.setDechet(24.607517f);
+        archive.ajouterAvertissementCalcul("Écart historique non attribué");
+        mixte.setReferenceHistorique(archive);
+        when(syntheseEGESService.getSyntheseEGESResultat(99L,2025)).thenReturn(mixte);
+        try(var wb = new XSSFWorkbook(new ByteArrayInputStream(exportService.exportSyntheseExcel(99L,2025)))) {
+            assertNull(wb.getSheet("Bilan BEGES (Scopes)"));
+            assertNull(wb.getSheet("Avertissements"));
+            assertNotNull(wb.getSheet("Source et limites"));
+            assertEquals(3386.9836,wb.getSheet("Synthèse par poste").getRow(17).getCell(1).getNumericCellValue(),0.001);
+            var scopes=wb.getSheet("Scopes historiques");
+            assertEquals(717.5,scopes.getRow(6).getCell(2).getNumericCellValue(),0.001);
+            boolean trouve=false;
+            for(var row:scopes) {
+                var c=row.getCell(0);
+                if(c!=null && c.getCellType()==org.apache.poi.ss.usermodel.CellType.STRING && "TOTAL HISTORIQUE".equals(c.getStringCellValue())){
+                    assertEquals(2669.4836,row.getCell(2).getNumericCellValue(),0.001);
+                    trouve=true;
+                }
+            }
+            assertTrue(trouve);
+        }
+    }
+    @Test
+    void exportAjustePreserveLaValeurHistoriqueEtLeTotalIndicatif() throws Exception {
+        var mixte=new SyntheseEGESResultatDto();
+        mixte.setSourceBilan("RECONCILIE");mixte.setBilanHistorique(true);
+        mixte.setBilanCarboneTotalGlobal(3386.9836f);
+        mixte.setDechetScopeAjuste(27.107517f);mixte.setTotalScopeAjuste(3386.9836f);
+        var ref=new SyntheseEGESResultatDto();
+        ref.setBilanHistorique(true);ref.setDechet(24.607517f);ref.setBilanCarboneTotalScope(3384.4836f);
+        mixte.setReferenceHistorique(ref);
+        when(syntheseEGESService.getSyntheseEGESResultat(99L,2025)).thenReturn(mixte);
+        try(var wb=new XSSFWorkbook(new ByteArrayInputStream(exportService.exportSyntheseExcel(99L,2025)))){
+            var scopes=wb.getSheet("Scopes historiques ajustés");
+            assertNotNull(scopes);
+            assertEquals(24.607517,scopes.getRow(6).getCell(2).getNumericCellValue(),0.001);
+            assertEquals(0,scopes.getRow(7).getCell(2).getNumericCellValue(),0.001);
+            assertNull(wb.getSheet("Bilan BEGES (Scopes)"));
+            assertEquals(24.607517f,ref.getDechet());
+        }
+    }
 }

@@ -39,11 +39,13 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origin:${FRONT_ORIGIN:http://localhost:4200}}")
     private String corsAllowedOrigin;
 
+    @Value("${app.dev-mode:false}")
+    private boolean devMode;
+
     public SecurityConfig(CustomUserDetailsServiceImpl customUserDetailsService, JwtUtils jwtUtils, JwtFilter jwtFilter) {
         this.customUserDetailsService = customUserDetailsService;
         this.jwtUtils = jwtUtils;
         this.jwtFilter = jwtFilter;
-        System.out.println(">>> SecurityConfig init");
     }
 
     @Bean
@@ -62,8 +64,8 @@ public class SecurityConfig {
         http
 
             .csrf(AbstractHttpConfigurer::disable)
-            .authorizeHttpRequests(auth ->
-                auth
+            .authorizeHttpRequests(auth -> {
+                var routes = auth
                     // OPTIONS = toujours autorisé (preflight CORS)
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
@@ -72,16 +74,14 @@ public class SecurityConfig {
                             REST_API + REST_AUTH + REST_CONNEXION,
                             REST_API + REST_AUTH + REST_CHANGE_MDP_PREMIERE_CONNEXION,
                             REST_API + REST_AUTH + REST_FORGOT_PASSWORD,
-                            REST_API + REST_AUTH + REST_RESET_PASSWORD,
-                            REST_API + "/test/**",
-                            REST_API + "/test",
-                            "/swagger-ui/**",
-                            "/v3/api-docs/**"
-                    ).permitAll()
-
-                    // Le reste sécurisé
-                    .anyRequest().authenticated()
-            )
+                            REST_API + REST_AUTH + REST_RESET_PASSWORD
+                    ).permitAll();
+                var diagnostic = routes.requestMatchers(REST_API + "/test", REST_API + "/test/**",
+                        "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml");
+                if (devMode) diagnostic.permitAll();
+                else diagnostic.denyAll();
+                routes.anyRequest().authenticated();
+            })
             .addFilterBefore(jwtFilter,
                              UsernamePasswordAuthenticationFilter.class);
 
@@ -100,7 +100,7 @@ public class SecurityConfig {
             .collect(Collectors.toList());
 
         // Toujours garder localhost/127.0.0.1 accessible pour les tests et le dev
-        if (!origins.contains("http://localhost:4200")) {
+        if (devMode && !origins.contains("http://localhost:4200")) {
             origins.add("http://localhost:[*]");
             origins.add("http://127.0.0.1:[*]");
         }
@@ -116,7 +116,6 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
 
-        System.out.println(">>> CORS config registered with origins: " + origins);
         return source;
     }
 }

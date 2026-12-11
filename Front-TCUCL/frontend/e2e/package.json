@@ -1,0 +1,6 @@
+{
+  "name": "tcucl-recette-navigateur",
+  "private": true,
+  "scripts": {"test": "node recette-historique.cjs"},
+  "devDependencies": {"playwright": "1.51.1"}
+}

@@ -51,8 +51,46 @@ export interface SyntheseEgesResult {
   bilanCarboneTotalParM2?: number | null;
   bilanCarboneTotalParUsager?: number | null;
   effectifTotal?: number | null;
-  /** Any other numeric fields returned by the API */
-  [key: string]: number | null | undefined;
+  bilanHistorique?: boolean;
+  noteReconciliationScopes?: string | null;
+  sourceBilan?: 'ARCHIVE' | 'RECALCUL' | 'RECONCILIE' | 'CONSOLIDE_MIXTE';
+  dateValidationReconciliation?: string | null;
+  limitesBilan?: string[];
+  dechetScopeAjuste?: number | null;
+  totalScopeAjuste?: number | null;
+  referenceHistorique?: SyntheseEgesResult | null;
+  calculComplet?: boolean;
+  avertissementsCalcul?: string[];
+}
+
+export function valeurCalculable(value: number | null | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function avertissementsSynthese(resultat: SyntheseEgesResult): string[] {
+  const messages = [...(resultat.avertissementsCalcul ?? [])];
+  if (Object.values(resultat).some(value => typeof value === 'number' && !Number.isFinite(value))) {
+    messages.push('Une valeur numérique non finie a été écartée.');
+  }
+  return resultat.calculComplet === false && !messages.length
+    ? ['Certaines données ne sont pas calculables.'] : messages;
+}
+
+export function libelleTotalBilan(source: SyntheseEgesResult['sourceBilan'] | undefined, messages: string[]): string {
+  if (messages.length) return 'Sous-total provisoire';
+  if (source === 'RECONCILIE') return 'Total carbone réconcilié';
+  if (source === 'CONSOLIDE_MIXTE') return 'Total consolidé (sources mixtes)';
+  if (source === 'ARCHIVE') return 'Total carbone historique';
+  return 'Bilan carbone total';
+}
+export function libelleSourceBilan(source: SyntheseEgesResult['sourceBilan'] | undefined): string {
+  switch(source) {
+    case 'ARCHIVE': return 'Bilan historique';
+    case 'RECALCUL': return 'Bilan recalculé';
+    case 'RECONCILIE': return 'Bilan réconcilié';
+    case 'CONSOLIDE_MIXTE': return 'Bilan consolidé — sources mixtes';
+    default: return '';
+  }
 }
 
 export interface EntiteSyntheseItem {

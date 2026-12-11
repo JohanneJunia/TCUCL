@@ -42,6 +42,30 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
             buildSyntheseSheet(workbook, styles, entiteNom, entiteType, anneeLabel, dateExport, dto);
             buildBegesSheet(workbook, styles, entiteNom, entiteType, anneeLabel, dateExport, dto);
 
+            if (!dto.isCalculComplet()) {
+                Sheet avertissements = workbook.createSheet("Avertissements");
+                int i = 0;
+                createCell(avertissements.createRow(i++), 0, "Bilan incomplet : résultats provisoires", styles.header);
+                for (String message : dto.getAvertissementsCalcul())
+                    createCell(avertissements.createRow(i++), 0, message, styles.text);
+                avertissements.setColumnWidth(0, 120 * 256);
+            }
+            if(dto.isBilanReconcilie()){
+                Sheet limites=workbook.createSheet("Source et limites");
+                int i=0;
+                createCell(limites.createRow(i++),0,"Bilan réconcilié par secteur — rapport indicatif, non BEGES réglementaire",styles.header);
+                createCell(limites.createRow(i++),0,"Validation : "+dto.getDateValidationReconciliation(),styles.text);
+                for(String limite:dto.getLimitesBilan())createCell(limites.createRow(i++),0,limite,styles.text);
+                if(dto.getReferenceHistorique()!=null)for(String a:dto.getReferenceHistorique().getAvertissementsCalcul())
+                    createCell(limites.createRow(i++),0,"Référence historique : "+a,styles.text);
+                limites.setColumnWidth(0,120*256);
+            }
+            if (dto.getNoteReconciliationScopes() != null) {
+                Sheet journal = workbook.createSheet("Réconciliation scopes");
+                createCell(journal.createRow(0),0,dto.isBilanReconcilie()?"Décision de réconciliation par secteur":"Correction validée des scopes historiques",styles.header);
+                createCell(journal.createRow(1),0,dto.getNoteReconciliationScopes(),styles.text);
+                journal.setColumnWidth(0,120*256);
+            }
             workbook.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -63,6 +87,12 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
                 sheet, styles,
                 "Bilan des émissions de gaz à effet de serre — Synthèse par poste",
                 entiteNom, entiteType, anneeLabel, dateExport);
+        if(dto.isBilanReconcilie())createCell(sheet.createRow(rowIdx++),0,
+            "Bilan réconcilié — valeurs figées, scopes distincts (voir Source et limites)",styles.header);
+        if (!dto.isCalculComplet()) {
+            createCell(sheet.createRow(rowIdx++), 0,
+                    "Bilan incomplet — sous-totaux provisoires (voir Avertissements)", styles.header);
+        }
 
         // Tableau 1 : Postes d'émission
         Row header = sheet.createRow(rowIdx++);
@@ -97,14 +127,15 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
         }
 
         Row totalRow = sheet.createRow(rowIdx++);
-        createCell(totalRow, 0, "Bilan carbone total", styles.totalText);
+        createCell(totalRow, 0, dto.isBilanReconcilie()?"Total carbone réconcilié":"Bilan carbone total", styles.totalText);
         createNumericCell(totalRow, 1, totalGlobal, styles.totalNumber);
         createNullableNumericCell(totalRow, 2, dto.getBilanCarboneTotalParUsager(), styles.totalNumber);
         createNumericCell(totalRow, 3, totalGlobal > 0 ? 100.0 : 0.0, styles.totalNumber);
 
         Row eviteeRow = sheet.createRow(rowIdx++);
         createCell(eviteeRow, 0, "Émissions évitées (déchets)", styles.text);
-        createNumericCell(eviteeRow, 1, safeDouble(dto.getEmissionEvitee()), styles.number);
+        if (dto.isBilanReconcilie() && dto.getEmissionEvitee()==null) createCell(eviteeRow, 1, "—", styles.text);
+        else createNumericCell(eviteeRow, 1, safeDouble(dto.getEmissionEvitee()), styles.number);
         createCell(eviteeRow, 2, "—", styles.textCenter);
         createCell(eviteeRow, 3, "—", styles.textCenter);
 
@@ -135,12 +166,39 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
             String anneeLabel,
             String dateExport,
             SyntheseEGESResultatDto dto) {
-        Sheet sheet = workbook.createSheet("Bilan BEGES (Scopes)");
+        boolean mixte=dto.isBilanReconcilie();
+        Float dechetAjuste=dto.getDechetScopeAjuste(), totalAjuste=dto.getTotalScopeAjuste();
+        boolean ajuste=mixte && dechetAjuste!=null && totalAjuste!=null;
+        Sheet sheet = workbook.createSheet(ajuste?"Scopes historiques ajustés":mixte?"Scopes historiques":"Bilan BEGES (Scopes)");
 
         int rowIdx = writeMetadataBlock(
                 sheet, styles,
-                "Bilan BEGES réglementaire — Répartition par scope et poste",
+                ajuste?"Ventilation historique ajustée — indicative":mixte?"Ventilation historique de référence — distincte du bilan réconcilié":"Bilan BEGES réglementaire — Répartition par scope et poste",
                 entiteNom, entiteType, anneeLabel, dateExport);
+        if(mixte){
+            double totalMixte=safeDouble(dto.getBilanCarboneTotalGlobal());
+            var ref=dto.getReferenceHistorique();
+            createCell(sheet.createRow(rowIdx++),0,ajuste?"Correction indicative des déchets ; autres postes historiques, non BEGES.":"Référence historique uniquement, non BEGES du bilan mixte.",styles.header);
+            if(ref==null){
+                createCell(sheet.createRow(rowIdx++),0,"Détails historiques indisponibles.",styles.text);
+                autoSizeColumns(sheet,3);return;
+            }
+            if(ajuste){
+                Row original=sheet.createRow(rowIdx++);
+                createCell(original,0,"Déchets historiques avant ajustement",styles.text);
+                createNumericCell(original,2,ref.getDechet(),styles.number);
+            }
+            if(ref.getBilanCarboneTotalScope()!=null){
+                Row delta=sheet.createRow(rowIdx++);
+                createCell(delta,0,"Écart résiduel entre les secteurs et la ventilation affichée",styles.text);
+                createNumericCell(delta,2,totalMixte-(ajuste?totalAjuste:ref.getBilanCarboneTotalScope()),styles.number);
+            }
+            dto=ref;
+        }
+        if (!dto.isCalculComplet()) {
+            createCell(sheet.createRow(rowIdx++), 0,
+                    mixte?"Référence historique partielle (voir Source et limites)":"Bilan incomplet — sous-totaux provisoires (voir Avertissements)", styles.header);
+        }
 
         Row header = sheet.createRow(rowIdx++);
         createCell(header, 0, "Catégorie / Scope", styles.header);
@@ -148,18 +206,18 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
         createCell(header, 2, "Émissions (tCO₂e)", styles.header);
 
         // Scope 1
-        rowIdx = writeBegesGroup(sheet, rowIdx, styles,
+        rowIdx = writeBegesGroup(sheet, rowIdx, styles, dto.isBilanHistorique(),
                 "Scope 1 — Émissions directes",
                 List.of(
                         new BegesRow("Émissions directes des sources fixes de combustion", dto.getEmissionDirecteCombustion()),
                         new BegesRow("Émissions directes des sources mobiles à moteur thermique", dto.getEmissionDirecteMoteurThermique()),
-                        new BegesRow("Émissions directes des procédés hors énergie", 0.0f),
+                        new BegesRow("Émissions directes des procédés hors énergie", dto.isBilanHistorique() ? dto.getEmissionDirecteHorsEnergie() : Float.valueOf(0.0f)),
                         new BegesRow("Émissions directes fugitives", dto.getEmissionDirecteFugitives()),
-                        new BegesRow("Émissions issues de la biomasse (sols et forêts)", 0.0f)
+                        new BegesRow("Émissions issues de la biomasse (sols et forêts)", dto.isBilanHistorique() ? dto.getEmissionBiomasse() : Float.valueOf(0.0f))
                 ));
 
         // Scope 2
-        rowIdx = writeBegesGroup(sheet, rowIdx, styles,
+        rowIdx = writeBegesGroup(sheet, rowIdx, styles, dto.isBilanHistorique(),
                 "Scope 2 — Émissions indirectes associées à l'énergie",
                 List.of(
                         new BegesRow("Émissions indirectes liées à la consommation d'électricité", dto.getEmissionIndirecteConsoElec()),
@@ -167,36 +225,38 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
                 ));
 
         // Scope 3
-        rowIdx = writeBegesGroup(sheet, rowIdx, styles,
+        rowIdx = writeBegesGroup(sheet, rowIdx, styles, dto.isBilanHistorique(),
                 "Scope 3 — Autres émissions indirectes",
                 List.of(
                         new BegesRow("Émissions liées à l'énergie non incluse dans les catégories directes / indirectes", dto.getEmissionNonIncluseDansDirectOuIndirecte()),
                         new BegesRow("Achats de produits ou services", dto.getAchatProduitOuService()),
                         new BegesRow("Immobilisations de biens", dto.getImmobilisationBien()),
-                        new BegesRow("Déchets", dto.getDechet()),
-                        new BegesRow("Transport de marchandise amont", 0.0f),
+                        new BegesRow("Déchets", ajuste?dechetAjuste:dto.getDechet()),
+                        new BegesRow("Transport de marchandise amont", dto.isBilanHistorique() ? dto.getTransportMarchandiseAmont() : Float.valueOf(0.0f)),
                         new BegesRow("Déplacements professionnels", dto.getDeplacementProfessionnel()),
-                        new BegesRow("Actifs en leasing amont", 0.0f),
-                        new BegesRow("Investissements", 0.0f),
-                        new BegesRow("Transport de visiteurs et de clients", 0.0f),
-                        new BegesRow("Transport de marchandise aval", 0.0f),
-                        new BegesRow("Utilisation des produits vendus", 0.0f),
-                        new BegesRow("Fin de vie des produits vendus", 0.0f),
-                        new BegesRow("Franchise aval", 0.0f),
-                        new BegesRow("Leasing aval", 0.0f),
+                        new BegesRow("Actifs en leasing amont", dto.isBilanHistorique() ? dto.getLeasingAmont() : Float.valueOf(0.0f)),
+                        new BegesRow("Investissements", dto.isBilanHistorique() ? dto.getInvestissement() : Float.valueOf(0.0f)),
+                        new BegesRow("Transport de visiteurs et de clients", dto.isBilanHistorique() ? dto.getTransportVisiteursClients() : Float.valueOf(0.0f)),
+                        new BegesRow("Transport de marchandise aval", dto.isBilanHistorique() ? dto.getTransportMarchandiseAval() : Float.valueOf(0.0f)),
+                        new BegesRow("Utilisation des produits vendus", dto.isBilanHistorique() ? dto.getUtilisationProduitVendu() : Float.valueOf(0.0f)),
+                        new BegesRow("Fin de vie des produits vendus", dto.isBilanHistorique() ? dto.getFinVieProduitVendu() : Float.valueOf(0.0f)),
+                        new BegesRow("Franchise aval", dto.isBilanHistorique() ? dto.getFranchiseAval() : Float.valueOf(0.0f)),
+                        new BegesRow("Leasing aval", dto.isBilanHistorique() ? dto.getLeasingAval() : Float.valueOf(0.0f)),
                         new BegesRow("Déplacements domicile-travail", dto.getDeplacementDomicileTravail()),
-                        new BegesRow("Autres émissions indirectes", 0.0f)
+                        new BegesRow("Autres émissions indirectes", dto.isBilanHistorique() ? dto.getAutreEmissionIndirecte() : Float.valueOf(0.0f))
                 ));
 
         Row totalRow = sheet.createRow(rowIdx++);
-        createCell(totalRow, 0, "TOTAL BEGES", styles.totalText);
+        createCell(totalRow, 0, ajuste?"TOTAL HISTORIQUE AJUSTÉ":mixte?"TOTAL HISTORIQUE":"TOTAL BEGES", styles.totalText);
         createCell(totalRow, 1, "Bilan carbone total (Scopes 1 + 2 + 3)", styles.totalText);
-        createNumericCell(totalRow, 2, safeDouble(dto.getBilanCarboneTotalScope()), styles.totalNumber);
+        if (dto.isBilanHistorique() && dto.getBilanCarboneTotalScope() == null) createCell(totalRow, 2, "—", styles.totalText);
+        else createNumericCell(totalRow, 2, safeDouble(ajuste?totalAjuste:dto.getBilanCarboneTotalScope()), styles.totalNumber);
 
         Row eviteeRow = sheet.createRow(rowIdx);
         createCell(eviteeRow, 0, "Hors bilan", styles.text);
-        createCell(eviteeRow, 1, "Émissions évitées", styles.text);
-        createNumericCell(eviteeRow, 2, safeDouble(dto.getEmissionEvitee()), styles.number);
+        createCell(eviteeRow, 1, ajuste?"Émissions évitées historiques (non ajustées)":"Émissions évitées", styles.text);
+        if(dto.isBilanHistorique()&&dto.getEmissionEvitee()==null)createCell(eviteeRow,2,"—",styles.text);
+        else createNumericCell(eviteeRow, 2, safeDouble(dto.getEmissionEvitee()), styles.number);
 
         autoSizeColumns(sheet, 3);
     }
@@ -229,7 +289,7 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
         return r;
     }
 
-    private int writeBegesGroup(Sheet sheet, int rowIdx, Styles styles, String groupTitle, List<BegesRow> rows) {
+    private int writeBegesGroup(Sheet sheet, int rowIdx, Styles styles, boolean historique, String groupTitle, List<BegesRow> rows) {
         double subtotal = 0.0;
         for (BegesRow item : rows) {
             double val = safeDouble(item.value);
@@ -237,12 +297,15 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
             Row r = sheet.createRow(rowIdx++);
             createCell(r, 0, groupTitle, styles.text);
             createCell(r, 1, item.label, styles.text);
-            createNumericCell(r, 2, val, styles.number);
+            if (historique && item.value == null) createCell(r, 2, "—", styles.text);
+            else createNumericCell(r, 2, val, styles.number);
         }
         Row subRow = sheet.createRow(rowIdx++);
         createCell(subRow, 0, groupTitle, styles.subtotalText);
-        createCell(subRow, 1, "Sous-total", styles.subtotalText);
-        createNumericCell(subRow, 2, subtotal, styles.subtotalNumber);
+        long renseignes = rows.stream().filter(r -> r.value != null && Float.isFinite(r.value)).count();
+        createCell(subRow, 1, historique && renseignes < rows.size() ? "Sous-total renseigné (partiel)" : "Sous-total", styles.subtotalText);
+        if (historique && renseignes == 0) createCell(subRow, 2, "—", styles.subtotalText);
+        else createNumericCell(subRow, 2, subtotal, styles.subtotalNumber);
         return rowIdx;
     }
 

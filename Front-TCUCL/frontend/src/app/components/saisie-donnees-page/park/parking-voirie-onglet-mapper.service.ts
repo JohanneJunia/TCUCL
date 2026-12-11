@@ -66,9 +66,9 @@ export class ParkingVoirieOngletMapperService {
         dateConstruction: p.dateConstruction,
         emissionsGesConnues: p.emissionsGesConnues,
         emissionsGesReelles: p.emissionsGesConnues ? p.emissionsGesReelles : null,
-        type: this.localToBackend[p.type] ?? p.type.toString(),
+        type: p.emissionsGesConnues ? "NA" : (this.localToBackend[p.type] ?? p.type?.toString()),
         nombreM2: p.nombreM2,
-        typeStructure: typeof p.typeStructure === 'string' ? p.typeStructure : (p.typeStructure as PARKING_VOIRIE_TYPE_STRUCTURE).toString(),
+        typeStructure: p.emissionsGesConnues ? 'NA' : p.typeStructure?.toString(),
         dateAjoutEnBase: p.dateAjoutEnBase,
       })),
     };

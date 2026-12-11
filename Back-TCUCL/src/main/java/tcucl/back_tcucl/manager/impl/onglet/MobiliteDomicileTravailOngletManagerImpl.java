@@ -24,6 +24,7 @@ public class MobiliteDomicileTravailOngletManagerImpl implements MobiliteDomicil
 
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateMobiliteDomicileTravailOngletPartiel(Long ongletId, MobiliteDomicileTravailOngletDto mobiliteDomicileTravailOngletDto) {
         MobiliteDomicileTravailOnglet mobiliteDomicileTravailOnglet = getMobiliteDomicileTravailOngletById(ongletId);
 

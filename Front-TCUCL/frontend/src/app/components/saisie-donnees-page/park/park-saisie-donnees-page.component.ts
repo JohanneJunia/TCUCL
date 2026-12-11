@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
@@ -20,6 +21,7 @@ import { ParkingVoirieOngletMapperService } from './parking-voirie-onglet-mapper
   imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
 })
 export class ParkSaisieDonneesPageComponent implements OnInit {
+  erreurSauvegarde = "";
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -132,9 +134,10 @@ export class ParkSaisieDonneesPageComponent implements OnInit {
     const payload = this.mapper.toDto(this.parkingOnglet);
     this.http.patch(ApiEndpoints.ParkingVoirieOnglet.update(id), payload, { headers }).subscribe({
       next: () => {
+        this.erreurSauvegarde = "";
         this.loadTotalEmission(id);
       },
-      error: err => console.error('Erreur mise à jour parkings', err)
+      error: err => { this.erreurSauvegarde = messageErreurSaisie(err); console.error("Erreur mise à jour parkings", err); }
     });
   }
 

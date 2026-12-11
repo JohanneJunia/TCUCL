@@ -43,6 +43,8 @@ public class VehiculeDto {
         return modeleOuImmatriculation;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setModeleOuImmatriculation(String modeleOuImmatriculation) {
         this.modeleOuImmatriculation = modeleOuImmatriculation;
     }
@@ -59,6 +61,8 @@ public class VehiculeDto {
         return nombreVehiculesIdentiques;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNombreVehiculesIdentiques(Integer nombreVehiculesIdentiques) {
         this.nombreVehiculesIdentiques = nombreVehiculesIdentiques;
     }
@@ -66,6 +70,8 @@ public class VehiculeDto {
     public Float getNombreKilometresParVoitureMoyen() {
         return nombreKilometresParVoitureMoyen;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNombreKilometresParVoitureMoyen(Float nombreKilometresParVoitureMoyen) {
         this.nombreKilometresParVoitureMoyen = nombreKilometresParVoitureMoyen;

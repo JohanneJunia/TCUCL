@@ -48,6 +48,7 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateParkingVoirieOngletPartiel(Long ongletId, ParkingVoirieOngletDto parkingVoirieOngletDto) {
         ParkingVoirieOnglet parkingVoirieOnglet = getParkingVoirieOngletById(ongletId);
 
@@ -71,6 +72,7 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterParkingVoirie(Long ongletId, ParkingVoirieDto parkingVoirieDto) {
         ParkingVoirieOnglet parkingVoirieOnglet = getParkingVoirieOngletById(ongletId);
         parkingVoirieOnglet.ajouterParkingVoirieViaDto(parkingVoirieDto);
@@ -82,6 +84,7 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerParkingVoirie(Long ongletId, Long parkingVoirieId) {
         ParkingVoirieOnglet parkingVoirieOnglet = getParkingVoirieOngletById(ongletId);
 
@@ -102,6 +105,7 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateParkingVoiriePartiel(Long ongletId, Long parkingVoirieId, ParkingVoirieDto parkingVoirieDto) {
         ParkingVoirieOnglet parkingVoirieOnglet = getParkingVoirieOngletById(ongletId);
 
@@ -114,7 +118,7 @@ public class ParkingVoirieOngletManagerImpl implements ParkingVoirieOngletManage
 
         if (parkingVoirieDto.getNomOuAdresse() != null)
             parkingVoirie.setNomOuAdresse(parkingVoirieDto.getNomOuAdresse());
-        if (parkingVoirieDto.getDateConstruction() != null)
+        if (parkingVoirieDto.getDateConstruction() != null || parkingVoirieDto.isDateConstructionPresente())
             parkingVoirie.setDateConstruction(parkingVoirieDto.getDateConstruction());
         if (parkingVoirieDto.getEmissionsGesConnues() != null)
             parkingVoirie.setEmissionsGesConnues(parkingVoirieDto.getEmissionsGesConnues());

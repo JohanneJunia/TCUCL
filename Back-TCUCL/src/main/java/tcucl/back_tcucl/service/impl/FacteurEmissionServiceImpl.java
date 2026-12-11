@@ -158,7 +158,7 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
     }
 
     private void verifierAnnee(int annee) {
-        if (annee < 1900 || annee > 9999) throw new IllegalArgumentException("Année invalide");
+        if (annee < 1900 || annee > 9999) throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Année invalide");
     }
 
     private Classeur lire(MultipartFile file, int annee) {
@@ -176,7 +176,7 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                     if (categorie == null || categorie.isBlank() || type == null || type.isBlank()) continue;
                     try {
                         Float facteur = parseFloatSafe(row.getCell(2), sheet);
-                        if (!Float.isFinite(facteur)) throw new IllegalArgumentException("Valeur non finie");
+                        if (!Float.isFinite(facteur)) throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Valeur non finie");
                         String unite = getCellValue(row.getCell(3));
                         FacteurEmission fe = new FacteurEmission();
                         fe.setAnneeValidite(annee);
@@ -185,18 +185,18 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                         fe.setFacteurEmission(facteur);
                         fe.setUnite(unite != null ? unite.strip() : "");
                         if (facteurs.putIfAbsent(cle(fe), fe) != null) {
-                            throw new IllegalArgumentException("Doublon de catégorie, type et unité");
+                            throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Doublon de catégorie, type et unité");
                         }
                     } catch (Exception e) {
-                        throw new IllegalArgumentException("Facteur invalide ligne " + (i + 1) + " : " + e.getMessage(), e);
+                        throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Facteur invalide ligne " + (i + 1) + " : " + (e instanceof tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException ? e.getMessage() : "valeur ou format invalide"), e);
                     }
                 }
             }
-            if (facteurs.isEmpty()) throw new IllegalArgumentException("Aucun facteur à importer");
+            if (facteurs.isEmpty()) throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Aucun facteur à importer");
             String nom = Objects.toString(file.getOriginalFilename(), "facteurs.xlsx");
             return new Classeur(nom, contenu, sha256(contenu), facteurs);
         } catch (java.io.IOException | org.apache.poi.openxml4j.exceptions.NotOfficeXmlFileException e) {
-            throw new IllegalArgumentException("Classeur illisible", e);
+            throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Classeur illisible", e);
         }
     }
 
@@ -206,8 +206,14 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         String cleanType = type != null ? type.strip() : null;
         String cleanUnite = unite != null ? unite.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
+            FacteurEmission facteur = facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
+            if (facteur != null && facteur.getFacteurEmission() != null
+                    && Float.isFinite(facteur.getFacteurEmission())) return facteur;
+            throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            FacteurEmission historique=tcucl.back_tcucl.historique.FacteursRecalculHistorique.secours(annee,cleanCat,cleanType,cleanUnite);
+            if(historique!=null)return historique;
+            DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, cleanUnite);
             log.warn("Facteur d'émission introuvable pour categorie={} type={} unite={}, fallback à 0", cleanCat, cleanType, cleanUnite);
             FacteurEmission facteurEmission = new FacteurEmission();
             facteurEmission.setCategorie(cleanCat);
@@ -223,8 +229,14 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
         try {
-            return facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
+            FacteurEmission facteur = facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
+            if (facteur != null && facteur.getFacteurEmission() != null
+                    && Float.isFinite(facteur.getFacteurEmission())) return facteur;
+            throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            FacteurEmission historique=tcucl.back_tcucl.historique.FacteursRecalculHistorique.secours(annee,cleanCat,cleanType,null);
+            if(historique!=null)return historique;
+            DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, null);
             log.warn("Facteur d'émission introuvable pour categorie={} type={}, fallback à 0", cleanCat, cleanType);
             FacteurEmission facteurEmission = new FacteurEmission();
             facteurEmission.setCategorie(cleanCat);
@@ -281,8 +293,7 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
             return (float) exp.evaluate();
 
         } catch (Exception e) {
-            System.err.println("Erreur de conversion/évaluation : " + e.getMessage());
-            throw new IllegalArgumentException("Valeur de facteur invalide", e);
+            throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Valeur de facteur invalide", e);
         }
     }
 

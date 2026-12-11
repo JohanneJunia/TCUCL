@@ -33,6 +33,14 @@
           <span class="tag">{{apercu ? 'Aperçu' : 'Historique'}}</span>
         </header>
         <p class="notice" *ngIf="apercu?.existe">Un classeur historique a déjà été importé pour cet établissement et cette année. Import suspendu.</p>
+        <p class="notice" *ngIf="apercu?.anneeACreer">Cette année n’existe pas encore. Les onglets métier seront initialisés lors de la confirmation.</p>
+        <p class="notice" *ngIf="apercu">Les résultats du classeur restent la référence historique. Après import, comparez-les au recalcul métier avant de changer la source de synthèse.</p>
+        <p class="notice" *ngIf="apercu && ecartScopesImport !== null && ((ecartScopesImport ?? 0) > 0.01 || (ecartScopesImport ?? 0) < -0.01)">
+          Écart secteur/scopes : {{ecartScopesImport | number:'1.2-2':'fr'}} tCO₂e. Après enregistrement, une réconciliation pourra être examinée sans modifier le classeur.
+        </p>
+        <p class="notice" *ngIf="apercu?.propositionScopes?.eligible">
+          {{apercu?.propositionScopes?.hypotheses?.length}} hypothèse(s) détectée(s) automatiquement. Examinez-les après l’enregistrement du bilan.
+        </p>
         <div class="indicators">
           <div class="indicator total"><span>Émissions historiques</span><strong>{{b.total | number:'1.0-3':'fr'}} <small>t CO₂e</small></strong></div>
           <div class="indicator"><span>Salariés</span><strong>{{b.salaries | number:'1.0-0':'fr'}}</strong></div>
@@ -41,7 +49,7 @@
         <div class="table-wrap">
           <table class="sectors">
             <caption>Émissions enregistrées dans le classeur</caption>
-            <thead><tr><th scope="col">Secteur</th><th scope="col">Tonnes CO₂e</th></tr></thead>
+            <thead><tr><th scope="col">Secteur</th><th scope="col">tCO₂e</th></tr></thead>
             <tbody><tr *ngFor="let s of b.secteurs | keyvalue"><td>{{s.key}}</td><td>{{s.value | number:'1.0-3':'fr'}}</td></tr></tbody>
             <tfoot><tr><th scope="row">Total</th><td>{{b.total | number:'1.0-3':'fr'}}</td></tr></tfoot>
           </table>
@@ -69,7 +77,7 @@
         </ng-container>
         <div class="confirm-row" *ngIf="apercu">
           <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0"
-            (click)="confirmer()">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>
+            (click)="confirmer(dialogueScopes)">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>
         </div>
 
         <dialog #rapport aria-labelledby="titre-rapport">
@@ -86,7 +94,7 @@
             <p class="notice error" *ngFor="let erreur of b.erreurs" role="alert">{{erreur}}</p>
             <section *ngIf="apercu?.champs?.length">
               <h3>Valeurs des formulaires</h3>
-              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les autres données du classeur restent consultables dans l’historique.</p>
+              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les données liées (quantité, unité, traitement, méthode ou durée) sont transférées ensemble : acceptez tous les conflits d’un même groupe pour le remplacer. Les groupes sont conservés si un conflit n’est pas accepté. Les autres données du classeur restent consultables dans l’historique.</p>
               <div class="table-wrap">
                 <table class="comparison">
                   <thead><tr><th>Champ / cellule</th><th>En base</th><th>Classeur</th><th>Décision</th></tr></thead>
@@ -99,6 +107,15 @@
                   </tr></tbody>
                 </table>
               </div>
+            </section>
+            <section *ngIf="apercu?.lignes?.length">
+              <h3>Listes métier et patrimoine</h3>
+              <p>Les lignes valides sont ajoutées uniquement aux listes vides. Une liste déjà renseignée est conservée intégralement. Un bâtiment ou entretien déjà associé à un autre exercice est également conservé.</p>
+              <div class="table-wrap"><table class="comparison">
+                <thead><tr><th>Cellule</th><th>Élément</th><th>Décision</th></tr></thead>
+                <tbody><tr *ngFor="let l of apercu?.lignes"><td>{{l.source}}</td><td>{{l.description}}</td>
+                  <td>{{l.listeOccupee ? 'Liste existante ou patrimoine déjà associé : conservé' : 'Ajouter'}}</td></tr></tbody>
+              </table></div>
             </section>
             <h3>Avertissements de lecture</h3>
             <p *ngIf="!b.avertissements.length">Aucun avertissement.</p>
@@ -119,6 +136,8 @@
           <strong>Bilan {{an}}</strong>
           <div class="archive-actions">
             <button type="button" (click)="consulter(an)">Consulter</button>
+            <button type="button" (click)="ouvrirReconciliation(an, dialogueScopes)">Réconcilier les scopes</button>
+            <button type="button" (click)="ouvrirRecalcul(an, dialogueRecalcul)">Comparer / recalculer</button>
             <button type="button" (click)="telecharger(an)">Télécharger le classeur</button>
             <button type="button" class="supprimer" (click)="ouvrirSuppression(an, dialogueSuppression)">Supprimer</button>
           </div>
@@ -127,6 +146,210 @@
     </div>
   </fieldset>
   <p class="feedback" aria-live="polite" *ngIf="occupe || message">{{occupe ? 'Traitement en cours…' : message}}</p>
+  <dialog #dialogueScopes aria-labelledby="titre-scopes" (cancel)="occupe && $event.preventDefault()">
+    <header class="modal-header"><h2 id="titre-scopes">Réconciliation des scopes · {{cibleReconciliation?.annee}}</h2>
+      <button type="button" [disabled]="occupe" (click)="dialogueScopes.close()">Fermer</button></header>
+    <div class="modal-content">
+      <p *ngIf="occupe && !reconciliation">Chargement…</p>
+      <p class="notice error" *ngIf="erreurReconciliation" role="alert">{{erreurReconciliation}}</p>
+      <ng-container *ngIf="reconciliation as r">
+        <p>Le classeur original et les données métier restent inchangés. Une décision ne modifie que la synthèse issue de l’archive.</p>
+        <p class="notice" *ngIf="r.source !== 'ARCHIVE'">Une autre source de synthèse est actuellement active. Cette décision ne s'appliquera à la synthèse que si la source historique est réactivée.</p>
+        <div class="table-wrap"><table class="comparison">
+          <thead><tr><th>Indicateur</th><th>tCO₂e</th></tr></thead>
+          <tbody>
+            <tr><td>Total par secteur</td><td>{{r.proposition.totalSecteurs | number:'1.2-2':'fr'}}</td></tr>
+            <tr><td>Total scopes du classeur original</td><td>{{r.proposition.totalScopes === null ? '—' : (r.proposition.totalScopes | number:'1.2-2':'fr')}}</td></tr>
+            <tr><td>Écart original</td><td>{{r.proposition.ecart === null ? '—' : (r.proposition.ecart | number:'1.2-2':'fr')}}</td></tr>
+
+            <tr *ngIf="r.active"><td>Total scopes réconcilié</td><td>{{r.active.totalApres | number:'1.2-2':'fr'}}</td></tr>
+          </tbody>
+        </table></div>
+        <p class="notice" *ngIf="!r.active">{{r.proposition.message}}</p>
+        <p *ngIf="r.active">Correction active. Vous pouvez l’annuler sans effacer le journal.</p>
+        <div class="table-wrap" *ngIf="r.active?.affectations?.length">
+          <table class="comparison"><thead><tr><th>Secteur / poste</th><th>Scope</th><th>Avant</th><th>Après</th></tr></thead>
+            <tbody><tr *ngFor="let a of r.active?.affectations"><td>{{a.secteur}} → {{a.libelle}}</td><td>{{a.scope}}</td>
+              <td>{{a.avant === null ? '—' : (a.avant | number:'1.2-2':'fr')}}</td><td>{{a.apres | number:'1.2-2':'fr'}}</td></tr></tbody></table>
+        </div>
+        <details *ngIf="r.proposition.diagnostics.length"><summary>Constats automatiques ({{r.proposition.diagnostics.length}})</summary>
+          <ul><li *ngFor="let d of r.proposition.diagnostics">{{d.secteur}} : {{d.montant | number:'1.2-2':'fr'}} tCO₂e — {{d.constat}}</li></ul>
+        </details>
+        <p *ngIf="r.proposition.limiteAtteinte" class="notice">Certaines combinaisons n'ont pas été affichées. Analyse manuelle possible.</p>
+        <ng-container *ngIf="!r.active && r.proposition.eligible">
+          <p>{{r.proposition.hypotheses.length}} hypothèse(s) calculée(s). Choisissez après vérification du classeur.</p>
+          <label>Hypothèse de réconciliation
+            <select [(ngModel)]="hypotheseScope" [disabled]="occupe">
+              <option value="">Choisir une hypothèse</option>
+              <option *ngFor="let h of r.proposition.hypotheses" [ngValue]="h.id">{{libelleType(h.type)}} — {{libelleHypothese(h)}}</option>
+            </select>
+          </label>
+          <div class="table-wrap" *ngIf="optionScope as o"><table class="comparison">
+            <thead><tr><th>Secteur / poste</th><th>Scope</th><th>Avant</th><th>Après</th><th>Variation</th></tr></thead>
+            <tbody><tr *ngFor="let a of o.affectations"><td>{{a.secteur}} → {{a.libelle}}<small>{{a.justification}}</small></td>
+              <td>{{a.scope}}</td><td>{{a.avant === null ? '—' : (a.avant | number:'1.2-2':'fr')}}</td>
+              <td>{{a.apres | number:'1.2-2':'fr'}}</td><td>{{a.delta | number:'1.2-2':'fr'}}</td></tr>
+              <tr><td>Total des scopes</td><td>—</td><td>{{r.proposition.totalScopes | number:'1.2-2':'fr'}}</td>
+                <td>{{o.totalApres | number:'1.2-2':'fr'}}</td><td>{{o.variation | number:'1.2-2':'fr'}}</td></tr>
+            </tbody>
+          </table><p>Écart restant : {{o.ecartRestant | number:'1.2-2':'fr'}} tCO₂e.</p></div>
+          <label class="choice"><input type="checkbox" [(ngModel)]="absenceDoubleComptage" [disabled]="occupe">
+            Je confirme avoir vérifié la classification, les montants et l’absence de double comptage.</label>
+        </ng-container>
+        <label>Motif obligatoire pour valider, refuser ou annuler
+          <textarea [(ngModel)]="motifScope" maxlength="1000" rows="3" [disabled]="occupe"></textarea>
+        </label>
+        <p>Les autres anomalies et postes non renseignés restent signalés. La réconciliation ne certifie pas un bilan incomplet.</p>
+        <details *ngIf="r.journal.length"><summary>Journal des décisions ({{r.journal.length}})</summary>
+          <ul><li *ngFor="let d of r.journal">{{d.action === 'VALIDER' ? 'Validation' : d.action === 'REFUSER' ? 'Refus' : 'Annulation'}} · {{d.date | date:'dd/MM/yyyy HH:mm'}} · {{d.auteur}} — {{d.motif}}
+            <ul *ngIf="d.affectations?.length"><li *ngFor="let a of d.affectations">{{a.secteur}} → {{a.libelle}} : {{a.avant === null ? '—' : (a.avant | number:'1.2-2':'fr')}} → {{a.apres === null ? '—' : (a.apres | number:'1.2-2':'fr')}} tCO₂e</li></ul>
+            <span *ngIf="!d.affectations?.length && d.poste"> · {{libelleScope(d.poste)}} : {{d.posteAvant | number:'1.2-2':'fr'}} → {{d.posteApres | number:'1.2-2':'fr'}} tCO₂e</span></li></ul>
+        </details>
+      </ng-container>
+    </div>
+    <footer class="modal-footer">
+      <button type="button" [disabled]="occupe" (click)="dialogueScopes.close()">Fermer sans changement</button>
+      <button class="primary" type="button" *ngIf="reconciliation?.active" [disabled]="occupe || !motifScope.trim()" (click)="confirmerReconciliation(true,dialogueScopes)">Annuler la correction</button>
+      <button type="button" *ngIf="reconciliation && !reconciliation.active" [disabled]="occupe || !motifScope.trim()"
+        (click)="confirmerReconciliation(false,dialogueScopes,true)">Refuser / conserver les données</button>
+      <button class="primary" type="button" *ngIf="reconciliation?.proposition?.eligible && !reconciliation?.active"
+        [disabled]="occupe || !optionScope || !absenceDoubleComptage || !motifScope.trim()" (click)="confirmerReconciliation(false,dialogueScopes)">Valider la réconciliation</button>
+    </footer>
+  </dialog>
+  <dialog #dialogueRecalcul aria-labelledby="titre-recalcul" (cancel)="occupe && $event.preventDefault()">
+    <header class="modal-header"><h2 id="titre-recalcul">Source de synthèse · {{cibleRecalcul?.annee}}</h2>
+      <button type="button" [disabled]="occupe" (click)="dialogueRecalcul.close()">Fermer</button></header>
+    <div class="modal-content">
+      <p *ngIf="occupe && !comparaison">Calcul en cours…</p>
+      <p class="notice error" *ngIf="erreurRecalcul" role="alert">{{erreurRecalcul}}</p>
+      <ng-container *ngIf="comparaison as c">
+        <p>Le fichier d’origine reste intact. Le recalcul utilise les formulaires modifiables et les facteurs applicables à cette année.</p>
+        <div class="table-wrap"><table class="comparison">
+          <thead><tr><th>Source</th><th>Total (t CO₂e)</th><th>État</th></tr></thead>
+          <tbody>
+            <tr><td>Classeur historique</td><td>{{c.archive.bilanCarboneTotalGlobal | number:'1.0-3':'fr'}}</td><td>{{c.source === 'ARCHIVE' ? 'Active' : 'Conservée'}}</td></tr>
+            <tr><td>Formulaires métier</td><td>{{c.recalcul.bilanCarboneTotalGlobal | number:'1.0-3':'fr'}}</td><td>{{c.source === 'RECALCUL' ? 'Active' : 'Aperçu'}}</td></tr>
+            <tr *ngIf="c.reconciliationBilan"><td>Bilan réconcilié (validé)</td><td>{{totalDecision | number:'1.0-3':'fr'}}</td><td>{{c.source === 'RECONCILIE' ? 'Active' : 'Historique de décision'}}</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Comparaison par secteur</h3>
+        <div class="table-wrap"><table class="comparison">
+          <thead><tr><th>Secteur</th><th>Historique (tCO₂e)</th><th>Recalculé</th><th>Écart</th><th>Constat</th></tr></thead>
+          <tbody><tr *ngFor="let l of c.rapport.secteurs"><td>{{l.secteur}}</td>
+            <td>{{l.historique === null ? '—' : (l.historique | number:'1.0-3':'fr')}}</td>
+            <td>{{l.recalcule === null ? '—' : (l.recalcule | number:'1.0-3':'fr')}}</td>
+            <td>{{l.ecart === null ? '—' : (l.ecart | number:'1.0-3':'fr')}}</td><td>{{l.constat}}</td></tr></tbody>
+        </table></div>
+        <p class="notice" *ngIf="!c.rapport.activationPossible">Recalcul non activable : les écarts ou anomalies doivent être résolus. Le bilan historique est conservé.</p>
+        <details *ngIf="c.rapport.blocages.length" open><summary>Blocages ({{c.rapport.blocages.length}})</summary>
+          <ul><li *ngFor="let a of c.rapport.blocages">{{a}}</li></ul></details>
+        <details *ngIf="c.rapport.donneesNonTransferees.length" open><summary>Données non reproduites ou non transférées ({{c.rapport.donneesNonTransferees.length}})</summary>
+          <ul><li *ngFor="let a of c.rapport.donneesNonTransferees">{{a}}</li></ul></details>
+        <details *ngIf="c.rapport.anomaliesExcel.length" open><summary>Incohérences du classeur ({{c.rapport.anomaliesExcel.length}})</summary>
+          <ul><li *ngFor="let a of c.rapport.anomaliesExcel">{{a}}</li></ul></details>
+        <section *ngIf="c.rapport.contributions?.length" class="reconciliation-section">
+          <h3>Décomposition des écarts identifiés</h3>
+          <p>Contributions calculées à partir du classeur, sans modification des données. Une égalité numérique ne remplace pas la validation métier.</p>
+          <div class="table-wrap"><table class="comparison">
+            <thead><tr><th>Secteur</th><th>Source / constat</th><th>Variation (tCO₂e)</th></tr></thead>
+            <tbody><tr *ngFor="let d of c.rapport.contributions"><td>{{d.secteur}}</td><td>{{d.constat}}</td><td>{{d.variation | number:'1.0-6':'fr'}}</td></tr></tbody>
+          </table></div>
+          <div class="table-wrap"><table class="comparison">
+            <thead><tr><th>Secteur</th><th>Écart expliqué</th><th>Résiduel (tCO₂e)</th><th>Constat</th></tr></thead>
+            <tbody><tr *ngFor="let d of c.rapport.ecartsExpliques"><td>{{d.secteur}}</td><td>{{d.variationExpliquee | number:'1.0-6':'fr'}}</td><td>{{d.residuel | number:'1.0-6':'fr'}}</td><td>{{d.expliqueNumeriquement ? 'Écart numériquement couvert (à valider)' : 'Écart résiduel à examiner'}}</td></tr></tbody>
+          </table></div>
+        </section>
+        <h3 *ngIf="c.facteurs.length">Facteurs d'émission manquants</h3>
+        <p *ngIf="c.facteurs.length">Sélectionnez uniquement les correspondances vérifiées. Les valeurs validées servent de secours pour ce bilan et cette année ; le référentiel annuel partagé n’est jamais remplacé.</p>
+        <div class="table-wrap" *ngIf="c.facteurs.length"><table class="comparison">
+          <thead><tr><th>Facteur recherché</th><th>Valeur du classeur</th><th>Source / constat</th><th>Valider</th></tr></thead>
+          <tbody><tr *ngFor="let p of c.facteurs"><td>{{p.demande.categorie}} / {{p.demande.type}} / {{p.demande.unite ?? 'unité non spécifiée'}}</td>
+            <td>{{p.facteur ? (p.facteur.valeur | number:'1.0-6':'fr') : '—'}} {{p.facteur?.unite === 'produit' || p.facteur?.unite === 'evite' ? 'kgCO₂e/t' : p.facteur?.unite}}</td>
+            <td>{{p.facteur?.source}}<small class="detail-source">{{p.constat}}</small></td>
+            <td><input *ngIf="p.facteur" type="checkbox" #choix [disabled]="occupe" [checked]="facteursSelectionnes.has(p.id)" (change)="selectionFacteur(p.id,choix.checked)" [attr.aria-label]="'Valider '+p.demande.categorie+' '+p.demande.type"></td></tr></tbody>
+        </table></div>
+        <ng-container *ngIf="facteursSelectionnes.size">
+          <label>Motif de validation <textarea [(ngModel)]="motifFacteurs" maxlength="1000" rows="2" [disabled]="occupe"></textarea></label>
+          <label class="choice"><input type="checkbox" [(ngModel)]="confirmerValeursFacteurs" [disabled]="occupe"> Je confirme les catégories, traitements, unités et valeurs.</label>
+          <button class="primary" type="button" [disabled]="occupe || !motifFacteurs.trim() || !confirmerValeursFacteurs" (click)="validerFacteurs()">Enregistrer les facteurs et recalculer</button>
+        </ng-container>
+        <details *ngIf="c.facteursValides.length"><summary>Facteurs historiques validés ({{c.facteursValides.length}})</summary>
+          <ul><li *ngFor="let d of c.facteursValides">{{d.facteur.categorie}} / {{d.facteur.type}} : {{d.facteur.valeur}} {{d.facteur.unite}} ({{d.facteur.source}}) — {{d.auteur}}, {{d.date | date:'dd/MM/yyyy HH:mm'}} : {{d.motif}}</li></ul></details>
+        <details *ngIf="c.recalcul.avertissementsCalcul.length" open><summary>Avertissements de calcul ({{c.recalcul.avertissementsCalcul.length}})</summary>
+          <ul><li *ngFor="let a of c.recalcul.avertissementsCalcul">{{a}}</li></ul></details>
+        <section class="reconciliation-section">
+          <h3>Compléter les formulaires depuis le classeur conservé</h3>
+          <p>Comparez les valeurs actuelles avec les valeurs historiques. Les groupes quantité/unité sont traités ensemble. Les listes déjà occupées ne sont pas écrasées. Seuls les éléments absents et identifiés sont ajoutés, y compris les véhicules et les machines. Pour une destination existante, les différences de trajets sont proposées par groupe à confirmer explicitement.</p>
+          <button type="button" [disabled]="occupe" (click)="ouvrirComplement()">Examiner les données transférables</button>
+          <ng-container *ngIf="afficherComplement && complement as a">
+            <div *ngIf="a.nomsManquants.length">
+              <h4>Identités et dates du patrimoine à préciser</h4>
+              <p>Indiquez une adresse ou un identifiant vérifié pour distinguer les bâtiments homonymes ou les travaux sans nom. Ne renommez pas un même bâtiment pour contourner un conflit inter-années. Le mobilier sans date d’achat vérifiée reste dans l’archive.</p>
+              <label *ngFor="let source of a.nomsManquants">{{source}} — {{source.includes("!DATE") ? "Date d’achat vérifiée (AAAA-MM-JJ)" : "Nom / adresse"}}
+                <input [type]="source.includes('!DATE') ? 'date' : 'text'" maxlength="255" [ngModel]="nomsComplement[source] || ''" (ngModelChange)="modifierNom(source,$event)" [disabled]="occupe">
+              </label>
+              <button type="button" (click)="chargerComplement()" [disabled]="occupe">Actualiser l’aperçu</button>
+            </div>
+            <p *ngIf="complementSale" class="notice">Actualisez l’aperçu pour tenir compte des noms et dates renseignés.</p>
+            <p *ngIf="!a.groupes.length">Aucune différence scalaire transférable.</p>
+            <div class="table-wrap" *ngIf="a.groupes.length"><table class="comparison">
+              <thead><tr><th>Choisir</th><th>Cellule / champ</th><th>Actuel</th><th>Classeur</th><th>Unité</th></tr></thead>
+              <tbody *ngFor="let g of a.groupes"><tr *ngFor="let f of g.champs; let premier = first">
+                <td><input *ngIf="premier" type="checkbox" #choix [disabled]="occupe || complementSale" [checked]="groupesComplement.has(g.id)" (change)="selection(groupesComplement,g.id,choix.checked)" [attr.aria-label]="'Transférer '+g.id"></td>
+                <td>{{f.source}}</td><td>{{f.actuelle ?? '—'}}</td><td>{{f.proposee}}</td><td>{{f.unite}}</td>
+              </tr></tbody>
+            </table></div>
+            <h4 *ngIf="categoriesComplement.length">Listes de données</h4>
+            <div *ngFor="let cat of categoriesComplement" class="reconciliation-list">
+              <label class="choice"><input type="checkbox" #choix [disabled]="occupe || complementSale || listeBloquee(cat)" [checked]="listesComplement.has(cat)" (change)="selection(listesComplement,cat,choix.checked)">
+                {{cat}} — {{listeBloquee(cat) ? 'Aucun ajout sûr : vérifier les lignes existantes' : (rapprochement(cat) ? 'Ajouter uniquement les lignes absentes identifiées' : 'Importer la liste entière')}}</label>
+              <ul><li *ngFor="let l of lignesComplement(cat)">{{l.source}} : {{l.description}} — <strong>{{statutLigne(l)}}</strong>
+                <div class="table-wrap" *ngIf="l.differences?.length">
+                  <table class="comparison"><thead><tr><th>Champ</th><th>En base</th><th>Classeur</th></tr></thead>
+                    <tbody><tr *ngFor="let d of l.differences"><td>{{libelleDifference(d.champ)}}</td><td>{{valeurComparaison(d.actuelle)}}</td><td>{{valeurComparaison(d.proposee)}}</td></tr></tbody>
+                  </table>
+                </div></li></ul>
+              <details *ngIf="rapprochement(cat) && inventaire(cat).length"><summary>Données déjà présentes ({{inventaire(cat).length}})</summary>
+                <p>Vérifiez les identités et les opérations avant tout ajout. Une ligne existante en conflit n'est jamais écrasée.</p>
+                <ul><li *ngFor="let l of inventaire(cat)">{{l}}</li></ul>
+              </details>
+            </div>
+            <details *ngIf="a.avertissements.length"><summary>Diagnostics de lecture ({{a.avertissements.length}})</summary><details *ngFor="let g of diagnosticsComplement"><summary>{{g.titre}} ({{g.messages.length}})</summary><ul><li *ngFor="let w of g.messages">{{w}}</li></ul></details></details>
+            <label>Motif du complément <textarea [(ngModel)]="motifComplement" maxlength="1000" rows="2" [disabled]="occupe"></textarea></label>
+            <label class="choice"><input type="checkbox" [(ngModel)]="confirmationComplement" [disabled]="occupe"> Je valide les valeurs et les remplacements sélectionnés. Le bilan original reste conservé.</label>
+            <button class="primary" type="button" (click)="confirmerComplement()" [disabled]="occupe || complementSale || !confirmationComplement || !motifComplement.trim() || (!groupesComplement.size && !listesComplement.size)">Transférer les données et recalculer</button>
+          </ng-container>
+        </section>
+        <section class="reconciliation-section" *ngIf="c.choixSecteurs?.length">
+          <h3>Réconciliation par secteur</h3>
+          <p>Les secteurs non sélectionnés gardent leur montant historique. Seuls les postes calculables peuvent être sélectionnés. Une confirmation fige les valeurs affichées ; les scopes ne sont pas reconstruits à partir de sources incompatibles.</p>
+          <div class="table-wrap"><table class="comparison">
+            <thead><tr><th>Secteur</th><th>Source retenue</th><th>Montant retenu (tCO₂e)</th><th>Constat</th></tr></thead>
+            <tbody><tr *ngFor="let l of c.choixSecteurs">
+              <td>{{l.secteur}}</td><td><label class="choice"><input type="checkbox" #choix [checked]="secteursChoisis.has(l.id)" [disabled]="occupe || !l.eligible" (change)="selection(secteursChoisis,l.id,choix.checked)"> {{secteursChoisis.has(l.id) ? 'Recalculé' : 'Historique'}}</label></td>
+              <td>{{(secteursChoisis.has(l.id) ? l.recalcule : l.historique) | number:'1.0-3':'fr'}}</td><td>{{l.constat}}</td>
+            </tr></tbody>
+          </table></div>
+          <p><strong>Total proposé : {{totalReconciliation | number:'1.0-3':'fr'}} tCO₂e</strong></p>
+          <label>Motif de réconciliation (justifier les écarts et les anomalies) <textarea [(ngModel)]="motifBilan" maxlength="1000" rows="3" [disabled]="occupe"></textarea></label>
+          <label class="choice"><input type="checkbox" [(ngModel)]="confirmationBilan" [disabled]="occupe"> J’ai contrôlé les activités, unités, anomalies Excel et l’absence de double comptage. Je valide ce bilan mixte figé.</label>
+          <button type="button" class="primary" [disabled]="occupe || !secteursChoisis.size || secteursChoisis.size >= 10 || !motifBilan.trim() || !confirmationBilan" (click)="confirmerBilan()">Utiliser le bilan réconcilié</button>
+          <details *ngIf="c.reconciliationBilan as d"><summary>Dernière décision validée</summary>
+            <p>{{d.auteur}} — {{d.date | date:'dd/MM/yyyy HH:mm'}} : {{d.motif}}</p>
+            <ul><li *ngFor="let l of d.secteurs">{{l.secteur}} : {{l.retenue | number:'1.0-3':'fr'}} tCO₂e ({{l.recalcule ? 'recalculé' : 'historique'}})</li></ul>
+          </details>
+        </section>
+        <p>Changer la source affecte aussi les synthèses et le suivi qui utilisent ce bilan. Les données métier et l’archive ne sont pas effacées.</p>
+      </ng-container>
+    </div>
+    <footer class="modal-footer">
+      <button type="button" [disabled]="occupe" (click)="dialogueRecalcul.close()">Annuler</button>
+      <button class="primary" type="button" *ngIf="comparaison?.source === 'ARCHIVE'" [disabled]="occupe || !comparaison?.rapport?.activationPossible"
+              (click)="changerSource('RECALCUL', dialogueRecalcul)">Utiliser le recalcul</button>
+      <button class="primary" type="button" *ngIf="comparaison && comparaison.source !== 'ARCHIVE'" [disabled]="occupe"
+              (click)="changerSource('ARCHIVE', dialogueRecalcul)">Revenir au classeur</button>
+    </footer>
+  </dialog>
   <dialog #dialogueSuppression class="dialogue-suppression" aria-labelledby="titre-suppression"
           (cancel)="occupe && $event.preventDefault()">
     <header class="modal-header">
@@ -154,7 +377,7 @@
           Import antérieur à la journalisation : les valeurs d’origine ne sont pas connues. Seule la suppression de l’archive est possible.
         </p>
         <ng-container *ngIf="a.journalDisponible">
-          <p>{{a.champs.length}} champ(s) modifié(s) lors de l’import. {{conflitsSuppression}} conflit(s) détecté(s).</p>
+          <p>{{a.champs.length}} champ(s) journalisé(s) et {{a.lignes.length}} ligne(s) créée(s) lors de l’import. {{conflitsSuppression}} conflit(s) détecté(s).</p>
           <p class="suppression-alerte" *ngIf="conflitsSuppression">
             Certaines valeurs ont changé depuis l’import. L’annulation complète est bloquée afin de ne pas écraser ces modifications.
           </p>
@@ -172,6 +395,11 @@
               </tbody>
             </table>
           </div>
+          <div class="table-wrap" *ngIf="a.lignes.length"><table class="comparison">
+            <thead><tr><th>Ligne importée</th><th>État</th></tr></thead>
+            <tbody><tr *ngFor="let l of a.lignes" [class.conflict]="l.conflit"><td>{{l.modification.source}}</td>
+              <td>{{l.conflit ? l.motif : 'Supprimable'}}</td></tr></tbody>
+          </table></div>
         </ng-container>
       </ng-container>
     </div>

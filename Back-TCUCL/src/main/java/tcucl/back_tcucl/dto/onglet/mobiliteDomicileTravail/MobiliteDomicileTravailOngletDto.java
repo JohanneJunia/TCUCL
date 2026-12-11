@@ -97,6 +97,8 @@ public class MobiliteDomicileTravailOngletDto {
         return note;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNote(String note) {
         this.note = note;
     }
@@ -104,6 +106,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getVoitureThermiqueEtudiantKm() {
         return voitureThermiqueEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setVoitureThermiqueEtudiantKm(Integer voitureThermiqueEtudiantKm) {
         this.voitureThermiqueEtudiantKm = voitureThermiqueEtudiantKm;
@@ -113,6 +117,8 @@ public class MobiliteDomicileTravailOngletDto {
         return voitureElectriqueEtudiantKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVoitureElectriqueEtudiantKm(Integer voitureElectriqueEtudiantKm) {
         this.voitureElectriqueEtudiantKm = voitureElectriqueEtudiantKm;
     }
@@ -120,6 +126,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getVoitureHybrideEtudiantKm() {
         return voitureHybrideEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setVoitureHybrideEtudiantKm(Integer voitureHybrideEtudiantKm) {
         this.voitureHybrideEtudiantKm = voitureHybrideEtudiantKm;
@@ -129,6 +137,8 @@ public class MobiliteDomicileTravailOngletDto {
         return motoEtudiantKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setMotoEtudiantKm(Integer motoEtudiantKm) {
         this.motoEtudiantKm = motoEtudiantKm;
     }
@@ -136,6 +146,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getTrainRegionalEtudiantKm() {
         return trainRegionalEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTrainRegionalEtudiantKm(Integer trainRegionalEtudiantKm) {
         this.trainRegionalEtudiantKm = trainRegionalEtudiantKm;
@@ -145,6 +157,8 @@ public class MobiliteDomicileTravailOngletDto {
         return busEtudiantKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setBusEtudiantKm(Integer busEtudiantKm) {
         this.busEtudiantKm = busEtudiantKm;
     }
@@ -152,6 +166,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getMetroTramwayEtudiantKm() {
         return metroTramwayEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setMetroTramwayEtudiantKm(Integer metroTramwayEtudiantKm) {
         this.metroTramwayEtudiantKm = metroTramwayEtudiantKm;
@@ -161,6 +177,8 @@ public class MobiliteDomicileTravailOngletDto {
         return veloEtudiantKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVeloEtudiantKm(Integer veloEtudiantKm) {
         this.veloEtudiantKm = veloEtudiantKm;
     }
@@ -168,6 +186,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getTrottinetteElectriqueEtudiantKm() {
         return trottinetteElectriqueEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTrottinetteElectriqueEtudiantKm(Integer trottinetteElectriqueEtudiantKm) {
         this.trottinetteElectriqueEtudiantKm = trottinetteElectriqueEtudiantKm;
@@ -177,6 +197,8 @@ public class MobiliteDomicileTravailOngletDto {
         return veloElectriqueEtudiantKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVeloElectriqueEtudiantKm(Integer veloElectriqueEtudiantKm) {
         this.veloElectriqueEtudiantKm = veloElectriqueEtudiantKm;
     }
@@ -184,6 +206,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getMarcheAPiedEtudiantKm() {
         return marcheAPiedEtudiantKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setMarcheAPiedEtudiantKm(Integer marcheAPiedEtudiantKm) {
         this.marcheAPiedEtudiantKm = marcheAPiedEtudiantKm;
@@ -193,6 +217,8 @@ public class MobiliteDomicileTravailOngletDto {
         return nbJoursDeplacementEtudiant;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setNbJoursDeplacementEtudiant(Integer nbJoursDeplacementEtudiant) {
         this.nbJoursDeplacementEtudiant = nbJoursDeplacementEtudiant;
     }
@@ -200,6 +226,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getVoitureThermiqueSalarieKm() {
         return voitureThermiqueSalarieKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setVoitureThermiqueSalarieKm(Integer voitureThermiqueSalarieKm) {
         this.voitureThermiqueSalarieKm = voitureThermiqueSalarieKm;
@@ -209,6 +237,8 @@ public class MobiliteDomicileTravailOngletDto {
         return voitureElectriqueSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVoitureElectriqueSalarieKm(Integer voitureElectriqueSalarieKm) {
         this.voitureElectriqueSalarieKm = voitureElectriqueSalarieKm;
     }
@@ -216,6 +246,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getVoitureHybrideSalarieKm() {
         return voitureHybrideSalarieKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setVoitureHybrideSalarieKm(Integer voitureHybrideSalarieKm) {
         this.voitureHybrideSalarieKm = voitureHybrideSalarieKm;
@@ -225,6 +257,8 @@ public class MobiliteDomicileTravailOngletDto {
         return motoSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setMotoSalarieKm(Integer motoSalarieKm) {
         this.motoSalarieKm = motoSalarieKm;
     }
@@ -232,6 +266,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getTrainRegionalSalarieKm() {
         return trainRegionalSalarieKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTrainRegionalSalarieKm(Integer trainRegionalSalarieKm) {
         this.trainRegionalSalarieKm = trainRegionalSalarieKm;
@@ -241,6 +277,8 @@ public class MobiliteDomicileTravailOngletDto {
         return busSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setBusSalarieKm(Integer busSalarieKm) {
         this.busSalarieKm = busSalarieKm;
     }
@@ -248,6 +286,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getMetroTramwaySalarieKm() {
         return metroTramwaySalarieKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setMetroTramwaySalarieKm(Integer metroTramwaySalarieKm) {
         this.metroTramwaySalarieKm = metroTramwaySalarieKm;
@@ -257,6 +297,8 @@ public class MobiliteDomicileTravailOngletDto {
         return veloSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVeloSalarieKm(Integer veloSalarieKm) {
         this.veloSalarieKm = veloSalarieKm;
     }
@@ -264,6 +306,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getTrottinetteElectriqueSalarieKm() {
         return trottinetteElectriqueSalarieKm;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTrottinetteElectriqueSalarieKm(Integer trottinetteElectriqueSalarieKm) {
         this.trottinetteElectriqueSalarieKm = trottinetteElectriqueSalarieKm;
@@ -273,6 +317,8 @@ public class MobiliteDomicileTravailOngletDto {
         return veloElectriqueSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setVeloElectriqueSalarieKm(Integer veloElectriqueSalarieKm) {
         this.veloElectriqueSalarieKm = veloElectriqueSalarieKm;
     }
@@ -281,6 +327,8 @@ public class MobiliteDomicileTravailOngletDto {
         return marcheAPiedSalarieKm;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setMarcheAPiedSalarieKm(Integer marcheAPiedSalarieKm) {
         this.marcheAPiedSalarieKm = marcheAPiedSalarieKm;
     }
@@ -288,6 +336,8 @@ public class MobiliteDomicileTravailOngletDto {
     public Integer getNbJoursDeplacementSalarie() {
         return nbJoursDeplacementSalarie;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNbJoursDeplacementSalarie(Integer nbJoursDeplacementSalarie) {
         this.nbJoursDeplacementSalarie = nbJoursDeplacementSalarie;

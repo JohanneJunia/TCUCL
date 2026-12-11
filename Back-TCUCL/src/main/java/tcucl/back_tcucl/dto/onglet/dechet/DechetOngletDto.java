@@ -9,6 +9,7 @@ import tcucl.back_tcucl.entity.onglet.dechet.DechetOnglet;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class DechetOngletDto {
 
+    @com.fasterxml.jackson.annotation.JsonSetter(contentNulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
     public java.util.Map<String, Double> quantites;
     public java.util.List<tcucl.back_tcucl.entity.onglet.dechet.CategorieDechet> categories;
 
@@ -56,6 +57,8 @@ public class DechetOngletDto {
     public String getNote() {
         return note;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setNote(String note) {
         this.note = note;

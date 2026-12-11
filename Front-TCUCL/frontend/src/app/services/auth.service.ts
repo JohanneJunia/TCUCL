@@ -30,34 +30,45 @@ export class AuthService {
   private restoreSession(): void {
     const token = this.getToken();
     const storedUser = localStorage.getItem('user_info');
-    if (token) {
-      if (this.isTokenExpired(token)) {
-        this.logout();
+    if (!token && !storedUser) return;
+    if (!token || this.isTokenExpired(token) || !storedUser) {
+      this.clearSession();
+      return;
+    }
+    try {
+      const user = JSON.parse(storedUser) as UserInfo;
+      if (!user || typeof user.email !== 'string' || !Number.isInteger(user.id)
+          || !Number.isInteger(user.entiteId) || typeof user.superAdmin !== 'boolean'
+          || typeof user.estAdmin !== 'boolean') {
+        this.clearSession();
         return;
       }
+      this.userInfo.set(user);
       this.isAuthenticated.set(true);
-      if (storedUser) {
-        try {
-          this.userInfo.set(JSON.parse(storedUser));
-        } catch (e) {
-          console.error('Erreur parsing user_info', e);
-        }
-      }
+    } catch {
+      this.clearSession();
     }
   }
 
+  /** Contrôle local de forme et de durée seulement ; la signature est validée par le serveur. */
   isTokenExpired(token: string): boolean {
     try {
       const parts = token.split('.');
-      if (parts.length !== 3) return false;
-      const payload = JSON.parse(atob(parts[1]));
-      if (payload.exp && Date.now() >= payload.exp * 1000) {
-        return true;
-      }
-      return false;
+      if (parts.length !== 3 || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p))) return true;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+      return typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)
+        || Date.now() >= payload.exp * 1000;
     } catch {
-      return false;
+      return true;
     }
+  }
+
+  clearSession(): void {
+    this.isAuthenticated.set(false);
+    this.userInfo.set(null);
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user_info');
   }
 
   login(email: string, password: string): Observable<boolean> {
@@ -78,17 +89,14 @@ export class AuthService {
         map(() => true),
         catchError(error => {
           console.error('Erreur login', error);
-          this.isAuthenticated.set(false);
+          this.clearSession();
           return of(false);
         })
       );
   }
 
   logout(): void {
-    this.isAuthenticated.set(false);
-    this.userInfo.set(null);
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('user_info');
+    this.clearSession();
     this.router.navigate(['/login']);
   }
 

@@ -71,7 +71,6 @@ public class GestionnaireErreurController {
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<String> handleAuthenticationException(AuthenticationException ex) {
-        System.out.print(ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ERREUR_AUTHENTIFICATION);
     }
 
@@ -86,25 +85,45 @@ public class GestionnaireErreurController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
+    @ExceptionHandler(tcucl.back_tcucl.exceptionPersonnalisee.FacteurManquantException.class)
+    public ResponseEntity<String> handleFacteurManquant(tcucl.back_tcucl.exceptionPersonnalisee.FacteurManquantException ex) {
+        return ResponseEntity.unprocessableEntity().body(ex.getMessage());
+    }
+
+    @ExceptionHandler(tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException.class)
+    public ResponseEntity<String> handleDonneeInvalide(tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException ex) {
+        return ResponseEntity.badRequest().body(ex.getMessage());
+    }
+
     @ExceptionHandler({IllegalArgumentException.class,
             org.springframework.web.bind.MissingServletRequestParameterException.class})
     public ResponseEntity<String> handleInvalidInput(Exception ex) {
-        return ResponseEntity.badRequest().body(ex.getMessage());
+        return ResponseEntity.badRequest().body("Requête invalide. Vérifiez les données transmises.");
     }
 
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public ResponseEntity<String> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
+        return ResponseEntity.status(ex.getStatusCode()).body(ex.getStatusCode().is5xxServerError()
+                ? tcucl.back_tcucl.Constante.ERREUR_INTERNE : ex.getReason());
     }
 
-    //Tout le reste
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<String> handleJsonInvalide() {
+        return ResponseEntity.badRequest().body("JSON invalide : vérifiez les types et le format des champs.");
+    }
+
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    public ResponseEntity<String> handleValidation(jakarta.validation.ConstraintViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getConstraintViolations().stream()
+                .map(jakarta.validation.ConstraintViolation::getMessage).distinct()
+                .collect(java.util.stream.Collectors.joining("\n")));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleException(Exception ex) {
-        // todo_toProd  A Décommenter en prod afin de ne pas afficher les messages d'erreurs
-        // return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ERREUR_INTERNE);
-
-        // todo_toProd A Commenter en prod afin d'afficher les messages'    
-        ex.printStackTrace();
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ex.getMessage());
+        // Le détail technique reste côté serveur, sans corps de requête ni jeton.
+        org.slf4j.LoggerFactory.getLogger(GestionnaireErreurController.class)
+                .error("Erreur interne ({})", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(tcucl.back_tcucl.Constante.ERREUR_INTERNE);
     }
 }

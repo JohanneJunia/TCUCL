@@ -47,6 +47,8 @@ public class MachineEmissionFugitiveDto {
         return descriptionMachine;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setDescriptionMachine(String descriptionMachine) {
         this.descriptionMachine = descriptionMachine;
     }
@@ -56,6 +58,8 @@ public class MachineEmissionFugitiveDto {
     public Float getQuantiteFluideKg() {
         return quantiteFluideKg;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setQuantiteFluideKg(Float quantiteFluideKg) {
         this.quantiteFluideKg = quantiteFluideKg;
@@ -72,6 +76,8 @@ public class MachineEmissionFugitiveDto {
     public Float getTauxDeFuite() {
         return tauxDeFuite;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setTauxDeFuite(Float tauxDeFuite) {
         this.tauxDeFuite = tauxDeFuite;

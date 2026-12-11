@@ -48,6 +48,8 @@ public class AchatTextileDto {
         return Chemise_nb;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setChemise_nb(Integer chemise_nb) {
         Chemise_nb = chemise_nb;
     }
@@ -55,6 +57,8 @@ public class AchatTextileDto {
     public Integer getPolaire_nb() {
         return Polaire_nb;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setPolaire_nb(Integer polaire_nb) {
         Polaire_nb = polaire_nb;
@@ -64,6 +68,8 @@ public class AchatTextileDto {
         return Pull_Acrylique_nb;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setPull_Acrylique_nb(Integer pull_Acrylique_nb) {
         Pull_Acrylique_nb = pull_Acrylique_nb;
     }
@@ -71,6 +77,8 @@ public class AchatTextileDto {
     public Integer getPull_Coton_nb() {
         return Pull_Coton_nb;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setPull_Coton_nb(Integer pull_Coton_nb) {
         Pull_Coton_nb = pull_Coton_nb;
@@ -80,6 +88,8 @@ public class AchatTextileDto {
         return T_shirt_polyester_nb;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setT_shirt_polyester_nb(Integer t_shirt_polyester_nb) {
         T_shirt_polyester_nb = t_shirt_polyester_nb;
     }
@@ -87,6 +97,8 @@ public class AchatTextileDto {
     public Integer getJean_nb() {
         return Jean_nb;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setJean_nb(Integer jean_nb) {
         Jean_nb = jean_nb;
@@ -96,6 +108,8 @@ public class AchatTextileDto {
         return Sweat_nb;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setSweat_nb(Integer sweat_nb) {
         Sweat_nb = sweat_nb;
     }
@@ -103,6 +117,8 @@ public class AchatTextileDto {
     public Integer getVeste_Anorak_nb() {
         return Veste_Anorak_nb;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setVeste_Anorak_nb(Integer veste_Anorak_nb) {
         Veste_Anorak_nb = veste_Anorak_nb;
@@ -112,6 +128,8 @@ public class AchatTextileDto {
         return Manteau_nb;
     }
 
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+
     public void setManteau_nb(Integer manteau_nb) {
         Manteau_nb = manteau_nb;
     }
@@ -119,6 +137,8 @@ public class AchatTextileDto {
     public Integer getChaussure_nb() {
         return Chaussure_nb;
     }
+
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
     public void setChaussure_nb(Integer chaussure_nb) {
         Chaussure_nb = chaussure_nb;

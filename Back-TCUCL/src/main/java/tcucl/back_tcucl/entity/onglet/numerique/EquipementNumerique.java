@@ -13,17 +13,19 @@ public class EquipementNumerique {
     private Long id;
 
     private Integer valeurEnumEquipement;
-    private Integer nombre;
+    private Double nombre;
     private Integer dureeAmortissement;
     private Boolean emissionsGesPrecisesConnues;
     private Float emissionsReellesParProduitKgCO2e;
 
     @AssertTrue(message = "L'indicateur 'emissionsGesPrecisesConnues' doit être renseigné.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isEmissionsConnuesNonNull() {
         return emissionsGesPrecisesConnues != null;
     }
 
     @AssertTrue(message = "Si les émissions GES sont connues, la valeur doit être renseignée et > 0.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isValeurPresenteSiConnue() {
         if (Boolean.TRUE.equals(emissionsGesPrecisesConnues)) {
             return emissionsReellesParProduitKgCO2e != null && emissionsReellesParProduitKgCO2e > 0.0f;
@@ -32,6 +34,7 @@ public class EquipementNumerique {
     }
 
     @AssertTrue(message = "Si les émissions GES ne sont pas connues, la valeur doit être nulle ou 0.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isValeurVideSiInconnue() {
         if (Boolean.FALSE.equals(emissionsGesPrecisesConnues)) {
             return emissionsReellesParProduitKgCO2e == null || emissionsReellesParProduitKgCO2e == 0.0f;
@@ -39,6 +42,15 @@ public class EquipementNumerique {
         return true;
     }
 
+
+    @AssertTrue(message = "Quantité positive finie ; nombre entier pour les équipements, montant décimal pour les euros.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isNombreValide() {
+        return nombre == null || (Double.isFinite(nombre) && nombre >= 0 &&
+            (getEquipement() == EnumNumerique_Equipement.AUTRE_NUMERIQUE_EN_EUROS
+                ? java.math.BigDecimal.valueOf(nombre).stripTrailingZeros().scale()<=2
+                : nombre == Math.rint(nombre) && nombre <= Integer.MAX_VALUE));
+    }
 
     public Long getId() {
         return id;
@@ -48,11 +60,11 @@ public class EquipementNumerique {
         this.id = id;
     }
 
-    public int getNombre() {
+    public double getNombre() {
         return nombre != null ? nombre : 0;
     }
 
-    public void setNombre(int nombre) {
+    public void setNombre(double nombre) {
         this.nombre = nombre;
     }
 

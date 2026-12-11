@@ -1,3 +1,4 @@
+import { messageErreurSaisie } from "../message-erreur-saisie";
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpClientModule } from '@angular/common/http';
@@ -18,6 +19,7 @@ import { AutreImmobMapperService } from './autre-immob-mapper.service';
   imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
 })
 export class AutreImmobilisationPageComponent implements OnInit {
+  erreurSauvegarde = "";
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -151,9 +153,10 @@ export class AutreImmobilisationPageComponent implements OnInit {
     const payload = this.mapper.toDto({ ...this.items, estTermine: this.estTermine });
     this.http.patch(ApiEndpoints.autreImmobilisationOnglet.update(id), payload, { headers }).subscribe({
       next: () => {
+        this.erreurSauvegarde = "";
         this.loadResultats(id);
       },
-      error: err => console.error('PATCH immob echoue', err)
+      error: err => { this.erreurSauvegarde = messageErreurSaisie(err); console.error("PATCH immob echoue", err); }
     });
   }
 

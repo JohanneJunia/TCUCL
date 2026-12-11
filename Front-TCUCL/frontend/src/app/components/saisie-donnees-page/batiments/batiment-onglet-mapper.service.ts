@@ -52,10 +52,10 @@ export class BatimentOngletMapperService {
       surfaceEnM2: b.surfaceEnM2,
       dateConstruction: b.dateConstruction,
       dateDerniereGrosseRenovation: b.dateDerniereGrosseRenovation,
-      typeBatiment: b.typeBatiment,
-      typeStructure: b.typeStructure,
+      typeBatiment: b.acvBatimentRealisee ? "NA" : b.typeBatiment,
+      typeStructure: b.acvBatimentRealisee ? "NA" : b.typeStructure,
       acvBatimentRealisee: b.acvBatimentRealisee,
-      emissionsGesReellesTCO2: b.emissionsGesReellesTCO2
+      emissionsGesReellesTCO2: b.acvBatimentRealisee ? b.emissionsGesReellesTCO2 : 0
     };
   }
 
@@ -91,6 +91,7 @@ export class BatimentOngletMapperService {
       mobilier: dto.mobilier,
       quantite: dto.quantite,
       poidsDuProduit: dto.poidsDuProduit,
+      emissionsReellesParProduit: dto.emissionsReellesParProduit ?? null,
       dureeAmortissement: dto.dureeAmortissement,
       dateAjout: dto.dateAjout
     };
@@ -102,6 +103,7 @@ export class BatimentOngletMapperService {
       mobilier: m.mobilier,
       quantite: m.quantite,
       poidsDuProduit: m.poidsDuProduit,
+      emissionsReellesParProduit: m.emissionsReellesParProduit ?? null,
       dureeAmortissement: m.dureeAmortissement,
       dateAjout: m.dateAjout
     };

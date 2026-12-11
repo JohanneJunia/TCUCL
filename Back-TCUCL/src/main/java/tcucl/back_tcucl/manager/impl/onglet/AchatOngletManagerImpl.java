@@ -30,6 +30,7 @@ public class AchatOngletManagerImpl implements AchatOngletManager {
 
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateAchatOngletPartiel(Long ongletId, AchatOngletDto achatOngletDto) {
         AchatOnglet achatOnglet = getAchatOngletById(ongletId);
 

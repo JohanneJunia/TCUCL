@@ -24,6 +24,7 @@ public class DechetOngletManagerImpl implements DechetOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateDechetOngletPartiel(Long ongletId, DechetOngletDto dechetOngletDto) {
         DechetOnglet dechetOnglet = getDechetOngletById(ongletId);
 
@@ -107,7 +108,7 @@ public class DechetOngletManagerImpl implements DechetOngletManager {
         if (dechetOngletDto.quantites != null) {
             dechetOngletDto.quantites.forEach((code, tonnes) -> {
                 if (tonnes == null || !Double.isFinite(tonnes) || tonnes < 0)
-                    throw new IllegalArgumentException("Quantité de déchets invalide");
+                    throw new tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException("Quantité de déchets invalide");
                 dechetOnglet.getQuantites().put(code, tonnes);
             });
         }

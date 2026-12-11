@@ -70,8 +70,10 @@ public class MobInternationalOngletController {
                                                     @RequestParam(name = "rajouter", defaultValue = "false") boolean rajouter) {
         try {
             return ResponseEntity.ok(mobInternationalOngletService.importVoyagesFromExcel(ongletId, file, rajouter));
-        } catch (IllegalArgumentException e) {
+        } catch (tcucl.back_tcucl.exceptionPersonnalisee.DonneeInvalideException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body("Classeur ou valeur invalide.");
         }
     }
 

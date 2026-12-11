@@ -22,6 +22,7 @@ public class EnergieOngletManagerImpl implements EnergieOngletManager {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateEnergieOngletPartiel(Long ongletId, EnergieOngletDto energieOngletDto) {
         EnergieOnglet energieOnglet = getEnergieOngletById(ongletId);
 

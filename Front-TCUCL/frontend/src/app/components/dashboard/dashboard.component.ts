@@ -10,7 +10,8 @@ import { AuthService } from '../../services/auth.service';
 import { ONGLET_KEYS } from '../../constants/onglet-keys';
 import { MatIcon } from '@angular/material/icon';
 import { BilanParSecteurComponent } from '../bilan-par-secteur/bilan-par-secteur.component';
-import { SyntheseEgesService, SyntheseConsolidee, EntiteSyntheseItem, SyntheseEgesResult } from '../../services/synthese-eges.service';
+import { SyntheseEgesService, SyntheseConsolidee, EntiteSyntheseItem, SyntheseEgesResult, valeurCalculable, avertissementsSynthese, libelleTotalBilan } from '../../services/synthese-eges.service';
+import { AvertissementsCalculComponent } from '../avertissements-calcul.component';
 import { UserService } from '../../services/user.service';
 import { ParamService } from '../params/params.service';
 
@@ -25,7 +26,7 @@ type YearRange = { label: string; value: number };
   standalone: true,
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
-  imports: [ImportHistoriqueComponent, CommonModule, FormsModule, BilanParSecteurComponent]
+  imports: [AvertissementsCalculComponent, ImportHistoriqueComponent, CommonModule, FormsModule, BilanParSecteurComponent]
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   @ViewChild('consolideCanvas') consolideCanvas?: ElementRef<HTMLCanvasElement>;
@@ -40,6 +41,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
   years: YearRange[] = [];
   sectors: { label: string, value: number }[] = [];
   total = 0;
+  avertissementsCalcul: string[] = [];
+  sourceBilan?: SyntheseEgesResult['sourceBilan'];
+  dateValidation?: string | null;
+  limitesBilan: string[] = [];
+  sourceConsolidee?: SyntheseEgesResult['sourceBilan'];
+  limitesConsolidees: string[] = [];
+  libelleTotal=libelleTotalBilan;
+  avertissementsConsolides: string[] = [];
+  private requeteSynthese = 0;
+  private requeteConsolidee = 0;
   establishmentName = '';
   consolideData?: SyntheseConsolidee;
   rawConsolideData?: SyntheseConsolidee;
@@ -247,9 +258,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const currentYear = this.selectedYear;
 
     if (!entiteId) return;
+    const requete = ++this.requeteSynthese;
+    this.sectors = [];
+    this.total = 0;
+    this.sourceBilan=undefined;this.dateValidation=null;this.limitesBilan=[];
+    this.avertissementsCalcul = ['Chargement de la synthèse.'];
 
     this.syntheseService.getSynthese(entiteId, currentYear)?.subscribe({
       next: (res) => {
+        if (requete !== this.requeteSynthese) return;
+        this.avertissementsCalcul = avertissementsSynthese(res);
+        this.sourceBilan=res.sourceBilan;this.dateValidation=res.dateValidationReconciliation;this.limitesBilan=res.limitesBilan??[];
         const mapping: Record<string, number | null | undefined> = {
           'Emissions fugitives': res.emissionFugitivesGlobal,
           'Energie': res.energieGlobal,
@@ -264,15 +283,19 @@ export class DashboardComponent implements OnInit, OnDestroy {
         };
 
         this.sectors = Object.entries(mapping).map(([label, value]) => {
-          const num = Number(value);
+          const num = valeurCalculable(value);
           return {
             label,
-            value: isNaN(num) ? 0 : num
+            value: num
             };
         });
-        this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
+        this.total = valeurCalculable(res.bilanCarboneTotalGlobal);
       },
-      error: err => console.error('Erreur fetchSectors:', err)
+      error: err => {
+        if (requete !== this.requeteSynthese) return;
+        this.avertissementsCalcul = ['Synthèse indisponible.'];
+        console.error('Erreur fetchSectors:', err);
+      }
     });
   }
 
@@ -294,8 +317,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   fetchConsolide(): void {
+    const requete = ++this.requeteConsolidee;
+    this.consolideData = undefined;
+    this.rawConsolideData = undefined;
+    this.avertissementsConsolides = ['Chargement de la synthèse consolidée.'];
     this.syntheseService.getSyntheseConsolidee(this.selectedYear)?.subscribe({
       next: data => {
+        if (requete !== this.requeteConsolidee) return;
         this.rawConsolideData = data;
         if (!this.consolideSelectionInitialized) {
           this.selectedConsolideEntiteIds = new Set((data.entites || []).map(e => e.entiteId));
@@ -303,7 +331,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
         }
         this.recomputeConsolideView();
       },
-      error: err => console.error('Erreur synthèse consolidée Super Admin', err)
+      error: err => {
+        if (requete !== this.requeteConsolidee) return;
+        this.avertissementsConsolides = ['Synthèse consolidée indisponible.'];
+        console.error('Erreur synthèse consolidée Super Admin', err);
+      }
     });
   }
 
@@ -342,7 +374,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
     );
 
     const sumField = (key: keyof SyntheseEgesResult): number =>
-      filteredEntites.reduce((acc, item) => acc + Number(item.synthese?.[key] ?? 0), 0);
+      filteredEntites.reduce((acc, item) => {
+        const valeur = item.synthese?.[key];
+        return acc + (typeof valeur === 'number' && Number.isFinite(valeur) ? valeur : 0);
+      }, 0);
+
+    this.sourceConsolidee=filteredEntites.some(e=>e.synthese.sourceBilan==='RECONCILIE')?'CONSOLIDE_MIXTE':undefined;
+    this.limitesConsolidees=filteredEntites.flatMap(e=>(e.synthese.limitesBilan??[]).map(l=>e.entiteNom+' : '+l));
+    this.avertissementsConsolides = filteredEntites.flatMap(item =>
+      avertissementsSynthese(item.synthese).map(message => item.entiteNom + ' : ' + message));
+    // Les avertissements propres à la consolidation (ex. débordement) restent visibles.
+    this.avertissementsConsolides.push(...avertissementsSynthese(this.rawConsolideData.totalParPoste)
+      .filter(message => message.startsWith('Consolidation :') || message.startsWith('Consolidation —')));
 
     const totalParPoste: SyntheseEgesResult = {
       emissionFugitivesGlobal: sumField('emissionFugitivesGlobal'),

@@ -14,21 +14,22 @@ final class JournalImportHistorique {
     record EtatChamp(Modification modification, BigDecimal actuelle, boolean conflit, String motif) {}
     record Ligne(long id, BigDecimal valeur) {}
 
-    record Cible(String table, String colonne, String filtre) {
+    record Cible(String table, String colonne, String filtre, boolean booleen) {
+        Cible(String table,String colonne,String filtre){this(table,colonne,filtre,false);}
+        String expression(){return booleen?"case when "+colonne+" then 1 when not "+colonne+" then 0 else null end":colonne;}
         List<Ligne> lire(JdbcTemplate db, long anneeId, boolean verrouiller) {
-            if (verrouiller && table.equals("achat_consommable")) {
+            if (verrouiller && (table.equals("achat_consommable") || table.equals("achat_textile") || table.equals("achat_restauration") || table.equals("dechet"))) {
                 // Empêche le remplacement du lien vers le consommable pendant la restauration.
-                db.queryForList("select achat_consommable_id from achat_onglet where annee_id=? for update",
-                        Long.class, anneeId);
+                db.queryForList("select annee_id from " + (table.equals("dechet") ? "dechet_onglet" : "achat_onglet") + " where annee_id=? for update", Long.class, anneeId);
             }
-            return db.query("select id," + colonne + " from " + table + " where " + filtre
+            return db.query("select id," + expression() + " from " + table + " where " + filtre
                     + (verrouiller ? " for update" : ""), (rs, i) ->
                     new Ligne(rs.getLong(1), rs.getBigDecimal(2)), anneeId);
         }
 
         BigDecimal ecrire(JdbcTemplate db, long anneeId, long ligneId, BigDecimal valeur) {
-            var lignes = db.query("update " + table + " set " + colonne + "=? where id=? and "
-                    + filtre + " returning " + colonne, (rs, i) -> rs.getBigDecimal(1),
+            var lignes = db.query("update " + table +  " set " + colonne + (booleen?"=(?::integer <> 0)":"=?") + " where id=? and "
+                    + filtre + " returning " + expression(), (rs, i) -> rs.getBigDecimal(1),
                     valeur, ligneId, anneeId);
             if (lignes.size() != 1) throw new IllegalStateException("Ligne métier introuvable.");
             return lignes.get(0); // Valeur réellement stockée (y compris arrondi PostgreSQL real).

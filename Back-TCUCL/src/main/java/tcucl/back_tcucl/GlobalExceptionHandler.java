@@ -10,7 +10,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<String> handleJsonParseError(HttpMessageNotReadableException ex) {
-        ex.printStackTrace(); // log console
-        return ResponseEntity.badRequest().body("Erreur de lecture JSON : " + ex.getMessage());
+        return ResponseEntity.badRequest().body("JSON invalide : vérifiez les types et le format des champs.");
     }
 }

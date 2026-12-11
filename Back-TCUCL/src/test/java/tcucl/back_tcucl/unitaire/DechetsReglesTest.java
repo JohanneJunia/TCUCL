@@ -69,7 +69,7 @@ class DechetsReglesTest {
 
         assertThat(resultat.getTotalProduit()).isZero();
         assertThat(resultat.getTotalEvite()).isZero();
-        verifyNoInteractions(categories);
+        verifyNoInteractions(categories, facteurs);
     }
 
     @Test

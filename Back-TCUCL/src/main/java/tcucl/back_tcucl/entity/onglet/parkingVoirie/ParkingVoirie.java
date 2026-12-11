@@ -30,17 +30,20 @@ public class ParkingVoirie {
 
 
     @AssertTrue(message = "Si les émissions sont connues, les types ne doivent pas être renseignés.")
-    public Boolean assertTypesAbsentSiEmissionsConnu() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTypesAbsentSiEmissionsConnu() {
         if (Boolean.TRUE.equals(emissionsGesConnues)) {
-            return valeurEnumType == null && valeurEnumTypeStructure == null;
+            return (valeurEnumType == null || valeurEnumType.equals(EnumParkingVoirie_Type.NA.getCode()))
+                    && (valeurEnumTypeStructure == null || valeurEnumTypeStructure.equals(EnumParkingVoirie_TypeStructure.NA.getCode()));
         }
         return true;
     }
 
     @AssertTrue(message = "Si les émissions ne sont pas connues, la valeur d'émissions doit être vide.")
-    public Boolean assertEmissionsVideSiInconnu() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isEmissionsVideSiInconnu() {
         if (Boolean.FALSE.equals(emissionsGesConnues)) {
-            return emissionsGesReelles == null;
+            return emissionsGesReelles == null || emissionsGesReelles == 0f;
         }
         return true;
     }
@@ -55,7 +58,7 @@ public class ParkingVoirie {
     }
 
     public void setType(EnumParkingVoirie_Type valeur) {
-        this.valeurEnumType = valeur.getCode();
+        this.valeurEnumType = valeur == null ? null : valeur.getCode();
     }
 
     public EnumParkingVoirie_Type getType() {
@@ -63,7 +66,7 @@ public class ParkingVoirie {
     }
 
     public void setTypeStructure(EnumParkingVoirie_TypeStructure valeur) {
-        this.valeurEnumTypeStructure = valeur.getCode();
+        this.valeurEnumTypeStructure = valeur == null ? null : valeur.getCode();
     }
 
     public EnumParkingVoirie_TypeStructure getTypeStructure() {

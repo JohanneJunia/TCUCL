@@ -262,6 +262,8 @@ Merci de ne renseigner que vos travaux de l'année, l'outil réintègre automati
         <th>Quantité</th>
         <th>Poids (kg)</th>
         <th>Durée amortissement</th>
+        <th>Date d'achat</th>
+        <th>Émissions unitaires (kgCO₂e)</th>
         <th>Action</th>
       </tr>
       </thead>
@@ -271,6 +273,8 @@ Merci de ne renseigner que vos travaux de l'année, l'outil réintègre automati
         <td>{{ mobilier.quantite }}</td>
         <td>{{ mobilier.poidsDuProduit }}</td>
         <td>{{ mobilier.dureeAmortissement }}</td>
+        <td>{{ mobilier.dateAjout || '—' }}</td>
+        <td>{{ mobilier.emissionsReellesParProduit ?? 'Référentiel' }}</td>
         <td>
           <button type="button" (click)="supprimerMobilier(i)" title="Supprimer">🗑️</button>
         </td>

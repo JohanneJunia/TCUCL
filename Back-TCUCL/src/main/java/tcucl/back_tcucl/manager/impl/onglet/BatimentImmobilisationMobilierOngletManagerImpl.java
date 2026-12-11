@@ -47,6 +47,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateBatimentImmobilisationMobilierOnglet(Long ongletId, BatimentImmobilisationMobilierOngletDto batimentImmobilisationMobilierOngletDto) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -109,6 +110,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterBatiment(BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet, BatimentExistantOuNeufConstruit batimentExistantOuNeufConstruit) {
         // 1. S'assurer que le batiment courant est attaché au contexte
         BatimentExistantOuNeufConstruit batimentExistantOuNeufConstruitAttache;
@@ -130,6 +132,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerBatimentFromOnglet(Long ongletId, Long batimentId) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -152,6 +155,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateBatimentPartiel(Long ongletId, Long batimentId, BatimentExistantOuNeufConstruitDto dto) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -168,10 +172,10 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
         if (dto.getNom_ou_adresse() != null) {
             batiment.setNom_ou_adresse(dto.getNom_ou_adresse());
         }
-        if (dto.getDateConstruction() != null) {
+        if (dto.getDateConstruction() != null || dto.isDateConstructionPresente()) {
             batiment.setDateConstruction(dto.getDateConstruction());
         }
-        if (dto.getDateDerniereGrosseRenovation() != null) {
+        if (dto.getDateDerniereGrosseRenovation() != null || dto.isDateDerniereGrosseRenovationPresente()) {
             batiment.setDateDerniereGrosseRenovation(dto.getDateDerniereGrosseRenovation());
         }
         if (dto.getAcvBatimentRealisee() != null) {
@@ -208,6 +212,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterEntretienCourant(BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet, EntretienCourant entretienCourant) {
 
         // 1. S'assurer que l'entretien courant est attaché au contexte
@@ -230,6 +235,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerEntretienCourantFromOnglet(Long ongletId, Long entretienCourantId) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -252,6 +258,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateEntretienCourantPartiel(Long ongletId, Long entretienCourantId, EntretienCourantDto dto) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -272,7 +279,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
         if (dto.getNom_adresse() != null) {
             entretienCourant.setNom_adresse(dto.getNom_adresse());
         }
-        if (dto.getDateTravaux() != null) {
+        if (dto.getDateTravaux() != null || dto.isDateTravauxPresente()) {
             entretienCourant.setDateTravaux(dto.getDateTravaux());
         }
         if (dto.getSurfaceConcernee() != null) {
@@ -307,6 +314,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void ajouterMobilierElectromenager(Long ongletId, MobilierElectromenagerDto mobilierElectromenagerDto) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
         batimentImmobilisationMobilierOnglet.ajouterMobilierElectromenagerViaDto(mobilierElectromenagerDto);
@@ -318,6 +326,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void supprimerMobilierElectromenagerFromOnglet(Long ongletId, Long mobilierElectromenagerId) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -342,6 +351,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateMobilierElectromenagerPartiel(Long ongletId, Long mobilierElectromenagerId, MobilierElectromenagerDto mobilierElectromenagerDto) {
         BatimentImmobilisationMobilierOnglet batimentImmobilisationMobilierOnglet = getBatimentImmobilisationMobilierOngletById(ongletId);
 
@@ -363,6 +373,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
         if (mobilierElectromenagerDto.getPoidsDuProduit() != null) {
             mobilierElectromenager.setPoidsDuProduit(mobilierElectromenagerDto.getPoidsDuProduit());
         }
+        if (mobilierElectromenagerDto.getEmissionsReellesParProduit() != null) mobilierElectromenager.setEmissionsReellesParProduit(mobilierElectromenagerDto.getEmissionsReellesParProduit());
         if (mobilierElectromenagerDto.getDureeAmortissement() != null) {
             mobilierElectromenager.setDureeAmortissement(mobilierElectromenagerDto.getDureeAmortissement());
         }

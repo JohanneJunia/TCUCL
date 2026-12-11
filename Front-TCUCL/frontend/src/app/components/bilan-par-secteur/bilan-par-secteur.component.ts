@@ -1,17 +1,20 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { libelleTotalBilan, SyntheseEgesResult } from '../../services/synthese-eges.service';
+import { AvertissementsCalculComponent } from '../avertissements-calcul.component';
 
 @Component({
   selector: 'app-bilan-par-secteur',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AvertissementsCalculComponent],
   template: `
     <div class="bilan-wrapper">
       <h2 class="table-title">
         Bilan des émissions de gaz à effet de serre, par poste, pour l'établissement
         {{ displayEstablishmentName }} sur l'année {{ displayYearRange }}
       </h2>
-      <table class="indicator-table">
+      <app-avertissements-calcul [messages]="avertissementsCalcul" [source]="sourceBilan" [dateValidation]="dateValidation" [limites]="limitesBilan"></app-avertissements-calcul>
+      <table *ngIf="sectors.length" class="indicator-table">
         <thead>
           <tr>
             <th></th>
@@ -24,7 +27,7 @@ import { CommonModule } from '@angular/common';
             <td>{{ s.value | number:'1.0-4' }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ libelleTotal(sourceBilan,avertissementsCalcul) }}</td>
             <td>{{ total | number:'1.0-4' }}</td>
           </tr>
         </tbody>
@@ -36,6 +39,11 @@ import { CommonModule } from '@angular/common';
 export class BilanParSecteurComponent {
   @Input() sectors: { label: string; value: number }[] = [];
   @Input() total: number = 0;
+  @Input() avertissementsCalcul: string[] = [];
+  @Input() sourceBilan?: SyntheseEgesResult['sourceBilan'];
+  @Input() dateValidation?: string | null;
+  @Input() limitesBilan: string[] = [];
+  libelleTotal=libelleTotalBilan;
   @Input() establishmentName: string = '';
   @Input() yearRangeLabel: string = '';
   @Input() referenceYear?: number;

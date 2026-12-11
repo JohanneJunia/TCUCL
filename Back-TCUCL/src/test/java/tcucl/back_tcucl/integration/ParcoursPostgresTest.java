@@ -192,6 +192,8 @@ class ParcoursPostgresTest extends SupportParcoursPostgres {
                 .andExpect(jsonPath("$.energieGlobal").value(12.0))
                 .andExpect(jsonPath("$.dechetGlobal").value(3.0))
                 .andExpect(jsonPath("$.bilanCarboneTotalGlobal").value(15.0))
+                .andExpect(jsonPath("$.calculComplet").value(false))
+                .andExpect(jsonPath("$.avertissementsCalcul").isNotEmpty())
                 .andExpect(jsonPath("$.bilanCarboneTotalParUsager").value(150.0))
                 .andExpect(jsonPath("$.emissionEvitee").value(2.0));
     }

@@ -22,6 +22,8 @@
     </nav>
 
     <main>
+      <app-avertissements-calcul [messages]="avertissementsCalcul" [source]="sourceBilan" [dateValidation]="dateValidation" [limites]="limitesBilan"></app-avertissements-calcul>
+      <details *ngIf="noteReconciliationScopes"><summary>Motif de réconciliation</summary><p>{{noteReconciliationScopes}}</p></details>
       <h2 class="table-title">{{ bilanTitle }}</h2>
       <table class="indicator-table">
         <thead>
@@ -36,14 +38,19 @@
             <td>{{ s.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
+            <td>{{ libelleTotal(sourceBilan,avertissementsCalcul) }}</td>
             <td>{{ total }}</td>
           </tr>
         </tbody>
       </table>
 
-      <h2 class="table-title">BILAN PAR SCOPE / POSTES</h2>
-      <table class="indicator-table">
+      <h2 class="table-title">{{ bilanMixte ? (scopesAjustes ? "SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)" : "SCOPES HISTORIQUES DE RÉFÉRENCE") : "BILAN PAR SCOPE / POSTES" }}</h2>
+      <p *ngIf="bilanMixte">Ventilation historique distincte du bilan réglementaire. Seuls les ajustements justifiés sont appliqués. Le symbole — indique une donnée indisponible, et non zéro.</p>
+      <p *ngIf="ecartScopesReference !== null">Écart résiduel entre secteurs et ventilation affichée : <strong>{{ecartScopesReference | number:'1.0-3'}} tCO₂e</strong>.</p>
+      <p *ngIf="scopesAjustes">Déchets avant ajustement : {{ referenceHistorique?.dechet | number:'1.0-3' }} tCO₂e. Les autres postes restent historiques.</p>
+      <details *ngIf="referenceHistorique?.avertissementsCalcul?.length"><summary>Limites de la référence historique</summary><ul><li *ngFor="let a of referenceHistorique?.avertissementsCalcul">{{a}}</li></ul></details>
+      <p *ngIf="bilanMixte && !scopeReference">Aucune ventilation historique disponible pour ce périmètre.</p>
+      <table *ngIf="!bilanMixte || scopeReference" class="indicator-table">
         <thead>
           <tr>
             <th></th>
@@ -53,16 +60,18 @@
         <tbody>
           <tr *ngFor="let sc of scopes">
             <td>{{ sc.label }}</td>
-            <td>{{ sc.value }}</td>
+            <td>{{ sc.value === null ? '—' : sc.value }}</td>
           </tr>
           <tr class="total">
-            <td>Bilan carbone total</td>
-            <td>{{ scopesTotal }}</td>
+            <td>{{ bilanMixte ? (scopesAjustes ? "Total des scopes historiques ajustés (indicatif)" : "Total des scopes historiques (référence)") : (avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total") }}</td>
+            <td>{{ scopesTotal === null ? '—' : scopesTotal }}</td>
           </tr>
         </tbody>
       </table>
 
       <h2 class="table-title">INDICATEURS DE SURFACE ET INTENSITÉ</h2>
+      <p *ngIf="bilanMixte && surfaceTotaleBatiments != null">Surface historique ; ratio carbone calculé sur le total réconcilié. Ratios énergétiques historiques si disponibles.</p>
+      <p *ngIf="bilanMixte && surfaceTotaleBatiments == null && referenceHistorique?.surfaceTotaleBatiments != null">Surface historique de référence : {{referenceHistorique?.surfaceTotaleBatiments | number:'1.0-2'}} m² (périmètre actif non confirmé).</p>
       <table class="indicator-table">
         <thead>
           <tr>

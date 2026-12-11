@@ -22,7 +22,8 @@ public class MachineEmissionFugitive {
     private Integer valeurEnumTypeMachine;
 
     @AssertTrue(message = "Le type de machine doit être vide si le taux de fuite est connu.")
-    public Boolean assertTypeMachineVideSiTauxConnu() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTypeMachineVideSiTauxConnu() {
         if (Boolean.TRUE.equals(tauxDeFuiteConnu)) {
             return valeurEnumTypeMachine == null
                     || valeurEnumTypeMachine.equals(EnumEmissionFugitive_TypeMachine.NA.getCode());
@@ -30,14 +31,16 @@ public class MachineEmissionFugitive {
         return true;
     }
     @AssertTrue(message = "Le taux de fuite doit être vide ou égal à 0 si le taux de fuite n’est pas connu.")
-    public Boolean assertTauxVideSiTauxInconnu() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTauxVideSiTauxInconnu() {
         if (Boolean.FALSE.equals(tauxDeFuiteConnu)) {
             return tauxDeFuite == null || tauxDeFuite == 0.0f;
         }
         return true;
     }
     @AssertTrue(message = "Le type de machine doit être renseigné si le taux de fuite n’est pas connu.")
-    public Boolean assertTypeMachineRenseigneSiTauxInconnu() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTypeMachineRenseigneSiTauxInconnu() {
         if (Boolean.FALSE.equals(tauxDeFuiteConnu)) {
             return valeurEnumTypeMachine != null
                     && !valeurEnumTypeMachine.equals(EnumEmissionFugitive_TypeMachine.NA.getCode());
@@ -45,7 +48,8 @@ public class MachineEmissionFugitive {
         return true;
     }
     @AssertTrue(message = "L'information sur la connaissance du taux de fuite doit être renseignée.")
-    public Boolean assertTauxConnuRenseigne() {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTauxConnuRenseigne() {
         return tauxDeFuiteConnu != null;
     }
 
@@ -94,8 +98,14 @@ public class MachineEmissionFugitive {
         this.quantiteFluideKg = quantiteFluideKg;
     }
 
+    @AssertTrue(message = "Le taux de fuite doit être compris entre 0 et 100 %.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTauxDeFuiteDansIntervalle() {
+        return tauxDeFuite == null || (Float.isFinite(tauxDeFuite) && tauxDeFuite >= 0f && tauxDeFuite <= 100f);
+    }
+
     public boolean getTauxDeFuiteConnu() {
-        return tauxDeFuiteConnu;
+        return Boolean.TRUE.equals(tauxDeFuiteConnu);
     }
 
     public void setTauxDeFuiteConnu(Boolean tauxDeFuiteConnu) {

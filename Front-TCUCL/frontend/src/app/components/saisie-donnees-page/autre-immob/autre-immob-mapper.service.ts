@@ -70,7 +70,8 @@ export class AutreImmobMapperService {
       dto.installationComplete_PuissanceTotale != null ||
       dto.panneaux_PuissanceTotale != null ||
       dto.onduleur_PuissanceTotale != null ||
-      dto.cablageEtStructure_PuissanceTotale != null;
+      dto.cablageEtStructure_PuissanceTotale != null ||
+      dto.cablageEtStructure_EmissionDeGes != null;
 
     return {
       pvInstallationPuissance: dto.installationComplete_PuissanceTotale ?? null,
@@ -102,19 +103,19 @@ export class AutreImmobMapperService {
       installationComplete_PuissanceTotale: model.pvInstallationPuissance,
       installationComplete_DureeDeVie: model.pvInstallationDuree,
       installationComplete_IsEmissionGESConnues: model.pvInstallationGESConnu,
-      installationComplete_EmissionDeGes: model.pvInstallationGESReel,
+      installationComplete_EmissionDeGes: model.pvInstallationGESConnu === false ? 0 : model.pvInstallationGESReel,
       panneaux_PuissanceTotale: model.pvPanneauxPuissance,
       panneaux_DureeDeVie: model.pvPanneauxDuree,
       panneaux_IsEmissionGESConnues: model.pvPanneauxGESConnu,
-      panneaux_EmissionDeGes: model.pvPanneauxGESReel,
+      panneaux_EmissionDeGes: model.pvPanneauxGESConnu === false ? 0 : model.pvPanneauxGESReel,
       onduleur_PuissanceTotale: model.pvOnduleursPuissance,
       onduleur_DureeDeVie: model.pvOnduleursDuree,
       onduleur_IsEmissionGESConnues: model.pvOnduleursGESConnu,
-      onduleur_EmissionDeGes: model.pvOnduleursGESReel,
+      onduleur_EmissionDeGes: model.pvOnduleursGESConnu === false ? 0 : model.pvOnduleursGESReel,
       cablageEtStructure_PuissanceTotale: model.pvCablagePuissance,
       cablageEtStructure_DureeDeVie: model.pvCablageDuree,
       cablageEtStructure_IsEmissionGESConnues: model.pvCablageGESConnu,
-      cablageEtStructure_EmissionDeGes: model.pvCablageGESReel,
+      cablageEtStructure_EmissionDeGes: model.pvCablageGESConnu === false ? 0 : model.pvCablageGESReel,
       estTermine: model.estTermine,
       note: model.note
     };
@@ -127,33 +128,41 @@ export class AutreImmobMapperService {
       });
     }
 
-    const groupe = map['groupe'] || {};
-    payload.groupesElectrogenes_Nombre = groupe.nombre ?? null;
-    payload.groupesElectrogenes_PoidsDuProduit = groupe.poids ?? null;
-    payload.groupesElectrogenes_DureeAmortissement = groupe.amortissement ?? null;
-    payload.groupesElectrogenes_IsEmissionConnue = groupe.gesConnu ?? null;
-    payload.groupesElectrogenes_EmissionReelle = groupe.gesReel ?? null;
+    const groupe = map['groupe'];
+    if (groupe) {
+      payload.groupesElectrogenes_Nombre = groupe.nombre ?? null;
+      payload.groupesElectrogenes_PoidsDuProduit = groupe.poids ?? null;
+      payload.groupesElectrogenes_DureeAmortissement = groupe.amortissement ?? null;
+      payload.groupesElectrogenes_IsEmissionConnue = groupe.gesConnu ?? null;
+      payload.groupesElectrogenes_EmissionReelle = groupe.gesConnu === false ? 0 : (groupe.gesReel ?? null);
+    }
 
-    const moteur = map['moteur'] || {};
-    payload.moteurElectrique_Nombre = moteur.nombre ?? null;
-    payload.moteurElectrique_PoidsDuProduit = moteur.poids ?? null;
-    payload.moteurElectrique_DureeAmortissement = moteur.amortissement ?? null;
-    payload.moteurElectrique_IsEmissionConnue = moteur.gesConnu ?? null;
-    payload.moteurElectrique_EmissionReelle = moteur.gesReel ?? null;
+    const moteur = map['moteur'];
+    if (moteur) {
+      payload.moteurElectrique_Nombre = moteur.nombre ?? null;
+      payload.moteurElectrique_PoidsDuProduit = moteur.poids ?? null;
+      payload.moteurElectrique_DureeAmortissement = moteur.amortissement ?? null;
+      payload.moteurElectrique_IsEmissionConnue = moteur.gesConnu ?? null;
+      payload.moteurElectrique_EmissionReelle = moteur.gesConnu === false ? 0 : (moteur.gesReel ?? null);
+    }
 
-    const autresKg = map['autresKg'] || {};
-    payload.autresMachinesKg_Nombre = autresKg.nombre ?? null;
-    payload.autresMachinesKg_PoidsDuProduit = autresKg.poids ?? null;
-    payload.autresMachinesKg_DureeAmortissement = autresKg.amortissement ?? null;
-    payload.autresMachinesKg_IsEmissionConnue = autresKg.gesConnu ?? null;
-    payload.autresMachinesKg_EmissionReelle = autresKg.gesReel ?? null;
+    const autresKg = map['autresKg'];
+    if (autresKg) {
+      payload.autresMachinesKg_Nombre = autresKg.nombre ?? null;
+      payload.autresMachinesKg_PoidsDuProduit = autresKg.poids ?? null;
+      payload.autresMachinesKg_DureeAmortissement = autresKg.amortissement ?? null;
+      payload.autresMachinesKg_IsEmissionConnue = autresKg.gesConnu ?? null;
+      payload.autresMachinesKg_EmissionReelle = autresKg.gesConnu === false ? 0 : (autresKg.gesReel ?? null);
+    }
 
-    const autresEur = map['autresEur'] || {};
-    payload.autresMachinesEur_Nombre = autresEur.nombre ?? null;
-    payload.autresMachinesEur_PoidsDuProduit = autresEur.poids ?? null;
-    payload.autresMachinesEur_DureeAmortissement = autresEur.amortissement ?? null;
-    payload.autresMachinesEur_IsEmissionConnue = autresEur.gesConnu ?? null;
-    payload.autresMachinesEur_EmissionReelle = autresEur.gesReel ?? null;
+    const autresEur = map['autresEur'];
+    if (autresEur) {
+      payload.autresMachinesEur_Nombre = autresEur.nombre ?? null;
+      payload.autresMachinesEur_PoidsDuProduit = autresEur.poids ?? null;
+      payload.autresMachinesEur_DureeAmortissement = autresEur.amortissement ?? null;
+      payload.autresMachinesEur_IsEmissionConnue = autresEur.gesConnu ?? null;
+      payload.autresMachinesEur_EmissionReelle = autresEur.gesConnu === false ? 0 : (autresEur.gesReel ?? null);
+    }
 
     return payload;
   }

@@ -164,3 +164,17 @@ dialog.dialogue-suppression {
 .dialogue-suppression button { color: #333; border-radius: 6px; }
 .dialogue-suppression .confirm-suppression { color: #fff; background: #333; border-color: #333; }
 .dialogue-suppression .confirm-suppression:hover:not(:disabled) { background: #222; }
+
+.reconciliation-section {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: #f7f7f7;
+  color: inherit;
+  font: inherit;
+}
+.reconciliation-section h4 { margin: 1rem 0 .5rem; }
+.reconciliation-section input[type="text"] { display: block; width: 100%; margin: .25rem 0 .75rem; font: inherit; }
+.reconciliation-list { margin: .75rem 0; }
+.detail-source { display: block; }
