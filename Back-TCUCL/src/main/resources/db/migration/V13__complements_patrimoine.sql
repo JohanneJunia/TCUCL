@@ -1,0 +1,3 @@
+ALTER TABLE mobilier_electromenager ADD COLUMN emissions_reelles_par_produit real;
+ALTER TABLE autre_immobilisation_onglet ADD COLUMN cablage_et_structure_emission_de_ges real;
+ALTER TABLE autre_immobilisation_onglet ADD COLUMN cablage_et_structure_is_emissiongesconnues boolean;

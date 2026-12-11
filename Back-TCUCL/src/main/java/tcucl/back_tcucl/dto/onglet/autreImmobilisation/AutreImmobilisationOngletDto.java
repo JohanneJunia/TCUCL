@@ -24,6 +24,13 @@ public class AutreImmobilisationOngletDto {
     private Integer onduleur_DureeDeVie;
     private Boolean onduleur_IsEmissionGESConnues;
     private Float onduleur_EmissionDeGes;
+    private Float cablageEtStructure_EmissionDeGes;
+    private Boolean cablageEtStructure_IsEmissionGESConnues;
+    public Float getCablageEtStructure_EmissionDeGes(){return cablageEtStructure_EmissionDeGes;}
+    public void setCablageEtStructure_EmissionDeGes(Float valeur){cablageEtStructure_EmissionDeGes=valeur;}
+    public Boolean getCablageEtStructure_IsEmissionGESConnues(){return cablageEtStructure_IsEmissionGESConnues;}
+    public void setCablageEtStructure_IsEmissionGESConnues(Boolean valeur){cablageEtStructure_IsEmissionGESConnues=valeur;}
+
 
     private Integer groupesElectrogenes_Nombre;
     private Float groupesElectrogenes_PoidsDuProduit;
@@ -54,6 +61,8 @@ public class AutreImmobilisationOngletDto {
 
     public AutreImmobilisationOngletDto(AutreImmobilisationOnglet entite) {
         this.id = entite.getId();
+        this.cablageEtStructure_EmissionDeGes=entite.getCablageEtStructure_EmissionDeGes();
+        this.cablageEtStructure_IsEmissionGESConnues=entite.getCablageEtStructure_IsEmissionGESConnues();
         this.estTermine = entite.getEstTermine();
         this.note = entite.getNote();
 

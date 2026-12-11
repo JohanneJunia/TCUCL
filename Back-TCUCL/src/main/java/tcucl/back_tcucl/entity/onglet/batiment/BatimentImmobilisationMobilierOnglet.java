@@ -115,6 +115,7 @@ public class BatimentImmobilisationMobilierOnglet extends Onglet {
         mobilierElectromenager.setMobilier(mobilierElectromenagerDto.getMobilier());
         mobilierElectromenager.setQuantite(mobilierElectromenagerDto.getQuantite());
         mobilierElectromenager.setPoidsDuProduit(mobilierElectromenagerDto.getPoidsDuProduit());
+        mobilierElectromenager.setEmissionsReellesParProduit(mobilierElectromenagerDto.getEmissionsReellesParProduit());
         mobilierElectromenager.setDureeAmortissement(mobilierElectromenagerDto.getDureeAmortissement());
 
         this.mobiliersElectromenagers.add(mobilierElectromenager);

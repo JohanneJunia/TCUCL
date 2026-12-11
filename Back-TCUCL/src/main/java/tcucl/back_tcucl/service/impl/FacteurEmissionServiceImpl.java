@@ -211,6 +211,8 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                     && Float.isFinite(facteur.getFacteurEmission())) return facteur;
             throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            FacteurEmission historique=tcucl.back_tcucl.historique.FacteursRecalculHistorique.secours(annee,cleanCat,cleanType,cleanUnite);
+            if(historique!=null)return historique;
             DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, cleanUnite);
             log.warn("Facteur d'émission introuvable pour categorie={} type={} unite={}, fallback à 0", cleanCat, cleanType, cleanUnite);
             FacteurEmission facteurEmission = new FacteurEmission();
@@ -232,6 +234,8 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
                     && Float.isFinite(facteur.getFacteurEmission())) return facteur;
             throw new NonTrouveGeneralCustomException("Facteur absent ou non fini");
         } catch (NonTrouveGeneralCustomException e) {
+            FacteurEmission historique=tcucl.back_tcucl.historique.FacteursRecalculHistorique.secours(annee,cleanCat,cleanType,null);
+            if(historique!=null)return historique;
             DiagnosticCalculEGES.facteur(annee, cleanCat, cleanType, null);
             log.warn("Facteur d'émission introuvable pour categorie={} type={}, fallback à 0", cleanCat, cleanType);
             FacteurEmission facteurEmission = new FacteurEmission();

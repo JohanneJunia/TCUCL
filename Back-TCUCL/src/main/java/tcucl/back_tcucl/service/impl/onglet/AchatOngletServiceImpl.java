@@ -108,11 +108,13 @@ public class AchatOngletServiceImpl implements AchatOngletService {
         resultat.setProduitsPharmaceutiques_Eur(
                 onglet.getAchatConsommable().getProduitsPharmaceutiques_Eur() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_AUTRE).getFacteurEmission();
+        Float depenseServices=onglet.getAchatConsommable().getServices_impPubArchiIngeMaintTechBat();
+        // Un facteur absent ne bloque pas un poste dont l'activité correspondante est nulle.
+        facteurEmissionParametre = depenseServices==null||depenseServices==0f?0f:
+                facteurEmissionService.findByCategorieAndType(anneeBilan,FacteurEmissionParametre.ACHATS_CONSOMMABLES,
+                    FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_AUTRE).getFacteurEmission();
         resultat.setServices_imprimerie_publicite_architecture_ingenierie_maintenance_multi_technique_des_batiments(
-                ((onglet.getAchatConsommable().getServices_impPubArchiIngeMaintTechBat() != null) ? onglet.getAchatConsommable().getServices_impPubArchiIngeMaintTechBat() : 0.0f) * facteurEmissionParametre/1000f);
+                (depenseServices==null?0f:depenseServices)*facteurEmissionParametre/1000f);
 
         facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
                 FacteurEmissionParametre.ACHATS_CONSOMMABLES,

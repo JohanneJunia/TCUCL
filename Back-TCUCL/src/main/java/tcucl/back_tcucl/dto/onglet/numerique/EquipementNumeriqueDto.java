@@ -12,7 +12,7 @@ public class EquipementNumeriqueDto {
     private Long id;
 
     private EnumNumerique_Equipement equipement;
-    private Integer nombre;
+    private Double nombre;
     private Integer dureeAmortissement;
     private Boolean emissionsGesPrecisesConnues;
     private Float emissionsReellesParProduitKgCO2e;
@@ -45,13 +45,13 @@ public class EquipementNumeriqueDto {
         this.equipement = equipement;
     }
 
-    public Integer getNombre() {
+    public Double getNombre() {
         return nombre;
     }
 
     @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
 
-    public void setNombre(Integer nombre) {
+    public void setNombre(Double nombre) {
         this.nombre = nombre;
     }
 

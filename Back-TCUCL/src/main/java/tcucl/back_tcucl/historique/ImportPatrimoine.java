@@ -52,15 +52,39 @@ final class ImportPatrimoine {
         if(v instanceof BigDecimal)b.avertissements().add(source+" : année seule ; date conventionnelle au 1er janvier (à vérifier).");
     }
 
-    private static void voyages(Map<String,Object> v,LecteurBilan.Bilan b,List<ImportListesHistoriques.Proposition> out){
-        boolean format=headers(v,"C6","PROS","E6","STAGES ETUDIANTS","G6","SEMESTRES ETUDIANTS",
-            "C7","Avion","D7","Train","E7","Avion","F7","Train","G7","Avion","H7","Train");
+    /** Dates sources incompatibles avec le millésime, visibles même avant une nouvelle tentative d'import. */
+    static List<String> anomaliesTemporelles(LecteurBilan.Bilan b) {
+        var out=new ArrayList<String>();
+        for(var p:b.postes())if(p.nom().equals("BATIMENTS")){
+            var v=new HashMap<String,Object>();p.cellules().forEach(c->v.put(c.adresse(),c.valeur()));
+            for(int r=8;r<=17;r++){
+                String c=date(v.get("B"+r),9999),renov=date(v.get("C"+r),9999);
+                signalerDate(out,b.annee(),"BATIMENTS!B"+r,c);
+                signalerDate(out,b.annee(),"BATIMENTS!C"+r,renov);
+                if(c!=null&&renov!=null&&renov.compareTo(c)<0)
+                    out.add("BATIMENTS!C"+r+" : rénovation antérieure à la construction ; ligne non transférable.");
+            }
+            for(int r=25;r<=34;r++)signalerDate(out,b.annee(),"BATIMENTS!C"+r,date(v.get("C"+r),9999));
+        }
+        return List.copyOf(out);
+    }
+    private static void signalerDate(List<String> out,int annee,String source,String d){
+        if(d!=null&&LocalDate.parse(d).getYear()>annee)
+            out.add(source+" : date "+d+" postérieure au bilan "+annee+" ; ligne non transférable sans correction de la source.");
+    }
+    static void voyages(Map<String,Object> v,LecteurBilan.Bilan b,List<ImportListesHistoriques.Proposition> out){
+        var decalage=FormatHistorique.decalage(v,FormatHistorique.MOBILITE);
+        if(decalage.isEmpty()){warn(b,"MOB INTERNATIO","structure absente ou ambiguë");return;}
+        int d=decalage.getAsInt();
+        boolean format=true;
+        boolean formation=headers(v,"I"+(6+d),"Formation continue / exec","I"+(7+d),"Avion","J"+(7+d),"Train");
+        if(!formation && (eq(v.get("I"+(7+d)),"Avion")||eq(v.get("J"+(7+d)),"Train")))format=false;
         var candidats=new ArrayList<ImportListesHistoriques.Proposition>();
-        for(int r=9;r<=124;r++){
-            if(!present(v,r,"CDEFGH"))continue;
-            Object pays=v.get("B"+r); var p=Arrays.stream(EnumMobInternationale_Pays.values()).filter(e->eq(pays,e.getLibelle())).findFirst().orElse(null);
-            var n=new int[6];boolean valide=format&&p!=null;
-            for(int j=0;j<6;j++){
+        for(int r=9+d;r<=124+d;r++){
+            if(!present(v,r,formation?"CDEFGHIJ":"CDEFGH"))continue;
+            Object pays=v.get("B"+r); var p=FormatHistorique.pays(pays);
+            var n=new int[8];boolean valide=format&&p!=null;
+            for(int j=0;j<(formation?8:6);j++){
                 Object x=v.get(""+(char)('C'+j)+r);
                 if(x==null)continue;
                 if(!entier(x)){valide=false;continue;}
@@ -68,9 +92,10 @@ final class ImportPatrimoine {
             }
             if(!valide){warn(b,"MOB INTERNATIO!B"+r,"pays, en-tête ou nombre de trajets invalide");continue;}
             if(Arrays.stream(n).allMatch(x->x==0))continue;
-            if(!Boolean.TRUE.equals(p.getIsAccessibleEnTrain())&&(n[1]>0||n[3]>0||n[5]>0)){
+            if(!eq(pays,p.getLibelle()))b.avertissements().add("MOB INTERNATIO!B"+r+" : destination « "+pays+" » reconnue comme « "+p.getLibelle()+" » ; vérifier avant confirmation.");
+            if(!Boolean.TRUE.equals(p.getIsAccessibleEnTrain())&&(n[1]>0||n[3]>0||n[5]>0||n[7]>0)){
                 warn(b,"MOB INTERNATIO!B"+r,"train non pris en charge pour ce pays");continue;}
-            add(candidats,"VOYAGES","MOB INTERNATIO!B"+r,p.getLibelle()+" · "+Arrays.stream(n).asLongStream().sum()+" trajets",p.getCode(),n[0],n[1],n[2],n[3],n[4],n[5],0,0);
+            add(candidats,"VOYAGES","MOB INTERNATIO!B"+r,p.getLibelle()+" · "+Arrays.stream(n).asLongStream().sum()+" trajets",p.getCode(),n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7]);
         }
         for(var c:candidats) {
             if(candidats.stream().filter(x->x.valeurs().get(0).equals(c.valeurs().get(0))).count()>1)
@@ -95,7 +120,7 @@ final class ImportPatrimoine {
                 ||(!connu&&(!zero(taux)||m==null||m==EnumEmissionFugitive_TypeMachine.NA))){
                 warn(b,source,"fluide, quantité, machine ou pourcentage de fuite non reconnu");continue;
             }
-            add(out,"FUGITIVES",source,nom+" · "+fluide+" · "+q+" kg",nom,fl.getCode(),f(q),connu,connu?f(taux)*100:null,connu?null:m.getCode());
+            add(out,"FUGITIVES",source,nom+" · "+fluide+" · "+FormatHistorique.nombre(q)+" kg",nom,fl.getCode(),f(q),connu,connu?f(taux)*100:null,connu?null:m.getCode());
         }
     }
 
@@ -115,7 +140,7 @@ final class ImportPatrimoine {
                 warn(b,source,"identité, date, surface ou données ACV/structure incomplètes");continue;
             }
             dateApprox(b,"BATIMENTS!B"+r,dc);dateApprox(b,"BATIMENTS!C"+r,dr);
-            add(out,"BATIMENTS",source,nom+" · "+surface+" m²",nom,construction,renovation,acv,acv?f(e):0f,acv?null:type.getCode(),f(surface),acv?null:structure.getCode());
+            add(out,"BATIMENTS",source,nom+" · "+FormatHistorique.nombre(surface)+" m²",nom,construction,renovation,acv,acv?f(e):0f,acv?null:type.getCode(),f(surface),acv?null:structure.getCode());
         }
     }
 
@@ -132,41 +157,61 @@ final class ImportPatrimoine {
                 warn(b,source,"entretien sans identité, quantités valides, ou ACV non prise en charge");continue;
             }
             dateApprox(b,"BATIMENTS!C"+r,dc);
-            add(out,"ENTRETIENS",source,nom+" · "+travaux+" · "+surface+" m²",nom,t.getCode(),d,type.getCode(),f(surface),i(duree));
+            add(out,"ENTRETIENS",source,nom+" · "+travaux+" · "+v.get("F"+r)+" · "+d+" · "+FormatHistorique.nombre(surface)+" m² · "+FormatHistorique.nombre(duree)+" ans",nom,t.getCode(),d,type.getCode(),f(surface),i(duree));
         }
     }
 
     private static void mobilier(Map<String,Object> v,LecteurBilan.Bilan b,List<ImportListesHistoriques.Proposition> out){
         boolean format=headers(v,"B44","Nombre","C44","Poids du produit idéalement","D44","Durée d'amortissement",
-            "E44","Emissions de GES précises connues?");
+            "E44","Emissions de GES précises connues?","F44","Emissions réelles par produit (kgCO2e)","G44","Emissions GES (TCO2e/an)");
         for(int r=45;r<=72;r++){
-            Object q=v.get("B"+r),p=v.get("C"+r),d=v.get("D"+r),nom=v.get("A"+r);
-            if(zero(q)&&zero(p)&&zero(d))continue;
-            var type=Arrays.stream(EnumBatiment_Mobilier.values()).filter(e->eq(nom,e.getLibelle())).findFirst().orElse(null);
-            if(!format||type==null||!entier(q)||i(q)==0||!entier(d)||i(d)==0||!Boolean.FALSE.equals(ouiNon(v.get("E"+r)))||!zero(v.get("F"+r))
-                ||!zero(p)||type==EnumBatiment_Mobilier.AUTRE_MOBILIER_EN_TONNES||type==EnumBatiment_Mobilier.AUTRE_MOBILIER_EN_EUROS){
-                warn(b,"BATIMENTS!B"+r,"mobilier : quantité, date d'achat, poids ou émissions non transférables");continue;
+            Object q=v.get("B"+r),p=v.get("C"+r),d=v.get("D"+r),nom=v.get("A"+r),e=v.get("F"+r);
+            if(zero(q))continue;
+            var type=Arrays.stream(EnumBatiment_Mobilier.values()).filter(x->eq(nom,x.getLibelle())).findFirst().orElse(null);
+            Boolean connu=ouiNon(v.get("E"+r));
+            String date=date(v.get("DATE"+r),b.annee());
+            if(!format||type==null||!entier(q)||i(q)==0||!entier(d)||i(d)==0||
+                (connu==null&&v.get("E"+r)!=null)|| (p!=null&&!num(p))||(Boolean.TRUE.equals(connu)?!num(e):!zero(e))){
+                warn(b,"BATIMENTS!B"+r,"mobilier : quantité, unité ou émissions non transférables");continue;
             }
-            // Aucun millésime d'achat dans ce modèle : les lignes déclarées en cours d'amortissement sont datées de l'exercice d'import.
-            b.avertissements().add("BATIMENTS!B"+r+" : date d'achat absente ; mobilier non transféré pour ne pas prolonger artificiellement l'amortissement.");
+            if(date==null){warn(b,"BATIMENTS!B"+r,"date d'achat absente ou invalide ; fournir une date vérifiée");continue;}
+            if(LocalDate.parse(date).getYear()<=b.annee()-i(d)){warn(b,"BATIMENTS!B"+r,"date incompatible avec un bien en cours d'amortissement");continue;}
+            if(!Boolean.TRUE.equals(connu)&&!facteurMobilierVerifie(v,r)){warn(b,"BATIMENTS!B"+r,"facteur ou résultat annuel non vérifiable");continue;}
+            var m=new tcucl.back_tcucl.entity.onglet.batiment.MobilierElectromenager();
+            m.setMobilier(type);m.setPoidsDuProduit(p==null?null:f(p));
+            if(!m.isPoidsProduitValide()){warn(b,"BATIMENTS!B"+r,"poids incompatible avec le type");continue;}
+            add(out,"MOBILIER","BATIMENTS!B"+r,nom+" · "+FormatHistorique.nombre(q)+" · "+date+" · "+FormatHistorique.nombre(d)+" ans",
+                type.getCode(),i(q),p==null?null:f(p),i(d),date,Boolean.TRUE.equals(connu)?f(e):null);
         }
+    }
+    static boolean facteurMobilierVerifie(Map<String,Object> v,int r){
+        Object q=v.get("B"+r),p=v.get("C"+r),d=v.get("D"+r),g=v.get("G"+r);
+        if(!positive(q)||!positive(d)||!num(g))return false;
+        Object facteur=v.get((positive(p)?"N":"L")+r);
+        if(!num(facteur)||!(positive(p)?FormatHistorique.texte(v.get("N44"),"FE (kgCO2e/kg produit)"):
+            FormatHistorique.texte(v.get("L44"),"Facteur d'émissions (kgCO2e/produit)")))return false;
+        var calcul=((BigDecimal)q).multiply((BigDecimal)facteur).multiply(positive(p)?(BigDecimal)p:BigDecimal.ONE)
+            .divide(((BigDecimal)d).movePointRight(3),java.math.MathContext.DECIMAL128);
+        return calcul.subtract((BigDecimal)g).abs().compareTo(new BigDecimal("0.00001"))<=0;
     }
 
     private static void parkings(Map<String,Object> v,LecteurBilan.Bilan b,List<ImportListesHistoriques.Proposition> out){
-        boolean format=headers(v,"B6","Nom /adresse","C6","Date construction","D6","Emissions GES connues ?","E6","Emissions de GES réelles (TCO2e/an)",
-            "F6","Type","G6","Nombre de m²","H6","Type de structure");
-        for(int r=7;r<=21;r++){
+        var offset=FormatHistorique.decalage(v,FormatHistorique.PARKINGS);
+        if(offset.isEmpty()){warn(b,"PARKINGS","structure absente ou ambiguë");return;}
+        int shift=offset.getAsInt();
+        boolean format=true;
+        for(int r=7+shift;r<=21+shift;r++){
             if(!present(v,r,"BCDEFGH"))continue;
             Object nom=v.get("B"+r),dc=v.get("C"+r),e=v.get("E"+r),surface=v.get("G"+r);
             Boolean connu=ouiNon(v.get("D"+r));String d=date(dc,b.annee()),source="PARKINGS!B"+r;
             var type=enumNom(EnumParkingVoirie_Type.values(),v.get("F"+r));var structure=enumNom(EnumParkingVoirie_TypeStructure.values(),v.get("H"+r));
-            if(!format||!nom(nom)||d==null||connu==null||!positive(surface)
-                ||(connu&&(!num(e)||type!=null&&type!=EnumParkingVoirie_Type.NA||structure!=null&&structure!=EnumParkingVoirie_TypeStructure.NA))
+            if(!format||!nom(nom)||d==null||connu==null||(connu?surface!=null&&!positive(surface):!positive(surface))
+                ||(connu&&(!num(e)||v.get("F"+r)!=null&&type!=EnumParkingVoirie_Type.NA||v.get("H"+r)!=null&&structure!=EnumParkingVoirie_TypeStructure.NA))
                 ||(!connu&&(!zero(e)||type==null||type==EnumParkingVoirie_Type.NA||structure==null||structure==EnumParkingVoirie_TypeStructure.NA))){
                 warn(b,source,"parking/voirie : date, surface, type ou émissions incompatibles");continue;
             }
             dateApprox(b,"PARKINGS!C"+r,dc);
-            add(out,"PARKINGS",source,nom+" · "+surface+" m²",nom,d,connu,connu?f(e):0f,connu?null:type.getCode(),f(surface),connu?null:structure.getCode());
+            add(out,"PARKINGS",source,nom+" · "+(surface==null?"surface inconnue":FormatHistorique.nombre(surface)+" m²"),nom,d,connu,connu?f(e):0f,connu?null:type.getCode(),surface==null?null:f(surface),connu?null:structure.getCode());
         }
     }
 }

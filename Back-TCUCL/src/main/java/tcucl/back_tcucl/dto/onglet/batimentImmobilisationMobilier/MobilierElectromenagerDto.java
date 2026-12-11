@@ -18,12 +18,18 @@ public class MobilierElectromenagerDto {
     private Integer quantite;
     private Float poidsDuProduit;
     private Integer dureeAmortissement;
+    private Float emissionsReellesParProduit;
+
+    public Float getEmissionsReellesParProduit(){return emissionsReellesParProduit;}
+    public void setEmissionsReellesParProduit(Float valeur){emissionsReellesParProduit=valeur;}
+
 
     public MobilierElectromenagerDto() {
     }
 
     public MobilierElectromenagerDto(MobilierElectromenager entity) {
         this.id = entity.getId();
+        this.emissionsReellesParProduit=entity.getEmissionsReellesParProduit();
         this.dateAjout = entity.getDateAjout();
         this.mobilier = entity.getMobilier();
         this.quantite = entity.getQuantite();

@@ -373,6 +373,7 @@ public class BatimentImmobilisationMobilierOngletManagerImpl implements Batiment
         if (mobilierElectromenagerDto.getPoidsDuProduit() != null) {
             mobilierElectromenager.setPoidsDuProduit(mobilierElectromenagerDto.getPoidsDuProduit());
         }
+        if (mobilierElectromenagerDto.getEmissionsReellesParProduit() != null) mobilierElectromenager.setEmissionsReellesParProduit(mobilierElectromenagerDto.getEmissionsReellesParProduit());
         if (mobilierElectromenagerDto.getDureeAmortissement() != null) {
             mobilierElectromenager.setDureeAmortissement(mobilierElectromenagerDto.getDureeAmortissement());
         }

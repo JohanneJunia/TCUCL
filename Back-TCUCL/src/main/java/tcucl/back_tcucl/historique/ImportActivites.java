@@ -35,6 +35,13 @@ final class ImportActivites {
         achat(resultat,"B10","Nb feuilles imprimées en jet d'encre","Nombre","feuilles","nb_feuilles_imprimees_jet_encre_nb");
         achat(resultat,"B11","Nb feuilles imprimées en toner","Nombre","feuilles","nb_feuilles_imprimees_toner_nb");
         achat(resultat,"D12","Produits pharmaceutiques","Quantité en €","€","produits_pharmaceutiques_eur");
+        achat(resultat,"D13","Services (imprimerie, publicité, architecture et ingénierie, maintenance multi-technique des bâtimen","Quantité en €","€","services_imp_pub_archi_inge_maint_tech_bat");
+        achat(resultat,"D14","Service/Enseignement","Quantité en €","€","service_enseignement");
+        achat(resultat,"D15","Service/Produits informatiques, électroniques et optiques","Quantité en €","€","service_produits_informatiques_electroniques_et_optiques");
+        achat(resultat,"D16","Service/Réparation et installation de machines et d'équipements","Quantité en €","€","service_reparation_et_installation_de_machines_et_d_equipements");
+        achat(resultat,"D17","Service/Transport terrestre","Quantité en €","€","service_transport_terrestre");
+        achat(resultat,"D18","Service / \"hébergement et restauration\"","Quantité en €","€","service_hebergement_et_restauration");
+        achat(resultat,"D19","Service de télécommunications","Quantité en €","€","service_de_telecommunications");
         return List.copyOf(resultat);
     }
 
@@ -50,10 +57,12 @@ final class ImportActivites {
             for (var cellule : poste.cellules()) valeurs.put(cellule.adresse(),cellule.valeur());
             for (var c : COLONNES) {
                 if (!c.feuille.equals(poste.nom()) || !valeurs.containsKey(c.cellule)) continue;
+                if(c.feuille.equals("ACHATS")&&Integer.parseInt(c.cellule.substring(1))>=13&&
+                   !memeTexte(valeurs.get("A20"),"Total - poste achats"))continue;
                 String ligne = c.cellule.substring(1);
                 boolean mobilite = c.feuille.equals("MOBILITE DOM-TRAV");
                 String entete = c.cellule.substring(0,1)+(mobilite?"8":"4");
-                if (!memeTexte(valeurs.get("A"+ligne),c.libelle) || !memeTexte(valeurs.get(entete),c.entete)) {
+                if (!(memeTexte(valeurs.get("A"+ligne),c.libelle)||c.cellule.equals("D13")&&memeTexte(valeurs.get("A"+ligne),tcucl.back_tcucl.entity.facteurEmission.FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_AUTRE)) || !memeTexte(valeurs.get(entete),c.entete)) {
                     bilan.avertissements().add(c.cle()+" : libellé ou unité inattendu, valeur ignorée.");
                     continue;
                 }

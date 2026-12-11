@@ -15,7 +15,13 @@ public class LecteurBilan {
     public record Poste(String nom, List<Cellule> cellules) {}
     public record Bilan(int annee, int salaries, int etudiants, String nomSource,
                         Map<String,BigDecimal> secteurs, BigDecimal total,
-                        List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs) {}
+                        List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs,
+                        DetailsSyntheseHistorique details) {
+        public Bilan(int annee, int salaries, int etudiants, String nomSource, Map<String,BigDecimal> secteurs, BigDecimal total,
+                     List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs) {
+            this(annee,salaries,etudiants,nomSource,secteurs,total,postes,facteurs,avertissements,erreurs,null);
+        }
+    }
 
     static final List<String> POSTES = List.of("ENERGIE","EMISSIONS FUGITIVES","MOBILITE DOM-TRAV",
         "AUTRE MOB FR","MOB INTERNATIO","BATIMENTS","PARKINGS","AUTO","NUMERIQUE","AUTRES IMMOB",
@@ -131,7 +137,9 @@ public class LecteurBilan {
         if(total!=null && secteurs.size()==SECTEURS.size() &&
             total.subtract(secteurs.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add)).abs().compareTo(new BigDecimal("0.01"))>0)
             erreurs.add("ACCUEIL — le total diffère de la somme des secteurs de plus de 0,01 tCO₂e.");
+        var details = DetailsSyntheseHistorique.lire(contenu,total);
+        alertes.addAll(details.avertissements());
         return new Bilan(annee,salaries,etudiants,String.valueOf(accueil.getOrDefault(cle("Nom établissement"),"")),
-            secteurs,total,postes,facteurs,alertes,erreurs);
+            secteurs,total,postes,facteurs,alertes,erreurs,details);
     }
 }

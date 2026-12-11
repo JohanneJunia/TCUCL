@@ -197,6 +197,13 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
 
     /** Émissions annuelles d'un bâtiment (tCO2e/an). Ne lève jamais d'exception. */
     private float emissionBatiment(BatimentExistantOuNeufConstruit batiment, int anneeBilan) {
+        if(estPosterieurA(batiment.getDateConstruction(),anneeBilan)||
+            estPosterieurA(batiment.getDateDerniereGrosseRenovation(),anneeBilan)||
+            (batiment.getDateConstruction()!=null&&batiment.getDateDerniereGrosseRenovation()!=null&&
+             batiment.getDateDerniereGrosseRenovation().isBefore(batiment.getDateConstruction()))) {
+            tcucl.back_tcucl.service.impl.DiagnosticCalculEGES.signaler("Bâtiment "+batiment.getId()+" : chronologie incompatible avec le bilan "+anneeBilan+".");
+            return 0f;
+        }
         // ACV réalisée : émissions réelles amorties sur 50 ans
         if (Boolean.TRUE.equals(batiment.getAcvBatimentRealisee())) {
             return enFloat(batiment.getEmissionsGesReellesTCO2()) / DUREE_AMORTISSEMENT_BATIMENT;
@@ -236,6 +243,10 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
     // ---------- Entretiens courants ----------
 
     private float emissionEntretien(EntretienCourant entretien, int anneeBilan) {
+        if(estPosterieurA(entretien.getDateTravaux(),anneeBilan)){
+            tcucl.back_tcucl.service.impl.DiagnosticCalculEGES.signaler("Entretien "+entretien.getId()+" : travaux postérieurs au bilan "+anneeBilan+".");
+            return 0f;
+        }
         float duree = enFloat(entretien.getDureeAmortissement());
         if (duree <= 0
                 || entretien.getTypeTravaux() == null
@@ -270,12 +281,14 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
     private float emissionMobilier(MobilierElectromenager mobilier, int anneeBilan) {
         float duree = enFloat(mobilier.getDureeAmortissement());
         if (duree <= 0
+                || estPosterieurA(mobilier.getDateAjout(),anneeBilan)
                 || mobilier.getMobilier() == null
                 || !estPosterieurA(mobilier.getDateAjout(), anneeBilan - (int) duree)) {
             return 0f;
         }
         float quantite = enFloat(mobilier.getQuantite());
         float poids = enFloat(mobilier.getPoidsDuProduit());
+        if(mobilier.getEmissionsReellesParProduit()!=null)return quantite*mobilier.getEmissionsReellesParProduit()/1000f/duree;
         String libelle = mobilier.getMobilier().getLibelle();
         try {
             if (poids != 0f) {

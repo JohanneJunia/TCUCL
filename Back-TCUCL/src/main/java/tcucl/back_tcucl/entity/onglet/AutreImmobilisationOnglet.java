@@ -20,6 +20,13 @@ public class AutreImmobilisationOnglet extends Onglet {
     private Integer onduleur_DureeDeVie = 0;
     private Boolean onduleur_IsEmissionGESConnues = false;
     private Float onduleur_EmissionDeGes = 0f;
+    private Float cablageEtStructure_EmissionDeGes;
+    private Boolean cablageEtStructure_IsEmissionGESConnues;
+    public Float getCablageEtStructure_EmissionDeGes(){return cablageEtStructure_EmissionDeGes;}
+    public void setCablageEtStructure_EmissionDeGes(Float valeur){cablageEtStructure_EmissionDeGes=valeur;}
+    public Boolean getCablageEtStructure_IsEmissionGESConnues(){return cablageEtStructure_IsEmissionGESConnues;}
+    public void setCablageEtStructure_IsEmissionGESConnues(Boolean valeur){cablageEtStructure_IsEmissionGESConnues=valeur;}
+
 
     private Integer groupesElectrogenes_Nombre = 0;
     private Float groupesElectrogenes_PoidsDuProduit = 0f;
@@ -44,6 +51,14 @@ public class AutreImmobilisationOnglet extends Onglet {
     private Integer autresMachinesEur_DureeAmortissement = 0;
     private Boolean autresMachinesEur_IsEmissionConnue = false;
     private Float autresMachinesEur_EmissionReelle = 0f;
+
+    @AssertTrue(message="Les émissions annuelles du câblage doivent être finies, positives et renseignées uniquement si connues.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isCablageEmissionGesValide(){
+        return Boolean.TRUE.equals(cablageEtStructure_IsEmissionGESConnues)
+            ? cablageEtStructure_EmissionDeGes!=null&&Float.isFinite(cablageEtStructure_EmissionDeGes)&&cablageEtStructure_EmissionDeGes>=0
+            : cablageEtStructure_EmissionDeGes==null||cablageEtStructure_EmissionDeGes==0;
+    }
 
     public AutreImmobilisationOnglet() {
         super();

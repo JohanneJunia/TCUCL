@@ -44,6 +44,10 @@ public class AutreImmobilisationOngletManagerImpl implements AutreImmobilisation
         }
 
         // Installation complète
+        if(autreImmobilisationOngletDto.getCablageEtStructure_EmissionDeGes()!=null)
+            autreImmobilisationOnglet.setCablageEtStructure_EmissionDeGes(autreImmobilisationOngletDto.getCablageEtStructure_EmissionDeGes());
+        if(autreImmobilisationOngletDto.getCablageEtStructure_IsEmissionGESConnues()!=null)
+            autreImmobilisationOnglet.setCablageEtStructure_IsEmissionGESConnues(autreImmobilisationOngletDto.getCablageEtStructure_IsEmissionGESConnues());
         if (autreImmobilisationOngletDto.getInstallationComplete_IsEmissionGESConnues() != null)
             autreImmobilisationOnglet.setInstallationComplete_IsEmissionGESConnues(autreImmobilisationOngletDto.getInstallationComplete_IsEmissionGESConnues());
         if (autreImmobilisationOngletDto.getInstallationComplete_EmissionDeGes() != null)

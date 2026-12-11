@@ -90,6 +90,17 @@ class SyntheseEGESRegressionTest {
     }
 
     @Test
+    void ratiosSansSurfaceSontIndisponiblesEtNonNuls(){
+        fluides.setSurfaceTotaleBatiments(0f);
+        fluides.setConsoEnergieFinaleParM2(0f);
+        var resultat=service.getSyntheseEGESResultat(1L,2026);
+        assertNull(resultat.getSurfaceTotaleBatiments());
+        assertNull(resultat.getBilanCarboneTotalParM2());
+        assertNull(resultat.getConsoEnergieFinaleParM2());
+        assertEquals(15f,resultat.getBilanCarboneTotalGlobal());
+    }
+
+    @Test
     void neCalculeEnergieQuUneFois() {
         service.getSyntheseEGESResultat(1L, 2026);
         verify(energie, times(1)).getEnergieResultat(12L);

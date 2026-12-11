@@ -17,7 +17,6 @@ import tcucl.back_tcucl.entity.onglet.GeneralOnglet;
 import tcucl.back_tcucl.entity.onglet.mobInternationale.MobInternationalOnglet;
 import tcucl.back_tcucl.entity.onglet.mobInternationale.Voyage;
 import tcucl.back_tcucl.entity.onglet.mobInternationale.enums.EnumMobInternationale_Pays;
-import tcucl.back_tcucl.exceptionPersonnalisee.NonTrouveGeneralCustomException;
 import tcucl.back_tcucl.exceptionPersonnalisee.ValidationCustomException;
 import tcucl.back_tcucl.manager.MobInternationalOngletManager;
 import tcucl.back_tcucl.service.FacteurEmissionService;
@@ -174,47 +173,25 @@ public class MobInternationalOngletServiceImpl implements MobInternationalOnglet
 
 
             Float IDistanceMoyenneVolDOiseau = (float) voyage.getPays().getDistanceMoyenneVolOiseau();
-            Float JegesMoyenAvion = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                    FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_AVION,
-                    voyage.getPays().getLibelle()
-            ).getFacteurEmission();
-
-            Float KegesMoyenAvionTrainees = JegesMoyenAvion;
+            float nombreAvion = CprosAvion + EstagesEtudiantsAvion + GsemestresEtudiantsAvion + GformationContinueAvion;
+            float nombreTrain = DprosTrain + FstagesEtudiantsTrain + HsemestresEtudiantsTrain + HformationContinueTrain;
+            // Un facteur n'est requis que si le mode contribue effectivement au calcul.
+            float JegesMoyenAvion = nombreAvion > 0f
+                    ? facteurEmissionService.findByCategorieAndType(anneeBilan,
+                        FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_AVION, voyage.getPays().getLibelle()).getFacteurEmission()
+                    : 0f;
+            float KegesMoyenAvionTrainees = JegesMoyenAvion;
             if (voyage.getPays() != EnumMobInternationale_Pays.BELGIQUE
                     && voyage.getPays() != EnumMobInternationale_Pays.LUXEMBOURG
                     && voyage.getPays() != EnumMobInternationale_Pays.MONACO
                     && voyage.getPays() != EnumMobInternationale_Pays.PAYS_BAS) {
                 KegesMoyenAvionTrainees = JegesMoyenAvion * 1.7f;
             }
-
-            Float LegesMoyenTrainNombre = 0f;
-            if (voyage.getPays().getIsAccessibleEnTrain()) {
-                try{
-                LegesMoyenTrainNombre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                        FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_NOMBRE,
-                        voyage.getPays().getLibelle()
-                ).getFacteurEmission();
-                }catch(NonTrouveGeneralCustomException ignored){
-                    System.out.println(ignored.getMessage());
-                    // Si le facteur d'émission n'est pas trouvé, on laisse la valeur à 0
-                    // Cas spécifique au train car il y a une possibilité d'aller en train très compmiqué
-                    // Elle sont donc autorisés
-                }
-            }
-            Float MegesMoyenTrainDistance = 0f;
-            if (voyage.getPays().getIsAccessibleEnTrain()) {
-                try {
-                    MegesMoyenTrainDistance = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                            FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_DISTANCE,
-                            voyage.getPays().getLibelle()
-                    ).getFacteurEmission();
-                }catch (NonTrouveGeneralCustomException ignored) {
-                    System.out.println(ignored.getMessage());
-                    // Si le facteur d'émission n'est pas trouvé, on laisse la valeur à 0
-                    // Cas spécifique au train car il y a une possibilité d'aller en train très compmiqué
-                    // Elle sont donc autorisés
-                }
-            }
+            // Le facteur en distance n'intervient dans aucune formule de cet onglet.
+            float LegesMoyenTrainNombre = nombreTrain > 0f
+                    ? facteurEmissionService.findByCategorieAndType(anneeBilan,
+                        FacteurEmissionParametre.MOBILITE_LONGUE_DISTANCE_TRAIN_NOMBRE, voyage.getPays().getLibelle()).getFacteurEmission()
+                    : 0f;
             Float NegesTotal = (
                     (CprosAvion + EstagesEtudiantsAvion + GsemestresEtudiantsAvion + GformationContinueAvion) * JegesMoyenAvion * 2f + //ajouter valeur de la nouvelle colonne
                             (DprosTrain + FstagesEtudiantsTrain + HsemestresEtudiantsTrain + HformationContinueTrain) * LegesMoyenTrainNombre * 2f) //ajouter valeur de la nouvelle colonne

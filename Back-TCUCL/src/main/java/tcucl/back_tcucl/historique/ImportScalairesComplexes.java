@@ -23,6 +23,8 @@ final class ImportScalairesComplexes {
                 List.of("emission_de_ges","is_emissiongesconnues","puissance_totale","duree_de_vie");
             for(String c:fields)m.put("PV:"+p+"_"+c,new JournalImportHistorique.Cible(IMM,p+"_"+c,"annee_id=?",c.startsWith("is_")));
         }
+        m.put("PV_CABLAGE:valeur",new JournalImportHistorique.Cible(IMM,"cablage_et_structure_emission_de_ges","annee_id=?"));
+        m.put("PV_CABLAGE:connu",new JournalImportHistorique.Cible(IMM,"cablage_et_structure_is_emissiongesconnues","annee_id=?",true));
         for(String p:MACHINES)for(String c:List.of("nombre","poids_du_produit","duree_amortissement","is_emission_connue","emission_reelle"))
             m.put("MACHINE_"+p+":"+c,new JournalImportHistorique.Cible(IMM,p+"_"+c,"annee_id=?",c.startsWith("is_")));
         return Map.copyOf(m);
@@ -60,20 +62,25 @@ final class ImportScalairesComplexes {
         }
     }
     private static void restauration(JdbcTemplate db,long id,LecteurBilan.Bilan b,boolean lock,List<ChampsHistoriques.Champ> out,Map<String,Object> v){
+        var position=FormatHistorique.decalage(v,Map.of("B40","Nombre","B44","Nombre de repas","B54","Poids en tonnes"));
+        int decalage=position.orElse(0);
+        if(position.isEmpty()&&v.values().stream().anyMatch(x->eq(x,"POSTE RESTAURATION"))){
+            b.avertissements().add("ACHATS : en-têtes de restauration absents ou ambigus ; aucun transfert.");return;
+        }
         var actifs=new TreeSet<Integer>();
-        for(int r=41;r<=71;r++)if(r!=43&&r!=44&&r!=53&&r!=54&&nonzero(v.get("B"+r)))actifs.add(r<=42?0:r<=52?1:2);
+        for(int r=41;r<=71;r++)if(r!=43&&r!=44&&r!=53&&r!=54&&nonzero(v.get("B"+(r+decalage))))actifs.add(r<=42?0:r<=52?1:2);
         if(actifs.isEmpty())return;
         if(actifs.size()!=1){b.avertissements().add("ACHATS!B41 : plusieurs méthodes de restauration renseignées ; aucun transfert.");return;}
         int methode=actifs.first();
         var cols=colonnesRestauration();
         var valeurs=new LinkedHashMap<String,BigDecimal>();valeurs.put(cols.get(0),BigDecimal.valueOf(methode));
         for(int k=0;k<27;k++){
-            int r=k<2?41+k:k<10?45+k-2:55+k-10;
+            int r=(k<2?41+k:k<10?45+k-2:55+k-10)+decalage;
             int m=k<2?0:k<10?1:2;
             String label=k<2?"Méthode rapide = nombre de personnes servies - régime "+(k==0?"classique":"flexitarien"):
                 k<10?"Nombre de repas servis - "+REPAS[k-2].replace('_',' '):LABELS[k-10];
             Object x=v.get("B"+r);
-            if(m==methode&&(!eq(v.get("A"+r),label)||!eq(v.get(m==0?"B40":m==1?"B44":"B54"),m==0?"Nombre":m==1?"Nombre de repas":"Poids en tonnes")||(x!=null&&!num(x,m<2)))){
+            if(m==methode&&(!eq(v.get("A"+r),label)||!eq(v.get("B"+((m==0?40:m==1?44:54)+decalage)),m==0?"Nombre":m==1?"Nombre de repas":"Poids en tonnes")||(x!=null&&!num(x,m<2)))){
                 b.avertissements().add("ACHATS!B"+r+" : libellé ou quantité de restauration invalide ; groupe non transféré.");return;
             }
             valeurs.put(cols.get(k+1),m==methode?n(x):BigDecimal.ZERO);
@@ -96,7 +103,7 @@ final class ImportScalairesComplexes {
         boolean pv=present(v,6,"BCE")||present(v,7,"BCE")||present(v,8,"BCE");
         if(pv){
             boolean valide=eq(v.get("B5"),"Puissance totale (kW)")&&eq(v.get("C5"),"Durée de vie")&&eq(v.get("D5"),"Emissions GES connues ?")
-                &&eq(v.get("E5"),"Emissions de GES réelles (TCO2e/an)")&&!present(v,9,"BCE");
+                &&eq(v.get("E5"),"Emissions de GES réelles (TCO2e/an)");
             var valeurs=new LinkedHashMap<String,BigDecimal>();
             String[] p={"installation_complete","panneaux","onduleur"};
             for(int j=0;j<3;j++){
@@ -114,7 +121,17 @@ final class ImportScalairesComplexes {
             if(valide)valeurs.forEach((c,x)->add(db,id,b,lock,out,"PV:"+c,"AUTRES IMMOB — "+c,c.endsWith("de_ges")?"tCO₂e/an":c.endsWith("puissance_totale")?"kW":c.endsWith("duree_de_vie")?"ans":"code",x));
             else b.avertissements().add("AUTRES IMMOB!B6 : photovoltaïque incomplet, doublon installation/composants ou câblage non pris en charge.");
         }
-        if(present(v,9,"BCE"))b.avertissements().add("AUTRES IMMOB!B9 : câblage/structures sans champ métier, conservé dans l’archive.");
+        if(present(v,9,"BCEF")){
+            Object e=v.get("E9"),q=v.get("B7"),f=v.get("H9"),annuel=v.get("F9");
+            boolean connue=eq(v.get("D9"),"Oui")&&num(e,false)&&!present(v,9,"BC");
+            boolean calculee=eq(v.get("D9"),"Non")&&eq(v.get("B5"),"Puissance totale (kW)")&&eq(v.get("H5"),"Facteur d'émissions (kgCO2e/kW)")&&eq(v.get("F5"),"Emissions GES (TCO2e/an)")&&num(q,false)&&num(f,false)&&num(annuel,false)&&!present(v,9,"BCE")
+                &&((BigDecimal)q).multiply((BigDecimal)f).movePointLeft(3).subtract((BigDecimal)annuel).abs().compareTo(new BigDecimal("0.00001"))<=0;
+            if(eq(v.get("A9"),"Câblage et structures")&&eq(v.get("E5"),"Emissions de GES réelles (TCO2e/an)")&&
+                !present(v,6,"BCE")&&(connue||calculee)){
+                add(db,id,b,lock,out,"PV_CABLAGE:valeur","AUTRES IMMOB!"+(connue?"E9":"F9")+" — émissions annuelles "+(connue?"déclarées":"calculées et vérifiées"),"tCO₂e/an",n(connue?e:annuel));
+                add(db,id,b,lock,out,"PV_CABLAGE:connu","AUTRES IMMOB!F9 — contribution annuelle disponible","code",BigDecimal.ONE);
+            }else b.avertissements().add("AUTRES IMMOB!F9 : câblage ambigu ou risque de double comptage ; conservé dans l’archive.");
+        }
         for(int j=0;j<MACHINES.length;j++){
             int r=20+j;if(!present(v,r,"BCDF"))continue;
             Object q=v.get("B"+r),p=v.get("C"+r),d=v.get("D"+r),e=v.get("F"+r),flag=v.get("E"+r);

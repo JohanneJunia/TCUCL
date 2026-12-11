@@ -22,6 +22,11 @@ public class MobilierElectromenager {
     private Integer quantite;
     private Float poidsDuProduit;
     private Integer dureeAmortissement;
+    private Float emissionsReellesParProduit;
+
+    public Float getEmissionsReellesParProduit(){return emissionsReellesParProduit;}
+    public void setEmissionsReellesParProduit(Float valeur){emissionsReellesParProduit=valeur;}
+
 
 
     @AssertTrue(message = "Si le produit fait partie de la liste spécifiée, le poids du produit ne doit pas être rempli.")
@@ -35,6 +40,11 @@ public class MobilierElectromenager {
         // Si le produit n'est pas dans la liste, aucune contrainte sur poidsDuProduit
         return true;
     }
+
+    @AssertTrue(message="Les émissions unitaires doivent être positives et finies.")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isEmissionUnitaireValide(){return emissionsReellesParProduit==null ||
+        Float.isFinite(emissionsReellesParProduit)&&emissionsReellesParProduit>=0f;}
 
     public void setMobilier(EnumBatiment_Mobilier valeur) {
         this.valeurEnumMobilier = valeur.getCode();

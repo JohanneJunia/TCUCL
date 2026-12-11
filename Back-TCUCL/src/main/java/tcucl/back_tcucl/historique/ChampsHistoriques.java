@@ -65,6 +65,8 @@ final class ChampsHistoriques {
     }
 
     static JournalImportHistorique.Cible cible(String cle) {
+        var voyage=ComplementVoyages.cible(cle);
+        if(voyage!=null)return voyage;
         var complexe=ImportScalairesComplexes.cible(cle);
         if(complexe!=null)return complexe;
         var complement = ImportComplementaire.cible(cle);
@@ -75,8 +77,8 @@ final class ChampsHistoriques {
         return new JournalImportHistorique.Cible(cible.table, cible.colonne, "annee_id=?");
     }
 
-    private static String groupe(String cle) {
-        return ImportScalairesComplexes.cible(cle)!=null?cle.substring(0,cle.lastIndexOf(':')):ImportComplementaire.groupe(cle);
+    static String groupe(String cle) {
+        return (ComplementVoyages.cible(cle)!=null||ImportScalairesComplexes.cible(cle)!=null)?cle.substring(0,cle.lastIndexOf(':')):ImportComplementaire.groupe(cle);
     }
     static List<JournalImportHistorique.Modification> appliquer(JdbcTemplate db, long anneeId,
             List<Champ> champs, Set<String> remplacer) {

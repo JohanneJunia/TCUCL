@@ -221,9 +221,10 @@ public enum EnumMobInternationale_Pays {
     YEMEN(214, "Yemen", false,5512,false),
     ZAMBIE(215, "Zambie", false,7484,false),
     ZIMBABWE(216, "Zimbabwe", false,8018,false),
-    AUTRE(217, "Autre:", false,0,false);
+    AUTRE(217, "Autre:", false,0,false),
+    ECOSSE(218, "Écosse", true,857,true);
 
-//ecosse et kosovo present dans le fichier de distance de l'excel mais pas dans celui dse destinations de la catho
+// Écosse : destination distincte du Royaume-Uni dans le référentiel historique. Kosovo non couvert.
 
     private final int code;
     private final String libelle;

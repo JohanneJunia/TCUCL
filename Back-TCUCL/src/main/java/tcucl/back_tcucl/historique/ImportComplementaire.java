@@ -10,7 +10,7 @@ import tcucl.back_tcucl.entity.onglet.energie.enums.EnumEnergie_NomReseauVille;
 final class ImportComplementaire {
     private record Mapping(String feuille, String cellule, String libelle, String enteteCellule, String entete,
                            String unite, String table, String colonne, String filtre, boolean entier) {
-        String cle() { return feuille+"!"+cellule; }
+        String cle() { return (feuille.equals("ACHATS")&&enteteCellule.equals("B26")?"ACHATS_V2":feuille)+"!"+cellule; }
         JournalImportHistorique.Cible cible() { return new JournalImportHistorique.Cible(table,colonne,filtre); }
     }
     private static final String ANNEE = "annee_id=?";
@@ -37,6 +37,9 @@ final class ImportComplementaire {
         String[] champs={"chemise","polaire","pull_acrylique","pull_coton","t_shirt_polyester","jean","sweat","veste_anorak","manteau","chaussure"};
         for(int i=0;i<textile.length;i++)
             m.add(new Mapping("ACHATS","B"+(20+i),textile[i],"B19","Nombre","articles","achat_textile",
+                    champs[i]+"_nb","id in (select achat_textile_id from achat_onglet where annee_id=?)",true));
+        for(int i=0;i<textile.length;i++)
+            m.add(new Mapping("ACHATS","B"+(27+i),textile[i],"B26","Nombre","articles","achat_textile",
                     champs[i]+"_nb","id in (select achat_textile_id from achat_onglet where annee_id=?)",true));
         m.add(new Mapping("NUMERIQUE","B41","Part du trafic France / Etranger","C41",
                 "par défaut, 55% mais vous pouvez changer la valeur","fraction (0–1)","numerique_onglet","part_trafic_france_etranger",ANNEE,false));
@@ -73,16 +76,27 @@ final class ImportComplementaire {
         }
         for(var m:MAPPINGS) {
             var v=feuilles.getOrDefault(m.feuille,Map.of());
-            Object x=v.get(m.cellule);
+            String cellule=m.cellule,entete=m.enteteCellule;
+            if(m.feuille.equals("ACHATS")){
+                var shift=FormatHistorique.decalage(v,Map.of("B19","Nombre","A20","Chemise"));
+                if(shift.isEmpty())continue;
+                // Garder une clé de journal stable pour les deux modèles existants.
+                boolean moderne=shift.getAsInt()!=0;
+                if(moderne!=m.enteteCellule.equals("B26"))continue;
+                int delta=shift.getAsInt()-(moderne?7:0);
+                cellule="B"+(Integer.parseInt(m.cellule.substring(1))+delta);
+                entete="B"+(Integer.parseInt(m.enteteCellule.substring(1))+delta);
+            }
+            Object x=v.get(cellule);
             if(x==null) continue;
-            if (!egal(v.get("A"+m.cellule.substring(1)),m.libelle)||!egal(v.get(m.enteteCellule),m.entete)
+            if (!egal(v.get("A"+cellule.substring(1)),m.libelle)||!egal(v.get(entete),m.entete)
                     || !(x instanceof BigDecimal n)||!valide(n,m.entier)
                     || (m.entier && m.feuille.equals("MOBILITE DOM-TRAV") && n.compareTo(BigDecimal.valueOf(366))>0)
                     || (m.feuille.equals("NUMERIQUE")&&n.compareTo(BigDecimal.ONE)>0)) {
                 b.avertissements().add(m.cle()+" : donnée, libellé ou unité incompatible, conservée dans le classeur uniquement.");
                 continue;
             }
-            ajouter(db,id,b,verrouiller,out,m.cle(),m.cle()+" — "+m.libelle,m.unite,n,m.cible());
+            ajouter(db,id,b,verrouiller,out,m.cle(),m.feuille+"!"+cellule+" — "+m.libelle,m.unite,n,m.cible());
         }
         var d=feuilles.getOrDefault("DECHETS",Map.of());
         for(int i=0;i<DECHETS.length;i++) {
