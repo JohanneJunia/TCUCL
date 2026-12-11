@@ -91,6 +91,7 @@ export class BatimentOngletMapperService {
       mobilier: dto.mobilier,
       quantite: dto.quantite,
       poidsDuProduit: dto.poidsDuProduit,
+      emissionsReellesParProduit: dto.emissionsReellesParProduit ?? null,
       dureeAmortissement: dto.dureeAmortissement,
       dateAjout: dto.dateAjout
     };
@@ -102,6 +103,7 @@ export class BatimentOngletMapperService {
       mobilier: m.mobilier,
       quantite: m.quantite,
       poidsDuProduit: m.poidsDuProduit,
+      emissionsReellesParProduit: m.emissionsReellesParProduit ?? null,
       dureeAmortissement: m.dureeAmortissement,
       dateAjout: m.dateAjout
     };

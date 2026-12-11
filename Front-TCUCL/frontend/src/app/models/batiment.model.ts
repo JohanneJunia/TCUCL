@@ -30,6 +30,7 @@ export interface MobilierElectromenager {
   mobilier: EnumBatiment_TypeMobilier | string;
   quantite: number | null;
   poidsDuProduit: number | null;
+  emissionsReellesParProduit?: number | null;
   dureeAmortissement: number | null;
 }
 

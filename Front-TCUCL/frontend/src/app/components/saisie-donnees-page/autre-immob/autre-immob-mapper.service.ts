@@ -70,7 +70,8 @@ export class AutreImmobMapperService {
       dto.installationComplete_PuissanceTotale != null ||
       dto.panneaux_PuissanceTotale != null ||
       dto.onduleur_PuissanceTotale != null ||
-      dto.cablageEtStructure_PuissanceTotale != null;
+      dto.cablageEtStructure_PuissanceTotale != null ||
+      dto.cablageEtStructure_EmissionDeGes != null;
 
     return {
       pvInstallationPuissance: dto.installationComplete_PuissanceTotale ?? null,

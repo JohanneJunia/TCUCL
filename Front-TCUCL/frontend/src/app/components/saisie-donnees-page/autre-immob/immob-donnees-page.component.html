@@ -149,6 +149,12 @@
                 />
               </td>
             </tr>
+            <tr>
+              <td>Câblage et structures — émissions annuelles déclarées ou calculées</td>
+              <td colspan="2">—</td>
+              <td><select [(ngModel)]="items.pvCablageGESConnu" (change)="items.pvCablageGESConnu === false ? onGesConnuChange('pvCablageGESConnu','pvCablageGESReel') : null"><option [ngValue]="true">Oui</option><option [ngValue]="false">Non</option></select></td>
+              <td><input type="number" min="0" step="any" [(ngModel)]="items.pvCablageGESReel" (blur)="updateData()" [disabled]="items.pvCablageGESConnu !== true"/></td>
+            </tr>
           </tbody>
         </table>
       </div>

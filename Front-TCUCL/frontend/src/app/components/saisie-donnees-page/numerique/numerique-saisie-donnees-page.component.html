@@ -47,7 +47,7 @@
             </select>
 
             <label>Quantité</label>
-            <input type="number" (ngModelChange)="nouvelEquipement.nombre = $event ?? 0" [ngModel]="nouvelEquipement.nombre"/>
+            <input type="number" min="0" [step]="nouvelEquipement.equipement === 'AUTRE_NUMERIQUE_EN_EUROS' ? 0.01 : 1" (ngModelChange)="nouvelEquipement.nombre = $event ?? 0" [ngModel]="nouvelEquipement.nombre"/>
 
             <label>Durée d’amortissement (années)</label>
             <input type="number" (ngModelChange)="nouvelEquipement.dureeAmortissement = $event ?? 0" [ngModel]="nouvelEquipement.dureeAmortissement"/>
