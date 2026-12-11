@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -22,7 +22,10 @@ describe('Mobilité internationale (ticket 17)', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    component = TestBed.createComponent(MobiliteInternationaleSaisieDonneesPageComponent).componentInstance;
+    const fixture = TestBed.createComponent(MobiliteInternationaleSaisieDonneesPageComponent);
+    // Le composant doit utiliser le client HTTP du TestBed, jamais un backend réel.
+    expect(fixture.debugElement.injector.get(HttpClient)).toBe(TestBed.inject(HttpClient));
+    component = fixture.componentInstance;
     component.selectedFile = new File(['classeur de test'], 'mobilite.xlsx');
     spyOn(window, 'alert');
   });
@@ -33,6 +36,10 @@ describe('Mobilité internationale (ticket 17)', () => {
     component.importerFichier();
     const requete = http.expectOne({ method: 'POST', url: ApiEndpoints.mobInternationaleOnglet.import(id) });
     expect(requete.request.responseType).toBe('text');
+    expect(requete.request.headers.get('Authorization')).toBe('Bearer jeton-test');
+    expect(requete.request.body instanceof FormData).toBeTrue();
+    expect((requete.request.body as FormData).get('rajouter')).toBe('false');
+    expect(((requete.request.body as FormData).get('file') as File).name).toBe('mobilite.xlsx');
     requete.flush('1 ligne(s) importée(s).');
 
     http.expectOne({ method: 'GET', url: ApiEndpoints.mobInternationaleOnglet.getById(id) }).flush({
