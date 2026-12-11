@@ -80,4 +80,92 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.erreurSuppression).toContain('Valeur modifiée');
     expect(dialogue.close).not.toHaveBeenCalled();
   });
+  it('exige le choix, le motif et la confirmation avant la réconciliation', () => {
+    const proposition = { annee: 2025, revision: 'rev-1', source: 'ARCHIVE', active: null, journal: [],
+      proposition: { totalSecteurs: 3384.48, totalScopes: 2669.48, ecart: 715, mobiliteInternationale: 715,
+        eligible: true, message: '', hypotheses: [{ id: 'h1', type: 'OMISSION_OU_ECART_PARTIEL', affectations: [{ secteur: 'Déplacements internationaux', poste: 'DEPLACEMENTS_PROFESSIONNELS', libelle: 'Déplacements professionnels', scope: 3, avant: 497.18, apres: 1212.18, delta: 715, justification: '' }], totalApres: 3384.48, ecartRestant: 0, variation: 715 }], diagnostics: [], limiteAtteinte: false } };
+    component.ouvrirReconciliation(2025, dialogue);
+    const endpoint = url + '/2025/reconciliation-scopes';
+    http.expectOne(endpoint).flush(proposition);
+    component.hypotheseScope = 'h1';
+    component.motifScope = 'Contrôle validé';
+    component.confirmerReconciliation(false,dialogue);
+    http.expectNone(r => r.method === 'POST');
+    component.absenceDoubleComptage = true;
+    component.confirmerReconciliation(false,dialogue);
+    const req = http.expectOne(r => r.url === endpoint && r.method === 'POST');
+    expect(req.request.body).toEqual({revision:'rev-1',hypotheseId:'h1',
+      motif:'Contrôle validé',confirmerAbsenceDoubleComptage:true,annuler:false,refuser:false});
+    req.flush({...proposition,revision:'rev-2',active:{action:'VALIDER',poste:'DEPLACEMENTS_PROFESSIONNELS'}});
+    expect(component.reconciliation?.revision).toBe('rev-2');
+  });
+  it('bloque le recalcul incomplet et valide uniquement les facteurs explicitement sélectionnés', () => {
+    const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
+      recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:['Manquant']},
+      rapport:{secteurs:[],anomaliesExcel:[],donneesNonTransferees:[],blocages:['Écart'],activationPossible:false},
+      facteurs:[{id:'f1',demande:{annee:2025,categorie:'Verre',type:'Recyclage',unite:'produit'},facteur:{annee:2025,categorie:'Verre',type:'Recyclage',unite:'produit',valeur:639,source:'DECHETS!D7'},constat:''}],facteursValides:[]};
+    component.ouvrirRecalcul(2025,dialogue);
+    http.expectOne(url+'/2025/recalcul').flush(c);
+    component.changerSource('RECALCUL',dialogue);
+    http.expectNone(r=>r.method==='PUT');
+    component.selectionFacteur('f1',true);component.motifFacteurs='Contrôle';
+    component.validerFacteurs();http.expectNone(r=>r.method==='POST');
+    component.confirmerValeursFacteurs=true;component.validerFacteurs();
+    const req=http.expectOne(url+'/2025/facteurs-recalcul');
+    expect(req.request.body).toEqual({revision:'r1',ids:['f1'],motif:'Contrôle',confirmer:true});
+    req.flush({...c,revision:'r2',facteurs:[]});
+    expect(component.comparaison?.revision).toBe('r2');
+  });
+  it('ne transfère un groupe qu’après confirmation et envoie l’empreinte actualisée', () => {
+    const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
+      recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:[]},
+      rapport:{secteurs:[],anomaliesExcel:[],donneesNonTransferees:[],blocages:[],activationPossible:false},facteurs:[],facteursValides:[]};
+    component.ouvrirRecalcul(2025,dialogue);
+    http.expectOne(url+'/2025/recalcul').flush(c);
+    component.ouvrirComplement();
+    http.expectOne(url+'/2025/complement/apercu').flush({revision:'r1',empreinte:'e1',groupes:[{id:'ENERGIE:reseau_ville',champs:[]}],lignes:[],nomsManquants:[],avertissements:[]});
+    component.groupesComplement.add('ENERGIE:reseau_ville');component.motifComplement='Vérifié';
+    component.confirmerComplement();http.expectNone(url+'/2025/complement/confirmer');
+    component.confirmationComplement=true;component.confirmerComplement();
+    const req=http.expectOne(url+'/2025/complement/confirmer');
+    expect(req.request.body.empreinte).toBe('e1');
+    expect(req.request.body.groupes).toEqual(['ENERGIE:reseau_ville']);
+    req.flush({...c,revision:'r2'});expect(component.comparaison?.revision).toBe('r2');
+  });
+  it('valide une source mixte avec choix explicites et empreinte des montants', () => {
+    const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
+      recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:[]},
+      rapport:{secteurs:[],anomaliesExcel:[],donneesNonTransferees:[],blocages:[],activationPossible:false},facteurs:[],facteursValides:[],
+      choixSecteurs:[{id:'ENERGIE',secteur:'Énergie',historique:10,recalcule:12,eligible:true,constat:''},
+        {id:'INTERNATIONAL',secteur:'International',historique:90,recalcule:0,eligible:false,constat:''}],empreinteSecteurs:'h1'};
+    component.ouvrirRecalcul(2025,dialogue);http.expectOne(url+'/2025/recalcul').flush(c);
+    component.secteursChoisis.add('ENERGIE');expect(component.totalReconciliation).toBe(102);
+    component.motifBilan='Vérifié';component.confirmerBilan();http.expectNone(url+'/2025/reconciliation-bilan');
+    component.confirmationBilan=true;component.confirmerBilan();
+    const req=http.expectOne(url+'/2025/reconciliation-bilan');
+    expect(req.request.body).toEqual({revision:'r1',empreinte:'h1',secteurs:['ENERGIE'],motif:'Vérifié',confirmer:true});
+    req.flush({...c,revision:'r2',source:'RECONCILIE'});expect(component.comparaison?.source).toBe('RECONCILIE');
+  });
+  it('autorise les ajouts manquants dans une liste numérique partielle sans écraser les présences', () => {
+    component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],avertissements:[],
+      lignes:[{poste:'NUMERIQUE',source:'NUMERIQUE!B9',description:'Écran',listeOccupee:true,statut:'DEJA_PRESENT'},
+        {poste:'NUMERIQUE',source:'NUMERIQUE!B20',description:'Télévision',listeOccupee:false,statut:'AJOUTER'},
+        {poste:'ENTRETIENS',source:'BATIMENTS!A25',description:'ALG',listeOccupee:true,statut:'CONFLIT'}]};
+    expect(component.listeBloquee('NUMERIQUE')).toBeFalse();
+    expect(component.listeBloquee('ENTRETIENS')).toBeTrue();
+    expect(component.statutLigne(component.complement.lignes[0])).toContain('Déjà présent');
+  });
+  it('distingue identités existantes, conflits et ajouts dans les véhicules et machines', () => {
+    component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],
+      avertissements:['AUTO!B7 : erreur Excel #REF!','BATIMENTS!B45 : ligne conservée dans le classeur.'],
+      lignes:[{poste:'AUTO',source:'AUTO!B7',description:'Zoé',listeOccupee:true,statut:'CONFLIT',motif:'Kilométrage différent',
+        differences:[{champ:'nombre_kilometres_par_voiture_moyen',actuelle:1000,proposee:1500}]},
+        {poste:'AUTO',source:'AUTO!B8',description:'Prius',listeOccupee:false,statut:'AJOUTER'},
+        {poste:'FUGITIVES',source:'EMISSIONS FUGITIVES!B7',description:'Machine',listeOccupee:true,statut:'DEJA_PRESENT'}]};
+    expect(component.listeBloquee('AUTO')).toBeFalse();
+    expect(component.listeBloquee('FUGITIVES')).toBeTrue();
+    expect(component.statutLigne(component.complement.lignes[0])).toBe('Kilométrage différent');
+    expect(component.diagnosticsComplement.length).toBe(2);
+    expect(component.valeurComparaison(false)).toBe('Non');
+  });
 });

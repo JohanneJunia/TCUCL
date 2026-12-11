@@ -128,6 +128,31 @@ class RecetteHttpSystemePostgresTest {
             assertEquals(3384.484,contenu(requete("GET",synthese,lecteur,null,null),200).path("bilanCarboneTotalGlobal").asDouble(),0.002);
             interdit(synthese,autre);interdit(historique+"/2025/source",autre);
             assertArrayEquals(bytes,requete("GET",historique+"/2025/source",admin,null,null).body());
+            String scopes=historique+"/2025/reconciliation-scopes";
+            interdit(scopes,null); interdit(scopes,lecteur); interdit(scopes,autre);
+            var proposition=contenu(requete("GET",scopes,admin,null,null),200);
+            assertTrue(proposition.path("proposition").path("eligible").asBoolean());
+            String idHypothese="";
+            for(var h:proposition.path("proposition").path("hypotheses")) {
+                if(h.path("affectations").size()==1 && h.path("affectations").get(0).path("poste").asText().equals("DEPLACEMENTS_PROFESSIONNELS")
+                    && h.path("affectations").get(0).path("secteur").asText().equals("Déplacements internationaux")) idHypothese=h.path("id").asText();
+            }
+            assertFalse(idHypothese.isBlank());
+            var refus=Map.of("revision",proposition.path("revision").asText(),"hypotheseId",idHypothese,"motif","À analyser","refuser",true);
+            var refuse=contenu(requete("POST",scopes,admin,"application/json",json.writeValueAsBytes(refus)),200);
+            assertTrue(refuse.path("active").isNull());
+            assertEquals("REFUSER",refuse.path("journal").get(0).path("action").asText());
+            assertEquals(2669.484,contenu(requete("GET",synthese,lecteur,null,null),200).path("bilanCarboneTotalScope").asDouble(),0.002);
+            var demande=Map.of("revision",refuse.path("revision").asText(),"hypotheseId",idHypothese,
+                "motif","Validation de recette","confirmerAbsenceDoubleComptage",true,"annuler",false);
+            for(String token:List.of(lecteur,autre)) assertEquals(403,requete("POST",scopes,token,"application/json",json.writeValueAsBytes(demande)).statusCode());
+            var corrige=contenu(requete("POST",scopes,admin,"application/json",json.writeValueAsBytes(demande)),200);
+            assertEquals(715,corrige.path("active").path("montant").asDouble(),0.001);
+            assertEquals(3384.484,contenu(requete("GET",synthese,lecteur,null,null),200).path("bilanCarboneTotalScope").asDouble(),0.002);
+            var annulation=Map.of("revision",corrige.path("revision").asText(),"motif","Retour archive","annuler",true);
+            assertEquals(200,requete("POST",scopes,superadmin,"application/json",json.writeValueAsBytes(annulation)).statusCode());
+            assertEquals(2669.484,contenu(requete("GET",synthese,lecteur,null,null),200).path("bilanCarboneTotalScope").asDouble(),0.002);
+            assertArrayEquals(bytes,requete("GET",historique+"/2025/source",admin,null,null).body());
             var export=requete("GET","/api/synthese-eges/"+a+"/export-excel?annee=2025",lecteur,null,null);
             assertEquals(200,export.statusCode());
             try(var wb=new XSSFWorkbook(new ByteArrayInputStream(export.body()))){assertTrue(wb.getNumberOfSheets()>=2);}
@@ -136,9 +161,27 @@ class RecetteHttpSystemePostgresTest {
             interdit("/api/generalOnglet/"+general,autre);
             var comparaison=contenu(requete("GET",historique+"/2025/recalcul",admin,null,null),200);
             String revision=comparaison.path("revision").asText();
-            assertEquals(204,requete("PUT",historique+"/2025/source-synthese?source=RECALCUL&revision="+revision,admin,null,null).statusCode());
+            var facteur=streamPropositionVerre(comparaison);
+            assertNotNull(facteur,"Facteur Verre récupérable attendu");
+            assertEquals(639d,facteur.path("facteur").path("valeur").asDouble(),0.001);
+            String endpoint=historique+"/2025/facteurs-recalcul";
+            var demandeFacteur=Map.of("revision",revision,"ids",List.of(facteur.path("id").asText()),"motif","Validation de recette","confirmer",true);
+            int nbFacteurs=db.queryForObject("select count(*) from facteurs_emission",Integer.class);
+            assertEquals(403,requete("POST",endpoint,autre,"application/json",json.writeValueAsBytes(demandeFacteur)).statusCode());
+            var apres=contenu(requete("POST",endpoint,admin,"application/json",json.writeValueAsBytes(demandeFacteur)),200);
+            assertEquals(1,apres.path("facteursValides").size());
+            assertNull(streamPropositionVerre(apres));
+            assertEquals(10.224d,apres.path("recalcul").path("dechetGlobal").asDouble()-comparaison.path("recalcul").path("dechetGlobal").asDouble(),0.001);
+            assertTrue(apres.path("rapport").path("anomaliesExcel").toString().contains("DECHETS!B11"));
+            assertEquals(nbFacteurs,db.queryForObject("select count(*) from facteurs_emission",Integer.class));
+            assertFalse(apres.path("rapport").path("activationPossible").asBoolean());
+            assertEquals(409,requete("POST",endpoint,admin,"application/json",json.writeValueAsBytes(demandeFacteur)).statusCode());
+            revision=apres.path("revision").asText();
+            assertFalse(comparaison.path("rapport").path("activationPossible").asBoolean());
+            assertEquals(10,comparaison.path("rapport").path("secteurs").size());
+            assertEquals(409,requete("PUT",historique+"/2025/source-synthese?source=RECALCUL&revision="+revision,admin,null,null).statusCode());
             assertEquals(200,requete("PATCH","/api/generalOnglet/"+general,lecteur,"application/json",json.writeValueAsBytes(Map.of("nbEtudiant",4200))).statusCode());
-            assertEquals(4599,contenu(requete("GET",synthese,lecteur,null,null),200).path("effectifTotal").asInt());
+            assertEquals(4511,contenu(requete("GET",synthese,lecteur,null,null),200).path("effectifTotal").asInt());
             revision=contenu(requete("GET",historique+"/2025/suppression",admin,null,null),200).path("revision").asText();
             assertEquals(409,requete("DELETE",historique+"/2025?revision="+revision+"&annulerDonnees=true",admin,null,null).statusCode());
             assertEquals(4200,db.queryForObject("select nb_etudiant from general_onglet where id=?",Integer.class,general));
@@ -156,5 +199,10 @@ class RecetteHttpSystemePostgresTest {
                 entites.flush();
             });
         }
+    }
+    private JsonNode streamPropositionVerre(JsonNode comparaison) {
+        for(var p:comparaison.path("facteurs")) if(p.path("demande").path("categorie").asText().equals("Verre")
+            && p.path("demande").path("unite").asText().equals("produit")&&!p.path("facteur").isNull())return p;
+        return null;
     }
 }
