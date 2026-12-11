@@ -10,6 +10,15 @@ import java.util.Map;
  * pour l'outil de suivi, plus les messages explicites pour le front.
  */
 public class OutilSuiviResponseDto {
+    private Integer referenceSuggeree;
+    private Map<Integer,String> etatsParAn = new HashMap<>();
+    private Map<Integer,String> provenanceIndicateurs = new HashMap<>();
+    public Integer getReferenceSuggeree(){return referenceSuggeree;}
+    public void setReferenceSuggeree(Integer annee){referenceSuggeree=annee;}
+    public Map<Integer,String> getEtatsParAn(){return etatsParAn;}
+    public void setEtatsParAn(Map<Integer,String> etats){etatsParAn=etats;}
+    public Map<Integer,String> getProvenanceIndicateurs(){return provenanceIndicateurs;}
+    public void setProvenanceIndicateurs(Map<Integer,String> provenance){provenanceIndicateurs=provenance;}
     private OutilSuiviDto real;
     private OutilSuiviDto mock;
     private List<String> warnings;

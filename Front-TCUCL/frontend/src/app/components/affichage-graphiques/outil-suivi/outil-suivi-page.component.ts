@@ -1,5 +1,5 @@
 import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
-import { avertissementsSynthese, valeurCalculable } from '../../../services/synthese-eges.service';
+import { avertissementsSynthese, valeurCalculable, libelleTotalBilan } from '../../../services/synthese-eges.service';
 import { Component, HostListener, ChangeDetectorRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -18,7 +18,7 @@ interface Sector {
 
 interface ScopePoste {
   label: string;
-  value: number;
+  value: number | null;
 }
 
 @Component({
@@ -30,6 +30,17 @@ interface ScopePoste {
 })
 export class OutilSuiviPageComponent implements OnInit {
   avertissementsCalcul: string[] = [];
+  sourceBilan?: import('../../../services/synthese-eges.service').SyntheseEgesResult['sourceBilan'];
+  dateValidation?: string | null;
+  limitesBilan: string[] = [];
+  scopesAjustes = false;
+  referenceHistorique?: import('../../../services/synthese-eges.service').SyntheseEgesResult | null;
+  libelleTotal=libelleTotalBilan;
+  get bilanMixte(): boolean {return this.sourceBilan==='RECONCILIE'||this.sourceBilan==='CONSOLIDE_MIXTE';}
+  get scopeReference(): boolean {return this.bilanMixte && !!this.referenceHistorique && this.scopes.some(s => s.value !== null);}
+  get ecartScopesReference(): number | null {
+    return this.scopeReference && this.scopesTotal!=null ? this.total-this.scopesTotal : null;
+  }
   private requeteSynthese = 0;
   constructor(
     private router: Router,
@@ -48,7 +59,7 @@ export class OutilSuiviPageComponent implements OnInit {
   sectors: Sector[] = [];
   total: number = 0;
   scopes: ScopePoste[] = [];
-  scopesTotal: number = 0;
+  scopesTotal: number | null = 0;
   exportingExcel: boolean = false;
   exportingBegesPdf: boolean = false;
   syntheseExportError: string | null = null;
@@ -97,6 +108,12 @@ export class OutilSuiviPageComponent implements OnInit {
   useMockData = false;
   warnings: string[] = [];
   issuesByYear: Record<number, string[]> = {};
+  get referenceSuggeree(): number | null { return this.lastPayload?.referenceSuggeree ?? null; }
+  etatAnnee(year:number):string {
+    return ({SANS_DONNEES:'Sans données exploitables',ANOMALIE:'Anomalie de calcul',INCOMPLET:'Données partielles',EXPLOITABLE:'Exploitable'} as Record<string,string>)[this.lastPayload?.etatsParAn?.[year] ?? ''] ?? 'À examiner';
+  }
+  get nbSansDonnees():number {return this.getIssuesList().filter(i=>this.etatAnnee(i.year)==='Sans données exploitables').length;}
+  get provenanceIndicateurs(): Record<number,string> {return this.useMockData ? {} : (this.lastPayload?.provenanceIndicateurs ?? {});}
 
   get hasIssues(): boolean {
     return Object.keys(this.issuesByYear || {}).some(k => (this.issuesByYear[Number(k)] || []).length > 0);
@@ -437,13 +454,16 @@ export class OutilSuiviPageComponent implements OnInit {
     // Fermer les menus de téléchargement
     this.closeMenus();
   }
+  anneeComparable(year: number): boolean {
+    return (this.postesRealiseParAn[year] ?? []).some(v => typeof v === 'number' && Number.isFinite(v));
+  }
   toggleCompareYear(year: number) {
     const y = Number(year);
     const idx = this.compareYears.indexOf(y);
     let newYears = [...this.compareYears];
     if (idx >= 0) {
       newYears.splice(idx, 1);
-    } else {
+    } else if (this.anneeComparable(y)) {
       newYears.push(y);
       newYears.sort((a, b) => a - b);
     }
@@ -672,7 +692,7 @@ export class OutilSuiviPageComponent implements OnInit {
       { label: 'Déplacements domicile travail', value: 0 },
       { label: 'Autres émissions indirectes', value: 0 }
     ];
-    this.scopesTotal = this.scopes.reduce((sum, s) => sum + s.value, 0);
+    this.scopesTotal = this.scopes.reduce((sum, s) => sum + (s.value ?? 0), 0);
   }
 
   fetchSynthese(): void {
@@ -680,7 +700,7 @@ export class OutilSuiviPageComponent implements OnInit {
     if (entiteToUse === undefined || entiteToUse === null) return;
     const annee = this.selectedSyntheseYear;
     const requete = ++this.requeteSynthese;
-    this.lastSyntheseResult = null;
+    this.lastSyntheseResult = null; this.sourceBilan=undefined;this.referenceHistorique=null;this.scopesAjustes=false;this.limitesBilan=[];this.dateValidation=null;
     this.avertissementsCalcul = ['Chargement de la synthèse.'];
 
     if (entiteToUse === 0) {
@@ -709,6 +729,9 @@ export class OutilSuiviPageComponent implements OnInit {
   private applySyntheseResult(res: import('../../../services/synthese-eges.service').SyntheseEgesResult): void {
     this.lastSyntheseResult = res;
     this.avertissementsCalcul = avertissementsSynthese(res);
+          this.sourceBilan=res.sourceBilan; this.dateValidation=res.dateValidationReconciliation;
+          this.limitesBilan=res.limitesBilan??[]; this.referenceHistorique=res.referenceHistorique;
+          this.scopesAjustes=res.totalScopeAjuste!=null && res.dechetScopeAjuste!=null;
     const mapping: Record<string, number | null | undefined> = {
       'Emissions fugitives': res.emissionFugitivesGlobal,
       'Energie': res.energieGlobal,
@@ -728,42 +751,41 @@ export class OutilSuiviPageComponent implements OnInit {
     });
     this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
 
-    const scopesMapping: Record<string, number | null | undefined> = {
-      'Emissions directes des sources fixes de combustion': res.emissionDirecteCombustion,
-      'Emissions directes des sources mobiles à moteur thermique': res.emissionDirecteMoteurThermique,
-      'Emissions directes des procédés hors énergie': res.emissionDirecteHorsEnergie,
-      'Emissions directes fugitives': res.emissionDirecteFugitives,
-      'Emissions issues de la biomasse (sols et forêts)': res.emissionBiomasse,
-      "Emissions indirectes liées à la consommation d'électricité": res.emissionIndirecteConsoElec,
-      'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': res.emissionIndirecteConsoVapeurChaleurFroid,
-      "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": res.emissionNonIncluseDansDirectOuIndirecte,
-      'Achats de produits ou services': res.achatProduitOuService,
-      'Immobilisations de biens': res.immobilisationBien,
-      'Déchets': res.dechet,
-      'Transport de marchandise amont': res.transportMarchandiseAmont,
-      'Déplacements professionnels': res.deplacementProfessionnel,
-      'Actifs en leasing amont': res.leasingAmont,
-      'Investissements': res.investissement,
-      'Transport de visiteurs et de clients': res.transportVisiteursClients,
-      'Transport de marchandise aval': res.transportMarchandiseAval,
-      'Utilisation des produits vendus': res.utilisationProduitVendu,
-      'Fin de vie des produits vendus': res.finVieProduitVendu,
-      'Franchise aval': res.franchiseAval,
-      'Leasing aval': res.leasingAval,
-      'Déplacements domicile travail': res.deplacementDomicileTravail,
-      'Autres émissions indirectes': res.autreEmissionIndirecte
+    const scopeRes=this.referenceHistorique??res;
+          const scopesMapping: Record<string, number | null | undefined> = {
+      'Emissions directes des sources fixes de combustion': scopeRes.emissionDirecteCombustion,
+      'Emissions directes des sources mobiles à moteur thermique': scopeRes.emissionDirecteMoteurThermique,
+      'Emissions directes des procédés hors énergie': scopeRes.emissionDirecteHorsEnergie,
+      'Emissions directes fugitives': scopeRes.emissionDirecteFugitives,
+      'Emissions issues de la biomasse (sols et forêts)': scopeRes.emissionBiomasse,
+      "Emissions indirectes liées à la consommation d'électricité": scopeRes.emissionIndirecteConsoElec,
+      'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': scopeRes.emissionIndirecteConsoVapeurChaleurFroid,
+      "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": scopeRes.emissionNonIncluseDansDirectOuIndirecte,
+      'Achats de produits ou services': scopeRes.achatProduitOuService,
+      'Immobilisations de biens': scopeRes.immobilisationBien,
+      'Déchets': this.scopesAjustes ? res.dechetScopeAjuste : scopeRes.dechet,
+      'Transport de marchandise amont': scopeRes.transportMarchandiseAmont,
+      'Déplacements professionnels': scopeRes.deplacementProfessionnel,
+      'Actifs en leasing amont': scopeRes.leasingAmont,
+      'Investissements': scopeRes.investissement,
+      'Transport de visiteurs et de clients': scopeRes.transportVisiteursClients,
+      'Transport de marchandise aval': scopeRes.transportMarchandiseAval,
+      'Utilisation des produits vendus': scopeRes.utilisationProduitVendu,
+      'Fin de vie des produits vendus': scopeRes.finVieProduitVendu,
+      'Franchise aval': scopeRes.franchiseAval,
+      'Leasing aval': scopeRes.leasingAval,
+      'Déplacements domicile travail': scopeRes.deplacementDomicileTravail,
+      'Autres émissions indirectes': scopeRes.autreEmissionIndirecte
     };
 
     this.scopes.forEach(sc => {
       const val = scopesMapping[sc.label];
-      sc.value = valeurCalculable(val);
+      sc.value = (scopeRes.bilanHistorique || this.bilanMixte) && (val == null || !Number.isFinite(val)) ? null : valeurCalculable(val);
     });
 
     this.total = valeurCalculable(res.bilanCarboneTotalGlobal);
-    this.scopesTotal = valeurCalculable(res.bilanCarboneTotalScope);
-    if (res.consoEnergieFinale != null) {
-      this.consoEnergieFinale = res.consoEnergieFinale;
-    }
+    this.scopesTotal = this.scopesAjustes ? res.totalScopeAjuste! : (scopeRes.bilanHistorique || this.bilanMixte) && scopeRes.bilanCarboneTotalScope == null ? null : valeurCalculable(scopeRes.bilanCarboneTotalScope);
+    this.consoEnergieFinale = res.consoEnergieFinale ?? undefined;
     this.surfaceTotaleBatiments = res.surfaceTotaleBatiments != null ? Number(res.surfaceTotaleBatiments) : undefined;
     this.consoEnergieFinaleParM2 = res.consoEnergieFinaleParM2 != null ? Number(res.consoEnergieFinaleParM2) : undefined;
     this.intensiteCarboneParM2 = res.intensiteCarboneParM2 != null ? Number(res.intensiteCarboneParM2) : undefined;
@@ -800,9 +822,11 @@ export class OutilSuiviPageComponent implements OnInit {
     this.postesObjectifParAn = (data.postesObjectifParAn ?? {}) as any;
     this.postesRealiseParAn = (data.postesRealiseParAn ?? {}) as any;
     if (this.years.length > 0) {
-      this.selectedYearForPostes = this.years[0];
-      // Default: select first and last year
-      this.compareYears = [this.years[0], this.years[this.years.length - 1]];
+      const comparables=this.years.filter(y=>this.anneeComparable(y));
+      const exploitables=comparables.filter(y=>this.useMockData || this.lastPayload?.etatsParAn?.[y]==='EXPLOITABLE');
+      const choix=exploitables.length?exploitables:comparables;
+      this.selectedYearForPostes = choix[choix.length-1] ?? this.years[0];
+      this.compareYears = choix.length>1?[choix[0],choix[choix.length-1]]:choix;
     } else {
       this.selectedYearForPostes = null;
       this.compareYears = [];
@@ -815,7 +839,7 @@ export class OutilSuiviPageComponent implements OnInit {
 
   getIndicateurVal(year: number, key: string): number | null {
     const val = this.indicateursParAn?.[year]?.[key];
-    return (val !== undefined && val !== null && isFinite(val) && val > 0) ? Number(val) : null;
+    return (val !== undefined && val !== null && isFinite(val) && (key === 'surfaceTotaleBatiments' ? val > 0 : val >= 0)) ? Number(val) : null;
   }
 
   onToggleMock(useMock: boolean) {
@@ -1049,7 +1073,7 @@ export class OutilSuiviPageComponent implements OnInit {
       // En-tête document
       doc.setFontSize(15);
       doc.setTextColor(31, 78, 120);
-      doc.text('Bilan des Émissions de Gaz à Effet de Serre (BEGES)', 40, 44);
+      doc.text(this.bilanMixte?'Bilan réconcilié — rapport indicatif (non BEGES)':'Bilan des Émissions de Gaz à Effet de Serre (BEGES)', 40, 44);
 
       doc.setFontSize(10);
       doc.setTextColor(60, 60, 60);
@@ -1064,7 +1088,7 @@ export class OutilSuiviPageComponent implements OnInit {
         fmt(s.value),
         totalGlobal > 0 ? `${fmt((s.value / totalGlobal) * 100, 1)} %` : '0,0 %'
       ]);
-      posteRows.push(['Bilan carbone total', fmt(totalGlobal), totalGlobal > 0 ? '100,0 %' : '0,0 %']);
+      posteRows.push([this.libelleTotal(this.sourceBilan,this.avertissementsCalcul), fmt(totalGlobal), totalGlobal > 0 ? '100,0 %' : '0,0 %']);
 
       autoTable(doc, {
         startY: 112,
@@ -1083,16 +1107,19 @@ export class OutilSuiviPageComponent implements OnInit {
       });
 
       // Tableau 2 : Bilan réglementaire BEGES par Scope / Poste
-      const scopeRows = this.scopes.map(sc => [sc.label, fmt(sc.value)]);
-      scopeRows.push(['Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
-      if (this.lastSyntheseResult?.emissionEvitee != null) {
-        scopeRows.push(['Émissions évitées (hors bilan)', fmt(Number(this.lastSyntheseResult.emissionEvitee))]);
+      const scopeRows = this.bilanMixte && !this.scopeReference
+        ? [["Ventilation historique indisponible", "—"]] : this.scopes.map(sc => [sc.label, fmt(sc.value)]);
+      scopeRows.push([this.bilanMixte?(this.scopesAjustes?'Total scopes historiques ajustés (indicatif)':'Total scopes historiques (référence)'):'Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
+      if(this.ecartScopesReference!=null) scopeRows.push(['Écart résiduel secteurs / ventilation affichée',fmt(this.ecartScopesReference)]);
+      const evitee=(this.bilanMixte ? this.referenceHistorique : this.lastSyntheseResult)?.emissionEvitee;
+      if (evitee != null) {
+        scopeRows.push([this.scopesAjustes?'Émissions évitées historiques (non ajustées)':'Émissions évitées (hors bilan)', fmt(evitee)]);
       }
 
       const afterPostesY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 20 : 340;
       autoTable(doc, {
         startY: afterPostesY,
-        head: [['Poste réglementaire BEGES', 'Émissions (tCO2e)']],
+        head: [[this.bilanMixte?(this.scopesAjustes?'Scopes historiques ajustés — indicatifs':'Scopes historiques de référence — distincts du bilan mixte'):'Poste réglementaire BEGES', 'Émissions (tCO2e)']],
         body: scopeRows,
         theme: 'grid',
         headStyles: { fillColor: [31, 78, 120], textColor: 255, fontSize: 9 },
@@ -1128,6 +1155,14 @@ export class OutilSuiviPageComponent implements OnInit {
         columnStyles: { 1: { halign: 'right' } }
       });
 
+      if (this.lastSyntheseResult?.noteReconciliationScopes) {
+        autoTable(doc, {
+          startY: ((doc as any).lastAutoTable?.finalY ?? 650) + 20,
+          head: [[this.bilanMixte?'Réconciliation par secteur — limites méthodologiques':'Réconciliation des scopes historiques']],
+          body: [[this.lastSyntheseResult.noteReconciliationScopes],...(this.dateValidation?[['Validation : '+this.dateValidation]]:[]),...this.limitesBilan.map(l=>[l]),...(this.referenceHistorique?.avertissementsCalcul??[]).map(l=>['Référence historique : '+l])],
+          theme: 'grid'
+        });
+      }
       const pageCount = doc.getNumberOfPages();
       for (let i = 1; i <= pageCount; i++) {
         doc.setPage(i);
@@ -1141,7 +1176,7 @@ export class OutilSuiviPageComponent implements OnInit {
       }
 
       const slug = this.slugifyFilename(entiteLabel);
-      doc.save(`bilan-beges_${slug}_${this.syntheseYearRangeLabel}.pdf`);
+      doc.save(`${this.bilanMixte?"bilan-reconcilie":"bilan-beges"}_${slug}_${this.syntheseYearRangeLabel}.pdf`);
     } catch (e) {
       console.error('Erreur export PDF BEGES', e);
       this.syntheseExportError = 'Impossible de générer le PDF BEGES.';

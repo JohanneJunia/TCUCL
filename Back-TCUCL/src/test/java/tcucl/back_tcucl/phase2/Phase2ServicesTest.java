@@ -81,6 +81,34 @@ class Phase2ServicesTest {
     }
 
     @Test
+    void suiviDistingueLesAnneesEtProposeUneReferenceSansModifierLaTrajectoire(){
+        var annees=mock(AnneeRepository.class);
+        var synthese=mock(SyntheseEGESService.class);
+        var trajectoires=mock(TrajectoireRepository.class);
+        var t=new Trajectoire();t.setReferenceYear(2019);t.setTargetYear(2030);
+        when(annees.findByEntiteId(1L)).thenReturn(List.of(new Annee(2019),new Annee(2025),new Annee(2026)));
+        when(trajectoires.findFirstByEntite_IdOrderByIdDesc(1L)).thenReturn(Optional.of(t));
+        var vide=new SyntheseEGESResultatDto();vide.setEffectifTotal(0);vide.setBilanCarboneTotalGlobal(0f);
+        vide.setSurfaceTotaleBatiments(0f);vide.setBilanCarboneTotalParM2(0f);vide.setConsoEnergieFinaleParM2(0f);
+        var valide=new SyntheseEGESResultatDto();valide.setEffectifTotal(4511);valide.setBilanCarboneTotalGlobal(3386.9836f);valide.setBilanCarboneTotalParUsager(750.83f);
+        var erreur=new SyntheseEGESResultatDto();erreur.ajouterAvertissementCalcul("Facteur absent");
+        when(synthese.getSyntheseEGESResultat(1L,2019)).thenReturn(vide);
+        when(synthese.getSyntheseEGESResultat(1L,2025)).thenReturn(valide);
+        when(synthese.getSyntheseEGESResultat(1L,2026)).thenReturn(erreur);
+        var rep=new OutilSuiviServiceImpl(annees,synthese,trajectoires,mock(EntiteRepository.class)).loadForEntite(1L);
+        assertEquals(2025,rep.getReferenceSuggeree());
+        assertEquals("SANS_DONNEES",rep.getEtatsParAn().get(2019));
+        assertEquals("SANS_DONNEES",rep.getEtatsParAn().get(2030));
+        assertEquals("ANOMALIE",rep.getEtatsParAn().get(2026));
+        assertEquals("EXPLOITABLE",rep.getEtatsParAn().get(2025));
+        assertNull(rep.getReal().getGlobalTotals().get(0));
+        assertNull(rep.getReal().getIndicateursParAn().get(2019).get("bilanCarboneTotalParM2"));
+        assertNull(rep.getReal().getIndicateursParAn().get(2019).get("consoEnergieFinaleParM2"));
+        assertEquals(2019,t.getReferenceYear());
+        verify(trajectoires,never()).save(any());
+    }
+
+    @Test
     void ticket17_importeEtCumuleSeparémentAvionEtTrain() throws IOException {
         var manager = mock(MobInternationalOngletManager.class);
         var service = new MobInternationalOngletServiceImpl(manager, mock(FacteurEmissionService.class));

@@ -1,5 +1,5 @@
 import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
-import { avertissementsSynthese, valeurCalculable } from '../../../services/synthese-eges.service';
+import { avertissementsSynthese, valeurCalculable, libelleTotalBilan } from '../../../services/synthese-eges.service';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -13,7 +13,7 @@ interface Sector {
 
 interface ScopePoste {
   label: string;
-  value: number;
+  value: number | null;
 }
 
 @Component({
@@ -25,10 +25,22 @@ interface ScopePoste {
 })
 export class SyntheseEgesComponent implements OnInit {
   avertissementsCalcul: string[] = [];
+  sourceBilan?: import('../../../services/synthese-eges.service').SyntheseEgesResult['sourceBilan'];
+  dateValidation?: string | null;
+  limitesBilan: string[] = [];
+  scopesAjustes = false;
+  referenceHistorique?: import('../../../services/synthese-eges.service').SyntheseEgesResult | null;
+  libelleTotal=libelleTotalBilan;
+  get bilanMixte(): boolean {return this.sourceBilan==='RECONCILIE'||this.sourceBilan==='CONSOLIDE_MIXTE';}
+  get scopeReference(): boolean {return this.bilanMixte && !!this.referenceHistorique && this.scopes.some(s => s.value !== null);}
+  get ecartScopesReference(): number | null {
+    return this.scopeReference && this.scopesTotal!=null ? this.total-this.scopesTotal : null;
+  }
+  noteReconciliationScopes?: string | null;
   sectors: Sector[] = [];
   total: number = 0;
   scopes: ScopePoste[] = [];
-  scopesTotal: number = 0;
+  scopesTotal: number | null = 0;
   private currentYear: number = new Date().getFullYear();
   private entiteId?: number;
   consoEnergieFinale?: number;
@@ -110,7 +122,7 @@ export class SyntheseEgesComponent implements OnInit {
       { label: 'Déplacements domicile travail', value: 0 },
       { label: 'Autres émissions indirectes', value: 0 }
     ];
-    this.scopesTotal = this.scopes.reduce((sum, s) => sum + s.value, 0);
+    this.scopesTotal = this.scopes.reduce((sum, s) => sum + (s.value ?? 0), 0);
   }
 
   private fetchSynthese(): void {
@@ -126,6 +138,10 @@ export class SyntheseEgesComponent implements OnInit {
       ?.subscribe({
         next: res => {
           this.avertissementsCalcul = avertissementsSynthese(res);
+          this.sourceBilan=res.sourceBilan; this.dateValidation=res.dateValidationReconciliation;
+          this.limitesBilan=res.limitesBilan??[]; this.referenceHistorique=res.referenceHistorique;
+          this.scopesAjustes=res.totalScopeAjuste!=null && res.dechetScopeAjuste!=null;
+          this.noteReconciliationScopes = res.noteReconciliationScopes;
           const mapping: Record<string, number | null | undefined> = {
             'Emissions fugitives': res.emissionFugitivesGlobal,
             'Energie': res.energieGlobal,
@@ -144,39 +160,40 @@ export class SyntheseEgesComponent implements OnInit {
             s.value = valeurCalculable(val);
           });
 
+          const scopeRes=this.referenceHistorique??res;
           const scopesMapping: Record<string, number | null | undefined> = {
-            'Emissions directes des sources fixes de combustion': res.emissionDirecteCombustion,
-            'Emissions directes des sources mobiles à moteur thermique': res.emissionDirecteMoteurThermique,
-            'Emissions directes des procédés hors énergie': res.emissionDirecteHorsEnergie,
-            'Emissions directes fugitives': res.emissionDirecteFugitives,
-            'Emissions issues de la biomasse (sols et forêts)': res.emissionBiomasse,
-            "Emissions indirectes liées à la consommation d'électricité": res.emissionIndirecteConsoElec,
-            'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': res.emissionIndirecteConsoVapeurChaleurFroid,
-            "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": res.emissionNonIncluseDansDirectOuIndirecte,
-            'Achats de produits ou services': res.achatProduitOuService,
-            'Immobilisations de biens': res.immobilisationBien,
-            'Déchets': res.dechet,
-            'Transport de marchandise amont': res.transportMarchandiseAmont,
-            'Déplacements professionnels': res.deplacementProfessionnel,
-            'Actifs en leasing amont': res.leasingAmont,
-            'Investissements': res.investissement,
-            'Transport de visiteurs et de clients': res.transportVisiteursClients,
-            'Transport de marchandise aval': res.transportMarchandiseAval,
-            'Utilisation des produits vendus': res.utilisationProduitVendu,
-            'Fin de vie des produits vendus': res.finVieProduitVendu,
-            'Franchise aval': res.franchiseAval,
-            'Leasing aval': res.leasingAval,
-            'Déplacements domicile travail': res.deplacementDomicileTravail,
-            'Autres émissions indirectes': res.autreEmissionIndirecte
+            'Emissions directes des sources fixes de combustion': scopeRes.emissionDirecteCombustion,
+            'Emissions directes des sources mobiles à moteur thermique': scopeRes.emissionDirecteMoteurThermique,
+            'Emissions directes des procédés hors énergie': scopeRes.emissionDirecteHorsEnergie,
+            'Emissions directes fugitives': scopeRes.emissionDirecteFugitives,
+            'Emissions issues de la biomasse (sols et forêts)': scopeRes.emissionBiomasse,
+            "Emissions indirectes liées à la consommation d'électricité": scopeRes.emissionIndirecteConsoElec,
+            'Emissions indirectes liées à la consommation de vapeur, chaleur, froid': scopeRes.emissionIndirecteConsoVapeurChaleurFroid,
+            "Emissions liées à l'énergie non incluse dans les catégories « émissions directes de GES » et « émissions de GES à énergie indirectes »": scopeRes.emissionNonIncluseDansDirectOuIndirecte,
+            'Achats de produits ou services': scopeRes.achatProduitOuService,
+            'Immobilisations de biens': scopeRes.immobilisationBien,
+            'Déchets': this.scopesAjustes ? res.dechetScopeAjuste : scopeRes.dechet,
+            'Transport de marchandise amont': scopeRes.transportMarchandiseAmont,
+            'Déplacements professionnels': scopeRes.deplacementProfessionnel,
+            'Actifs en leasing amont': scopeRes.leasingAmont,
+            'Investissements': scopeRes.investissement,
+            'Transport de visiteurs et de clients': scopeRes.transportVisiteursClients,
+            'Transport de marchandise aval': scopeRes.transportMarchandiseAval,
+            'Utilisation des produits vendus': scopeRes.utilisationProduitVendu,
+            'Fin de vie des produits vendus': scopeRes.finVieProduitVendu,
+            'Franchise aval': scopeRes.franchiseAval,
+            'Leasing aval': scopeRes.leasingAval,
+            'Déplacements domicile travail': scopeRes.deplacementDomicileTravail,
+            'Autres émissions indirectes': scopeRes.autreEmissionIndirecte
           };
 
           this.scopes.forEach(sc => {
             const val = scopesMapping[sc.label];
-            sc.value = valeurCalculable(val);
+            sc.value = (scopeRes.bilanHistorique || this.bilanMixte) && (val == null || !Number.isFinite(val)) ? null : valeurCalculable(val);
           });
 
           this.total = valeurCalculable(res.bilanCarboneTotalGlobal);
-          this.scopesTotal = valeurCalculable(res.bilanCarboneTotalScope);
+          this.scopesTotal = this.scopesAjustes ? res.totalScopeAjuste! : (scopeRes.bilanHistorique || this.bilanMixte) && scopeRes.bilanCarboneTotalScope == null ? null : valeurCalculable(scopeRes.bilanCarboneTotalScope);
           if (res.consoEnergieFinale != null) {
             this.consoEnergieFinale = res.consoEnergieFinale;
           }
