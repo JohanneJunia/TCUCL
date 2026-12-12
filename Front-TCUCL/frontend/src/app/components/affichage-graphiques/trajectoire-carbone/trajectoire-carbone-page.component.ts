@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, AfterViewInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -10,6 +10,7 @@ import { UserService } from '../../../services/user.service';
 import { AuthService } from '../../../services/auth.service';
 import { ParamService } from '../../params/params.service';
 import { Trajectoire, TrajectoirePosteReglage } from '../../../models/trajectoire.model';
+import { NotificationService } from '../../../services/notification.service';
 
 interface PosteEmission {
   id: string;
@@ -27,14 +28,6 @@ interface TableRow {
   annualRequiredPct: number;
 }
 
-interface StoredSettings {
-  reduction: number;
-  lockGlobal: boolean;
-  startYear: number;
-  endYear: number;
-  postes: Record<string, number>; // id -> reductionBasePct
-}
-
 // 🎨 Palette Okabe–Ito (daltonien-friendly)
 const POSTES_COLORS: Record<string, string> = {
   'energie': '#E69F00',
@@ -49,8 +42,6 @@ const POSTES_COLORS: Record<string, string> = {
 };
 
 // Les valeurs par défaut des postes sont désormais fournies par le backend
-
-const STORAGE_KEY = 'trajectoire_carbone_settings_v1';
 
 @Component({
   selector: 'app-trajectoire-carbone',
@@ -91,6 +82,7 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   // Chart.js
   private chart: any = null;
   private ChartCtor: any = null;
+  private readonly notifications = inject(NotificationService);
 
   constructor(
     private router: Router,
@@ -376,18 +368,6 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
   saveSettings(afterSave?: () => void): void {
     if (!this.canEdit) return;
 
-    const payload: StoredSettings = {
-      reduction: this.reduction,
-      lockGlobal: this.lockGlobal,
-      startYear: this.startYear,
-      endYear: this.endYear,
-      postes: this.postes.reduce<Record<string, number>>((acc, p) => {
-        acc[p.id] = this.clampPct(p.reductionBasePct);
-        return acc;
-      }, {})
-    };
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch {}
-
     // Sauvegarde back pour l'entité sélectionnée (0 = global par défaut)
     const entiteId = this.selectedEntiteId;
     if (entiteId === null || entiteId === undefined) return;
@@ -411,31 +391,17 @@ export class TrajectoireCarbonePageComponent implements OnInit, AfterViewInit, O
         this.persistedPosteReglages = saved.postesReglages ?? dto.postesReglages ?? [];
         if (afterSave) afterSave();
       },
-      error: () => {}
+      error: err => {
+        // Sans ce message, l'utilisateur croirait sa trajectoire enregistrée.
+        console.error('Enregistrement de la trajectoire échoué', err);
+        this.notifications.erreurHttp(err, 'Enregistrement de la trajectoire');
+      }
     });
   }
 
   // Public wrapper to ensure template can call a clearly public method in all build modes
   saveSettingsPublic(): void {
     this.saveSettings();
-  }
-
-  private loadSettings(): void {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const s = JSON.parse(raw) as Partial<StoredSettings>;
-      if (typeof s.reduction === 'number') this.reduction = this.clampPct(s.reduction);
-      if (typeof s.lockGlobal === 'boolean') this.lockGlobal = s.lockGlobal;
-      if (typeof s.startYear === 'number') this.startYear = Math.max(this.REF_YEAR, Math.min(this.MAX_YEAR, s.startYear));
-      if (typeof s.endYear === 'number')   this.endYear   = Math.max(this.REF_YEAR, Math.min(this.MAX_YEAR, s.endYear));
-      if (s.postes && typeof s.postes === 'object') {
-        this.postes.forEach(p => {
-          const saved = s.postes![p.id];
-          if (typeof saved === 'number') p.reductionBasePct = this.clampPct(saved);
-        });
-      }
-    } catch { /* ignore */ }
   }
 
   // ===== Réductions effectives par poste =====
