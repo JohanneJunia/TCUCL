@@ -27,6 +27,7 @@ public final class DiagnosticCalculEGES implements AutoCloseable {
     }
 
     static void facteur(int annee, String categorie, String type, String unite) {
+        FacteursManquantsRequete.signaler(annee, categorie, type, unite);
         var c=ACTUEL.get();
         if(c!=null)c.resultat.ajouterFacteurManquant(new SyntheseEGESResultatDto.FacteurManquant(annee,categorie,type,unite));
         signaler("Facteur consulté absent ou invalide (" + annee + ") — " + categorie + " / " + type

@@ -4,6 +4,7 @@ import {HeaderComponent} from './components/header/header.component';
 import {ActivatedRoute, NavigationEnd, Router, RouterModule, RouterOutlet} from '@angular/router';
 import {CommonModule} from '@angular/common';
 import {HeaderSaisieDonneesComponent} from './components/header-saisie-donnees/header-saisie-donnees.component';
+import {AlerteFacteursManquantsComponent} from './components/alerte-facteurs-manquants/alerte-facteurs-manquants.component';
 import {filter, map, mergeMap} from 'rxjs';
 
 @Component({
@@ -15,6 +16,7 @@ import {filter, map, mergeMap} from 'rxjs';
     HeaderComponent,
     RouterModule,
     HeaderSaisieDonneesComponent,
+    AlerteFacteursManquantsComponent,
   ],
 
   templateUrl: './app.component.html',
