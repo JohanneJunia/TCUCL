@@ -30,7 +30,7 @@ class ImportHistoriqueComplexePostgresTest extends SupportParcoursPostgres {
         byte[] bytes;
         if(chemin!=null&&!chemin.isBlank())bytes=Files.readAllBytes(Path.of(chemin));
         else try(var in=getClass().getResourceAsStream("/bilans/junia-2025.xlsx")){
-            assertNotNull(in);bytes=in.readAllBytes();
+            org.junit.jupiter.api.Assumptions.assumeTrue(in!=null,"Classeur JUNIA 2025 absent (src/test/resources/bilans/junia-2025.xlsx ou TCUCL_TEST_BILAN_XLSX) : test ignoré.");bytes=in.readAllBytes();
         }
         try(var w=new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes));var out=new ByteArrayOutputStream()){
             remplir(w,"MOB INTERNATIO",10,"C",3,"D",2);
