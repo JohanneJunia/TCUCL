@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Recette HTTP réelle : Tomcat, JWT, Spring Security, services, JPA/JDBC et PostgreSQL. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
+        "app.JWT_KEY=cle-fictive-reservee-aux-tests-tcucl-0123456789",
         "spring.datasource.url=${TCUCL_TEST_JDBC_URL}",
         "spring.datasource.username=${TCUCL_TEST_DB_USER:postgres}",
         "spring.datasource.password=${TCUCL_TEST_DB_PASSWORD:}",
