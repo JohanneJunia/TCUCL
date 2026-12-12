@@ -14,6 +14,7 @@ import tcucl.back_tcucl.exceptionPersonnalisee.MauvaisAncienMdpException;
 import tcucl.back_tcucl.exceptionPersonnalisee.MauvaisIdentifiantsException;
 import tcucl.back_tcucl.exceptionPersonnalisee.PasswordPolicyException;
 import tcucl.back_tcucl.exceptionPersonnalisee.ResetPasswordRateLimitException;
+import tcucl.back_tcucl.exceptionPersonnalisee.TropDeTentativesConnexionException;
 import tcucl.back_tcucl.exceptionPersonnalisee.ResetPasswordTokenExpiredException;
 import tcucl.back_tcucl.exceptionPersonnalisee.ResetPasswordTokenInvalidException;
 import tcucl.back_tcucl.exceptionPersonnalisee.NonTrouveGeneralCustomException;
@@ -62,6 +63,13 @@ public class GestionnaireErreurController {
     @ExceptionHandler({ResetPasswordTokenInvalidException.class, ResetPasswordTokenExpiredException.class, PasswordPolicyException.class})
     public ResponseEntity<String> handleResetPasswordBadRequest(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(TropDeTentativesConnexionException.class)
+    public ResponseEntity<String> handleTropDeTentativesConnexion(TropDeTentativesConnexionException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSecondesRestantes()))
+                .body(ex.getMessage());
     }
 
     @ExceptionHandler(ResetPasswordRateLimitException.class)
