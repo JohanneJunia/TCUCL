@@ -323,6 +323,11 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     return (construction !== null && construction > seuil) || (renovation !== null && renovation > seuil);
   }
 
+  /** Total de l'onglet, affiché comme dans les autres onglets de saisie. */
+  get totalOnglet(): number {
+    return (this.totalPosteBatiment ?? 0) + (this.totalPosteEntretien ?? 0) + (this.totalPosteMobilier ?? 0);
+  }
+
   statutBatiment(b: BatimentExistantOuNeufConstruit): StatutBatiment {
     if (this.champsCalculManquants(b).length > 0) {
       return { code: 'incomplet', libelle: 'Non compté : données incomplètes' };

@@ -205,4 +205,13 @@ describe('BatimentsSaisieDonneesPageComponent — mise à jour des totaux (ticke
       expect(component.statutBatiment(acv(null)).code).toBe('compte');
     });
   });
+
+  it('affiche le total de l’onglet comme les autres onglets (ticket 18)', () => {
+    resultat = resultatAvec(2, 0.5, 0.25);
+    component.chargerResultatGES();
+    fixture.detectChanges();
+    expect(component.totalOnglet).toBeCloseTo(2.75, 5);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.bottom-panel .total-highlight')?.textContent)
+      .toContain('2.75');
+  });
 });
