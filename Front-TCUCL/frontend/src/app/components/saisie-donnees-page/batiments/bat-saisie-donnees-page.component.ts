@@ -1,7 +1,6 @@
 import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {HttpClientModule} from '@angular/common/http';
 import {ActivatedRoute} from '@angular/router';
 import {CommonModule} from '@angular/common';
 import {Subscription} from 'rxjs';
@@ -32,7 +31,7 @@ export interface StatutBatiment {
   standalone: true,
   templateUrl: './bat-saisie-donnees-page.component.html',
   styleUrls: ['./bat-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);

@@ -1,7 +1,7 @@
 import { messageErreurSaisie } from "../message-erreur-saisie";
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../services/auth.service';
@@ -18,7 +18,7 @@ import { ParkingVoirieOngletMapperService } from './parking-voirie-onglet-mapper
   standalone: true,
   templateUrl: './park-saisie-donnees-page.component.html',
   styleUrls: ['./park-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class ParkSaisieDonneesPageComponent implements OnInit {
   erreurSauvegarde = "";

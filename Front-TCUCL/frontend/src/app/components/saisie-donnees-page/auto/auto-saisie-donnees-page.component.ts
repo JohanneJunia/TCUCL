@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { NotificationService } from '../../../services/notification.service';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SaveFooterComponent } from '../../save-footer/save-footer.component';
@@ -17,9 +18,11 @@ import { OngletStatusService } from '../../../services/onglet-status.service';
   standalone: true,
   templateUrl: './auto-saisie-donnees-page.component.html',
   styleUrls: ['./auto-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class AutoSaisieDonneesPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
+
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -85,7 +88,10 @@ export class AutoSaisieDonneesPageComponent implements OnInit {
         this.vehiculeOnglet.estTermine = model.estTermine ?? false;
         this.statusService.setStatus(ONGLET_KEYS.Auto, this.vehiculeOnglet.estTermine);
       },
-      error: err => console.error('Erreur lors du chargement des véhicules', err)
+      error: err => {
+        console.error('Erreur lors du chargement des véhicules', err);
+        this.notifications.erreurHttp(err, 'Chargement des véhicules');
+      }
     });
   }
 
@@ -120,7 +126,10 @@ export class AutoSaisieDonneesPageComponent implements OnInit {
       next: () => {
         this.loadResultat(id);
       },
-      error: err => console.error('Erreur mise à jour véhicules', err)
+      error: err => {
+        console.error('Erreur mise à jour véhicules', err);
+        this.notifications.erreurHttp(err, 'Enregistrement des véhicules');
+      }
     });
   }
 
@@ -130,7 +139,10 @@ export class AutoSaisieDonneesPageComponent implements OnInit {
       next: res => {
         this.vehiculeResultat = res;
       },
-      error: err => console.error('Erreur lors du chargement des résultats', err)
+      error: err => {
+        console.error('Erreur lors du chargement des résultats', err);
+        this.notifications.erreurHttp(err, 'Calcul des résultats véhicules');
+      }
     });
   }
 }

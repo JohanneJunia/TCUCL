@@ -1,4 +1,5 @@
 import {Component, OnInit, inject} from '@angular/core';
+import { NotificationService } from '../../../services/notification.service';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute} from '@angular/router';
@@ -20,6 +21,8 @@ import { ONGLET_KEYS } from '../../../constants/onglet-keys';
   imports: [CommonModule, FormsModule, SaveFooterComponent],
 })
 export class DomTravSaisieDonneesPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
+
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -91,7 +94,10 @@ export class DomTravSaisieDonneesPageComponent implements OnInit {
         this.estTermine = data.estTermine ?? false;
         this.statusService.setStatus(ONGLET_KEYS.MobiliteDomTrav, this.estTermine);
       },
-      error: (err) => console.error("Erreur lors du chargement des données", err)
+      error: (err) => {
+        console.error("Erreur lors du chargement des données", err);
+        this.notifications.erreurHttp(err, "Chargement de la mobilité domicile-travail");
+      }
     });
   }
 
@@ -118,7 +124,10 @@ export class DomTravSaisieDonneesPageComponent implements OnInit {
       next: () => {
         this.loadResultats(id); // recharge les résultats après la mise à jour
       },
-      error: (error) => console.error('Erreur lors de la mise à jour', error)
+      error: (error) => {
+        console.error('Erreur lors de la mise à jour', error);
+        this.notifications.erreurHttp(error, 'Enregistrement de la mobilité domicile-travail');
+      }
     });
   }
 
@@ -177,6 +186,7 @@ export class DomTravSaisieDonneesPageComponent implements OnInit {
       },
       error: (err) => {
         console.error('Erreur lors du chargement des résultats', err);
+        this.notifications.erreurHttp(err, 'Calcul des résultats domicile-travail');
       }
     });
   }

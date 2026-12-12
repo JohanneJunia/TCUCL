@@ -1,6 +1,7 @@
   import { Component, inject, OnInit } from '@angular/core';
+import { NotificationService } from '../../../services/notification.service';
   import { FormsModule } from '@angular/forms';
-  import { HttpClient, HttpClientModule } from '@angular/common/http';
+  import { HttpClient } from '@angular/common/http';
   import { ActivatedRoute } from '@angular/router';
   import { AuthService } from '../../../services/auth.service';
   import { ApiEndpoints } from '../../../services/api-endpoints';
@@ -16,9 +17,11 @@
     standalone: true,
     templateUrl: './achats-saisie-donnees-page.component.html',
     styleUrls: ['./achats-saisie-donnees-page.component.scss'],
-    imports: [CommonModule, FormsModule, HttpClientModule, SaveFooterComponent]
+    imports: [CommonModule, FormsModule, SaveFooterComponent]
   })
   export class AchatsSaisieDonneesPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
+
     private http = inject(HttpClient);
     private route = inject(ActivatedRoute);
     private authService = inject(AuthService);
@@ -191,7 +194,10 @@
           this.statusService.setStatus(ONGLET_KEYS.Achats, this.estTermine);
           this.getResultatAchats(id);
         },
-        error: err => console.error("Erreur de chargement", err)
+        error: err => {
+          console.error("Erreur de chargement", err);
+          this.notifications.erreurHttp(err, "Chargement des achats");
+        }
       });
 
 
@@ -212,7 +218,10 @@
         next: () => {
           this.getResultatAchats(id);
         },
-        error: err => console.error("PATCH achats échoué", err)
+        error: err => {
+          console.error("PATCH achats échoué", err);
+          this.notifications.erreurHttp(err, "Enregistrement des achats");
+        }
       });
 
     }
@@ -236,6 +245,7 @@
           },
           error: (err) => {
             console.error('Erreur lors de la récupération des résultats Achats :', err);
+            this.notifications.erreurHttp(err, 'Calcul des résultats Achats');
           }
         });
     }

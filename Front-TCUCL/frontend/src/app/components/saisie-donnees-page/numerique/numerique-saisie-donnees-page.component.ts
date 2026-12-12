@@ -1,6 +1,5 @@
 import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, OnInit, inject} from '@angular/core';
-import {HttpClientModule} from '@angular/common/http';
 import {ActivatedRoute} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {AuthService} from '../../../services/auth.service';
@@ -20,7 +19,7 @@ import {numeriqueEquipmentLabels} from '../../../models/numerique-equipment-labe
   standalone: true,
   templateUrl: './numerique-saisie-donnees-page.component.html',
   styleUrls: ['./numerique-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class NumeriqueSaisieDonneesPageComponent implements OnInit {
   erreurSauvegarde = "";

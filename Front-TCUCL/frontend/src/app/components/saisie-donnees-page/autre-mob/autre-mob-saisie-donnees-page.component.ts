@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { NotificationService } from '../../../services/notification.service';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -23,6 +24,8 @@ import { ONGLET_KEYS } from '../../../constants/onglet-keys';
   imports: [CommonModule, FormsModule, SaveFooterComponent],
 })
 export class AutreMobSaisieDonneesPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
+
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private auth = inject(AuthService);
@@ -65,7 +68,10 @@ export class AutreMobSaisieDonneesPageComponent implements OnInit {
         this.estTermine = data.estTermine ?? false;
         this.statusService.setStatus(ONGLET_KEYS.AutreMobFr, this.estTermine);
       },
-      error: err => console.error('Erreur chargement autre mob:', err),
+      error: err => {
+        console.error('Erreur chargement autre mob:', err);
+        this.notifications.erreurHttp(err, 'Chargement des autres mobilités');
+      },
     });
   }
 
@@ -82,7 +88,10 @@ export class AutreMobSaisieDonneesPageComponent implements OnInit {
       next: res => {
         this.resultat = res;
       },
-      error: err => console.error('Erreur chargement résultats autre mob:', err),
+      error: err => {
+        console.error('Erreur chargement résultats autre mob:', err);
+        this.notifications.erreurHttp(err, 'Calcul des résultats autres mobilités');
+      },
     });
 
   }
@@ -142,7 +151,10 @@ export class AutreMobSaisieDonneesPageComponent implements OnInit {
     this.http.patch(ApiEndpoints.AutreMobFrOnglet.update(id), payload, { headers }).subscribe({next: () => {
         this.loadResultat(id);
       },
-      error: err => console.error('PATCH autre mobilité échoué', err),
+      error: err => {
+        console.error('PATCH autre mobilité échoué', err);
+        this.notifications.erreurHttp(err, 'Enregistrement des autres mobilités');
+      },
     });
   }
 }
