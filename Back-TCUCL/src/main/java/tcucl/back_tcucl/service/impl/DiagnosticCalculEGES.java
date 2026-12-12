@@ -15,6 +15,10 @@ public final class DiagnosticCalculEGES implements AutoCloseable {
         ACTUEL.set(this);
     }
 
+    static void poste(PosteDiagnostic poste) {
+        poste(poste.libelle);
+    }
+
     static void poste(String poste) {
         var contexte = ACTUEL.get();
         if (contexte != null) contexte.poste = poste;
@@ -23,7 +27,7 @@ public final class DiagnosticCalculEGES implements AutoCloseable {
     public static void signaler(String message) {
         var contexte = ACTUEL.get();
         if (contexte != null)
-            contexte.resultat.ajouterAvertissementCalcul(contexte.poste + " : " + message);
+            contexte.resultat.ajouterAvertissementPoste(contexte.poste, message);
     }
 
     static void facteur(int annee, String categorie, String type, String unite) {

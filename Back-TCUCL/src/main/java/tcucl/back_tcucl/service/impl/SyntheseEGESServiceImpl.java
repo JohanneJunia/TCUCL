@@ -85,7 +85,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
 
     private void calculer(ListIdDto onglets, SyntheseEGESResultatDto syntheseEGESResultatDto) {
         // 1. Gestion des usagers
-        DiagnosticCalculEGES.poste("Général");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.GENERAL);
         int nbEtudiant = 0;
         int nbSalarie = 0;
         Long generalOngletId = onglets != null ? onglets.getGeneralOnglet() : null;
@@ -101,7 +101,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setEffectifTotal(totalUsagers);
 
         // 2. Émissions fugitives
-        DiagnosticCalculEGES.poste("Émissions fugitives");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.FUGITIVES);
         Long emissionFugitiveOngletId = onglets != null ? onglets.getEmissionFugitiveOnglet() : null;
         if (emissionFugitiveOngletId == null) DiagnosticCalculEGES.signaler("Onglet Émissions fugitives absent.");
         Float emissionFugitivesGlobal = 0.0f;
@@ -115,7 +115,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setEmissionFugitivesParUsager(calculerParUsager(emissionFugitivesGlobal, totalUsagers));
 
         // 3. Énergie
-        DiagnosticCalculEGES.poste("Énergie");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.ENERGIE);
         Long energieOngletId = onglets != null ? onglets.getEnergieOnglet() : null;
         if (energieOngletId == null) DiagnosticCalculEGES.signaler("Onglet Énergie absent.");
         Float energieGlobal = 0.0f;
@@ -139,7 +139,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setEnergieParUsager(calculerParUsager(energieGlobal, totalUsagers));
 
         // 4. Mobilité domicile-travail
-        DiagnosticCalculEGES.poste("Mobilité domicile-travail");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.DOMICILE_TRAVAIL);
         Long mobiliteDomicileTravailOngletId = onglets != null ? onglets.getMobiliteDomicileTravailOnglet() : null;
         if (mobiliteDomicileTravailOngletId == null) DiagnosticCalculEGES.signaler("Onglet Mobilité domicile-travail absent.");
         Float mobiliteDomicileTravailGlobal = 0.0f;
@@ -153,7 +153,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setMobiliteDomicileTravailParUsager(calculerParUsager(mobiliteDomicileTravailGlobal, totalUsagers));
 
         // 5. Autre mobilité France (inclut Véhicules)
-        DiagnosticCalculEGES.poste("Autres déplacements France");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.AUTRES_DEPLACEMENTS_FRANCE);
         Long autreMobFrOngletId = onglets != null ? onglets.getAutreMobFrOnglet() : null;
         if (autreMobFrOngletId == null) DiagnosticCalculEGES.signaler("Onglet Autres déplacements France absent.");
         Long vehiculeOngletId = onglets != null ? onglets.getVehiculeOnglet() : null;
@@ -184,7 +184,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setAutreMobiliteFrParUsager(calculerParUsager(autreMobiliteFrGlobal, totalUsagers));
 
         // 6. Mobilité internationale
-        DiagnosticCalculEGES.poste("Mobilité internationale");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.MOBILITE_INTERNATIONALE);
         Long mobInternationalOngletId = onglets != null ? onglets.getMobInternationalOnglet() : null;
         if (mobInternationalOngletId == null) DiagnosticCalculEGES.signaler("Onglet Mobilité internationale absent.");
         Float mobiliteInternationalGlobal = 0.0f;
@@ -207,7 +207,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setMobiliteInternationalParUsager(calculerParUsager(mobiliteInternationalGlobal, totalUsagers));
 
         // 7. Bâtiment, mobilier & parking
-        DiagnosticCalculEGES.poste("Bâtiments et parkings");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.BATIMENTS_PARKINGS);
         Long batimentImmobilisationMobilierOngletId = onglets != null ? onglets.getBatimentImmobilisationMobilierOnglet() : null;
         if (batimentImmobilisationMobilierOngletId == null) DiagnosticCalculEGES.signaler("Onglet Bâtiments absent.");
         Long parkingVoirieOngletId = onglets != null ? onglets.getParkingVoirieOnglet() : null;
@@ -254,7 +254,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setBatimentParkingParUsager(calculerParUsager(batimentParkingGlobal, totalUsagers));
 
         // 8. Numérique
-        DiagnosticCalculEGES.poste("Numérique");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.NUMERIQUE);
         Long numeriqueOngletId = onglets != null ? onglets.getNumeriqueOnglet() : null;
         if (numeriqueOngletId == null) DiagnosticCalculEGES.signaler("Onglet Numérique absent.");
         Float numeriqueGlobal = 0.0f;
@@ -268,7 +268,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setNumeriqueParUsager(calculerParUsager(numeriqueGlobal, totalUsagers));
 
         // 9. Autres immobilisations
-        DiagnosticCalculEGES.poste("Autres immobilisations");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.AUTRES_IMMOBILISATIONS);
         Long autreImmobilisationOngletId = onglets != null ? onglets.getAutreImmobilisationOnglet() : null;
         if (autreImmobilisationOngletId == null) DiagnosticCalculEGES.signaler("Onglet Autres immobilisations absent.");
         Float totalPostePhotovoltaique = 0.0f;
@@ -286,7 +286,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setAutreImmobilisationParUsager(calculerParUsager(autreImmobilisationGlobal, totalUsagers));
 
         // 10. Achats
-        DiagnosticCalculEGES.poste("Achats");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.ACHATS);
         Long achatOngletId = onglets != null ? onglets.getAchatOnglet() : null;
         if (achatOngletId == null) DiagnosticCalculEGES.signaler("Onglet Achats absent.");
         Float totalPosteAchat = 0.0f;
@@ -306,7 +306,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setAchatParUsager(calculerParUsager(achatGlobal, totalUsagers));
 
         // 11. Déchets
-        DiagnosticCalculEGES.poste("Déchets");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.DECHETS);
         Long dechetOngletId = onglets != null ? onglets.getDechetOnglet() : null;
         if (dechetOngletId == null) DiagnosticCalculEGES.signaler("Onglet Déchets absent.");
         Float dechetGlobal = 0.0f;
@@ -322,7 +322,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setDechetParUsager(calculerParUsager(dechetGlobal, totalUsagers));
 
         // 12. Bilan global consolidé
-        DiagnosticCalculEGES.poste("Total");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.TOTAL);
         float bilanCarboneTotalGlobal = safeFloat(syntheseEGESResultatDto.getEmissionFugitivesGlobal())
                 + safeFloat(syntheseEGESResultatDto.getEnergieGlobal())
                 + safeFloat(syntheseEGESResultatDto.getMobiliteDomicileTravailGlobal())
@@ -353,7 +353,7 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         }
 
         // 13. Calcul des Scopes
-        DiagnosticCalculEGES.poste("Scopes");
+        DiagnosticCalculEGES.poste(PosteDiagnostic.SCOPES);
         float amontFioul = 571.0f;
         float amontBois = 0.0f;
         Float consoGaz = 0.0f, consoFioul = 0.0f, consoBois = 0.0f;
