@@ -40,7 +40,7 @@ export class TrajectoireComponent implements OnInit {
   }
 
   goToRecap() {
-    this.router.navigate(['/synthese-eges']);
+    this.router.navigate(['/outil-de-suivi'], { queryParams: { onglet: 'synthese' } });
   }
 
   ngOnInit(): void {

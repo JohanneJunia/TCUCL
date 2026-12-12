@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { OutilSuiviPageComponent } from './outil-suivi-page.component';
 import { OutilSuiviService, OutilSuiviResponse } from '../../../services/outil-suivi.service';
@@ -25,7 +25,7 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
   const reponseSuivi: OutilSuiviResponse = { real: null, mock: null, warnings: [], issuesByYear: {} };
   const reponseSynthese = { bilanCarboneTotalGlobal: 12, bilanCarboneTotalScope: 12, energieGlobal: 12 } as SyntheseEgesResult;
 
-  async function creer(superAdmin: boolean) {
+  async function creer(superAdmin: boolean, queryParams: Record<string, string> = {}) {
     suivi = jasmine.createSpyObj<OutilSuiviService>('OutilSuiviService', ['loadAll']);
     suivi.loadAll.and.returnValue(of(reponseSuivi));
     synthese = jasmine.createSpyObj<SyntheseEgesService>('SyntheseEgesService', ['getSynthese', 'getSyntheseConsolidee']);
@@ -50,6 +50,7 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
       imports: [OutilSuiviPageComponent],
       providers: [
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
         { provide: OutilSuiviService, useValue: suivi },
         { provide: SyntheseEgesService, useValue: synthese },
         { provide: ParamService, useValue: params },
@@ -234,6 +235,18 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
       expect(suivi.loadAll).toHaveBeenCalledOnceWith(ENTITE_A);
       entitesDemandees(synthese.getSynthese).forEach(id => expect(id).toBe(ENTITE_A));
       expect(component.entiteName).toBe('Etablissement A');
+    });
+  });
+
+  describe('lien direct vers la synthèse', () => {
+    it('ouvre l’onglet Synthèse EGES quand l’adresse le demande', async () => {
+      await creer(false, { onglet: 'synthese' });
+      expect(component.activeTab).toBe('synthese');
+    });
+
+    it('ouvre la trajectoire par défaut', async () => {
+      await creer(false);
+      expect(component.activeTab).toBe('trajectoire');
     });
   });
 });

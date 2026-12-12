@@ -1,4 +1,5 @@
-import { provideRouter, Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { provideRouter, Router, Routes } from '@angular/router';
 import { LoginPageComponent } from './components/login-page/login-page.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { authGuard } from './guards/authguard';
@@ -19,7 +20,6 @@ import { TrajectoireComponent } from './components/affichage-graphiques/suivi/tr
 
 import { ONGLET_KEYS } from './constants/onglet-keys';
 import { GeneralSaisieDonneesPageComponent } from './components/saisie-donnees-page/general/general-saisie-donnees-page.component';
-import { SyntheseEgesComponent } from './components/affichage-graphiques/synthese/synthese-eges-page.component';
 
 import { OutilSuiviPageComponent } from './components/affichage-graphiques/outil-suivi/outil-suivi-page.component';
 import { TrajectoireCarbonePageComponent } from './components/affichage-graphiques/trajectoire-carbone/trajectoire-carbone-page.component';
@@ -144,9 +144,9 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Ancienne page de synthèse (année civile, non maintenue) : la synthèse vit dans l'outil de suivi.
     path: 'synthese-eges',
-    component: SyntheseEgesComponent,
-    canActivate: [authGuard],
+    redirectTo: () => inject(Router).createUrlTree(['/outil-de-suivi'], { queryParams: { onglet: 'synthese' } }),
   },
   { path: 'outil-de-suivi', component: OutilSuiviPageComponent, canActivate: [authGuard] },
   { path: 'trajectoire-carbone', component: TrajectoireCarbonePageComponent, canActivate: [authGuard] },
