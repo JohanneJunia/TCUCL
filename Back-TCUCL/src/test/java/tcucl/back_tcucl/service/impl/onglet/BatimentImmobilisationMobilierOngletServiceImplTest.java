@@ -119,6 +119,35 @@ class BatimentImmobilisationMobilierOngletServiceImplTest {
     }
 
     @Test
+    void acvAncienneSansRenovation_neCompteplusApres50Ans() {
+        var b = batiment(1);
+        when(b.getAcvBatimentRealisee()).thenReturn(true);
+        when(b.getEmissionsGesReellesTCO2()).thenReturn(500f);
+        when(b.getDateConstruction()).thenReturn(LocalDate.of(1960, 1, 1));
+        var res = calculer(b);
+        assertEquals(0f, res.getTotalPosteBatiment(), DELTA);
+    }
+
+    @Test
+    void acvAncienneRenoveeRecemment_compteEncore() {
+        var b = batiment(1);
+        when(b.getAcvBatimentRealisee()).thenReturn(true);
+        when(b.getEmissionsGesReellesTCO2()).thenReturn(500f);
+        when(b.getDateConstruction()).thenReturn(LocalDate.of(1960, 1, 1));
+        when(b.getDateDerniereGrosseRenovation()).thenReturn(LocalDate.of(2015, 1, 1));
+        assertEquals(10f, calculer(b).getTotalPosteBatiment(), DELTA);
+    }
+
+    @Test
+    void acvSansAucuneDate_resteComptee() {
+        var b = batiment(1);
+        when(b.getAcvBatimentRealisee()).thenReturn(true);
+        when(b.getEmissionsGesReellesTCO2()).thenReturn(500f);
+        when(b.getDateConstruction()).thenReturn(null);
+        assertEquals(10f, calculer(b).getTotalPosteBatiment(), DELTA);
+    }
+
+    @Test
     void acvSansEmissionsSaisies_contribueZeroSansErreur() {
         var b = batiment(1);
         when(b.getAcvBatimentRealisee()).thenReturn(true);

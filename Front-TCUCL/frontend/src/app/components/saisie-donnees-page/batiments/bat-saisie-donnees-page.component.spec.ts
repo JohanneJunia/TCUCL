@@ -184,4 +184,25 @@ describe('BatimentsSaisieDonneesPageComponent — mise à jour des totaux (ticke
     expect(component.erreurServeur).toContain('a échoué');
     expect(component.totalPosteBatiment).toBe(0);
   });
+
+  describe('période d’amortissement de 50 ans, avec ou sans ACV', () => {
+    const acv = (construction: string | null, renovation: string | null = null) => ({
+      ...batimentValide(), acvBatimentRealisee: true, emissionsGesReellesTCO2: 500,
+      dateConstruction: construction, dateDerniereGrosseRenovation: renovation,
+    }) as any;
+
+    beforeEach(() => component.anneeBilan = 2025);
+
+    it('une ACV d’un bâtiment de plus de 50 ans non rénové n’est plus comptée', () => {
+      expect(component.statutBatiment(acv('1960-01-01')).code).toBe('exclu-age');
+    });
+
+    it('une ACV d’un bâtiment ancien rénové récemment reste comptée', () => {
+      expect(component.statutBatiment(acv('1960-01-01', '2015-01-01')).code).toBe('compte');
+    });
+
+    it('une ACV sans aucune date reste comptée', () => {
+      expect(component.statutBatiment(acv(null)).code).toBe('compte');
+    });
+  });
 });

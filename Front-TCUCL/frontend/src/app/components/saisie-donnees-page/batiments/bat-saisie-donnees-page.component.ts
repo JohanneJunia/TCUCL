@@ -305,6 +305,16 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     return erreurs;
   }
 
+  /**
+   * Le bâtiment compte-t-il encore pour l'année du bilan ? Même règle avec ou sans ACV ;
+   * une ACV sans aucune date reste comptée, faute de pouvoir dater le bâtiment.
+   */
+  private estCompteSelonAge(b: any): boolean {
+    const sansDate = this.annee(b.dateConstruction) === null && this.annee(b.dateDerniereGrosseRenovation) === null;
+    if (b.acvBatimentRealisee === true && sansDate) return true;
+    return this.estDansPeriodeAmortissement(b);
+  }
+
   /** Le bâtiment est-il encore dans sa période d'amortissement pour l'année du bilan ? */
   private estDansPeriodeAmortissement(b: any): boolean {
     const seuil = this.anneeBilan - this.DUREE_AMORTISSEMENT_BATIMENT;
@@ -317,7 +327,7 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     if (this.champsCalculManquants(b).length > 0) {
       return { code: 'incomplet', libelle: 'Non compté : données incomplètes' };
     }
-    if (b.acvBatimentRealisee !== true && !this.estDansPeriodeAmortissement(b)) {
+    if (!this.estCompteSelonAge(b)) {
       return { code: 'exclu-age', libelle: `Non compté : plus de ${this.DUREE_AMORTISSEMENT_BATIMENT} ans sans rénovation complète` };
     }
     return { code: 'compte', libelle: 'Compté' };
@@ -351,8 +361,7 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
       typeBatiment: this.nouveauBatiment.typeBatiment || null,
       typeStructure: this.nouveauBatiment.typeStructure || null
     };
-    const horsPeriode = batimentAAjouter.acvBatimentRealisee !== true
-      && !this.estDansPeriodeAmortissement(batimentAAjouter);
+    const horsPeriode = !this.estCompteSelonAge(batimentAAjouter);
 
     this.batService.ajouterBatiment(this.batimentOngletId, batimentAAjouter, this.getAuthHeaders()).subscribe({
       next: () => {
