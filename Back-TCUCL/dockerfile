@@ -1,4 +1,5 @@
 # Build stage
+# Les tests (qui demandent PostgreSQL) sont lancés par l'intégration continue : .github/workflows/ci.yml
 FROM maven:3.9.6-eclipse-temurin-17 AS build
 WORKDIR /app
 
@@ -12,7 +13,11 @@ RUN mvn -q clean package -DskipTests
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+# L'application n'a besoin d'aucun droit d'administration : elle tourne sous un compte dédié.
+RUN addgroup -S tcucl && adduser -S -G tcucl -H -s /sbin/nologin tcucl
+
+COPY --from=build --chown=tcucl:tcucl /app/target/*.jar app.jar
+USER tcucl
 
 ENV JAVA_OPTS=""
 EXPOSE 8080

@@ -1,8 +1,8 @@
 import { AvertissementsCalculComponent } from '../../avertissements-calcul.component';
 import { avertissementsSynthese, valeurCalculable, libelleTotalBilan } from '../../../services/synthese-eges.service';
-import { Component, HostListener, ChangeDetectorRef, OnInit } from '@angular/core';
+import { Component, HostListener, ChangeDetectorRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { OutilSuiviService, OutilSuiviData, OutilSuiviResponse } from '../../../services/outil-suivi.service';
 import { UserService } from '../../../services/user.service';
@@ -54,6 +54,7 @@ export class OutilSuiviPageComponent implements OnInit {
   ) {}
 
   activeTab: 'trajectoire' | 'synthese' = 'trajectoire';
+  private readonly route = inject(ActivatedRoute);
   
   // Données Synthèse EGES
   sectors: Sector[] = [];
@@ -614,6 +615,8 @@ export class OutilSuiviPageComponent implements OnInit {
   // =============================================================
   // TODO BACKEND: Remplacer par un chargement initial (resolver ou ngOnInit avec service HTTP)
   ngOnInit(): void {
+    // Lien direct vers la synthèse (dont l'ancienne adresse /synthese-eges).
+    if (this.route.snapshot.queryParamMap.get('onglet') === 'synthese') this.activeTab = 'synthese';
     const token = this.authService.getToken();
     this.isSuperAdmin = this.userService.isSuperAdmin();
     this.entiteName = this.userService.entite();

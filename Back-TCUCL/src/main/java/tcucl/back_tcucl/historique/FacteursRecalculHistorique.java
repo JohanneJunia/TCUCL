@@ -9,7 +9,11 @@ import tcucl.back_tcucl.dto.SyntheseEGESResultatDto.FacteurManquant;
 /** Aucune écriture dans le référentiel global. Contexte synchrone, limité au recalcul d'une archive. */
 public final class FacteursRecalculHistorique implements AutoCloseable {
     public record Facteur(int annee,String categorie,String type,String unite,BigDecimal valeur,String source) {}
-    public record Decision(Facteur facteur,String auteur,String date,String motif) {}
+    public record Decision(Facteur facteur,String auteur,String date,String motif,boolean prioritaire) {
+        public Decision(Facteur facteur,String auteur,String date,String motif) {
+            this(facteur,auteur,date,motif,false);
+        }
+    }
     public record Proposition(String id,FacteurManquant demande,Facteur facteur,String constat) {}
     private static final ThreadLocal<FacteursRecalculHistorique> ACTUEL=new ThreadLocal<>();
     private final FacteursRecalculHistorique precedent;
@@ -29,9 +33,15 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
             (unite==null || egal(f.unite(),unite));
     }
     public static FacteurEmission secours(int annee,String categorie,String type,String unite) {
+        return chercher(annee,categorie,type,unite,false);
+    }
+    public static FacteurEmission prioritaire(int annee,String categorie,String type,String unite) {
+        return chercher(annee,categorie,type,unite,true);
+    }
+    private static FacteurEmission chercher(int annee,String categorie,String type,String unite,boolean prioritaire) {
         var c=ACTUEL.get();
         if(c==null || c.annee!=annee) return null;
-        var candidats=c.decisions.stream().map(Decision::facteur).filter(f->correspond(f,annee,categorie,type,unite)).toList();
+        var candidats=c.decisions.stream().filter(d -> !prioritaire || d.prioritaire()).map(Decision::facteur).filter(f->correspond(f,annee,categorie,type,unite)).toList();
         var f=unique(candidats);
         if(f==null) return null;
         var out=new FacteurEmission();out.setCategorie(categorie);out.setType(type);out.setUnite(f.unite());
@@ -42,11 +52,40 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
         Facteur f=candidats.get(0);
         return candidats.stream().allMatch(x->egal(x.unite(),f.unite()) && x.valeur().compareTo(f.valeur())==0)?f:null;
     }
+    static boolean memeCle(Facteur a,Facteur b) {
+        return a.annee()==b.annee() && egal(a.categorie(),b.categorie()) && egal(a.type(),b.type()) && egal(a.unite(),b.unite());
+    }
     private static boolean valide(BigDecimal n) {return n!=null && n.signum()>=0 && Float.isFinite(n.floatValue());}
-    static List<Proposition> proposer(LecteurBilan.Bilan bilan,Collection<FacteurManquant> manquants) {
+    /** Seules les lignes d’activité dont le résultat est reproductible sont prioritaires. */
+    static List<Facteur> verifies(LecteurBilan.Bilan bilan) {
         var candidats=new ArrayList<Facteur>();
-        for(var f:bilan.facteurs()) if(valide(f.valeur()) && !cle(f.categorie()).isBlank() && !cle(f.unite()).isBlank())
-            candidats.add(new Facteur(bilan.annee(),f.categorie(),f.type(),f.unite(),f.valeur(),"FACTEURS EMISSION!"+f.adresse()));
+        lireMobiliteInternationale(bilan,candidats);
+        lireMobiliteFrance(bilan,candidats);
+        lireAchats(bilan,candidats);
+        lireNumerique(bilan,candidats);
+        var dechets=cellules(bilan,"DECHETS");
+        var energie=cellules(bilan,"ENERGIE");
+        var autres=new ArrayList<Facteur>();
+        lireDechets(bilan,autres);
+        lireEnergie(bilan,autres);
+        for(var f:autres) {
+            String cellule=f.source().split("!")[1];
+            String ligne=cellule.substring(1);
+            if(f.source().startsWith("DECHETS!")) {
+                String resultat=(cellule.startsWith("D")?"F":"G")+ligne;
+                if(verifierFacteurAchat(dechets,"B"+ligne,cellule,resultat,true)) candidats.add(f);
+            } else if(verifierFacteurAchat(energie,"D10","G10","I10",true)) candidats.add(f);
+        }
+        var groupes=candidats.stream().collect(Collectors.groupingBy(
+            f -> List.of(cle(f.categorie()),cle(f.type()),cle(f.unite())),
+            LinkedHashMap::new,Collectors.toList()));
+        return groupes.values().stream().map(FacteursRecalculHistorique::unique)
+            .filter(Objects::nonNull).filter(f -> f.valeur().signum()>0).toList();
+    }
+
+    /** Tous les facteurs lisibles du classeur : feuille FACTEURS EMISSION et colonnes facteur des onglets d'activité. */
+    static List<Facteur> candidats(LecteurBilan.Bilan bilan) {
+        var candidats=new ArrayList<Facteur>(feuille(bilan));
         lireEnergie(bilan,candidats);
         lireNumerique(bilan,candidats);
         lireMobiliteFrance(bilan,candidats);
@@ -55,6 +94,10 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
         lireDechets(bilan,candidats);
         lireEntretien(bilan,candidats);
         lireMobilier(bilan,candidats);
+        return candidats;
+    }
+    static List<Proposition> proposer(LecteurBilan.Bilan bilan,Collection<FacteurManquant> manquants) {
+        var candidats=candidats(bilan);
         var resultats=new ArrayList<Proposition>();
         for(var m:manquants) {
             var matches=candidats.stream().filter(f->correspond(f,m.annee(),m.categorie(),m.type(),m.unite())).toList();
@@ -64,6 +107,29 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
                 matches.isEmpty()?"Aucune correspondance fiable (catégorie, traitement ou unité) : compléter manuellement.":"Plusieurs facteurs ou unités incompatibles : analyse manuelle."));
         }
         return List.copyOf(resultats);
+    }
+    /**
+     * Facteurs lisibles de la feuille FACTEURS EMISSION, rattachés à une catégorie de l'application.
+     * Une unité vide (non affichée dans le classeur) ne correspond qu'aux recherches sans unité.
+     */
+    static List<Facteur> feuille(LecteurBilan.Bilan bilan) {
+        var out=new ArrayList<Facteur>();
+        for(var f:bilan.facteurs())
+            if(valide(f.valeur()) && LecteurBilan.categorie(f.categorie())!=null && !cle(f.type()).isBlank())
+                out.add(new Facteur(bilan.annee(),LecteurBilan.categorie(f.categorie()),f.type(),Objects.toString(f.unite(),""),
+                    f.valeur(),"FACTEURS EMISSION!"+f.adresse()));
+        return out;
+    }
+    /**
+     * Facteurs du classeur utilisables sans arbitrage : une seule valeur pour la clé
+     * (catégorie, type, unité), toutes sources du classeur confondues. Les doublons
+     * contradictoires (ex. un fluide listé deux fois avec deux PRG) restent manuels.
+     */
+    static List<Facteur> sansAmbiguite(LecteurBilan.Bilan bilan) {
+        var lus=candidats(bilan);
+        var parCle=lus.stream().collect(Collectors.groupingBy(f -> List.of(cle(f.categorie()),cle(f.type()),cle(f.unite())),
+            LinkedHashMap::new,Collectors.toList()));
+        return parCle.values().stream().map(FacteursRecalculHistorique::unique).filter(Objects::nonNull).toList();
     }
     private static Map<String,Object> cellules(LecteurBilan.Bilan b,String feuille) {
         return b.postes().stream().filter(p->p.nom().equals(feuille)).findFirst().map(p->p.cellules().stream()

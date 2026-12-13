@@ -116,39 +116,33 @@ public class AchatOngletServiceImpl implements AchatOngletService {
         resultat.setServices_imprimerie_publicite_architecture_ingenierie_maintenance_multi_technique_des_batiments(
                 (depenseServices==null?0f:depenseServices)*facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_ENSEIGNEMENT).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_Enseignement(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_ENSEIGNEMENT);
         resultat.setService_Enseignement(
                 onglet.getAchatConsommable().getService_Enseignement() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_INFORMATIQUE_ELECTRONIQUE_OPTIQUE).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_Produits_informatiques_electroniques_et_optiques(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_INFORMATIQUE_ELECTRONIQUE_OPTIQUE);
         resultat.setService_Produits_informatiques_electroniques_et_optiques(
                 onglet.getAchatConsommable().getService_Produits_informatiques_electroniques_et_optiques() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_REPARATION_INSTALLATION).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_Reparation_et_installation_de_machines_et_d_equipements(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_REPARATION_INSTALLATION);
         resultat.setService_Reparation_et_installation_de_machines_et_d_equipements(
                 onglet.getAchatConsommable().getService_Reparation_et_installation_de_machines_et_d_equipements() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_TRANSPORT_TERRESTRES).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_Transport_terrestre(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_TRANSPORT_TERRESTRES);
         resultat.setService_Transport_terrestre(
                 onglet.getAchatConsommable().getService_Transport_terrestre() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_HEBERGEMENT_RESTAURATION).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_hebergement_et_restauration(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_HEBERGEMENT_RESTAURATION);
         resultat.setService_hebergement_et_restauration(
                 onglet.getAchatConsommable().getService_hebergement_et_restauration() * facteurEmissionParametre/1000f);
 
-        facteurEmissionParametre = facteurEmissionService.findByCategorieAndType(anneeBilan,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES,
-                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_TELECOMMUNICATIONS).getFacteurEmission();
+        facteurEmissionParametre = facteurSiActivite(anneeBilan, onglet.getAchatConsommable().getService_de_telecommunications(),
+                FacteurEmissionParametre.ACHATS_CONSOMMABLES_.SERVICE_TELECOMMUNICATIONS);
         resultat.setService_de_telecommunications(
                 onglet.getAchatConsommable().getService_de_telecommunications() * facteurEmissionParametre/1000f);
 
@@ -457,5 +451,11 @@ public class AchatOngletServiceImpl implements AchatOngletService {
 
         return resultat;
 
+    }
+
+    /** Un facteur absent ne bloque pas un poste dont l'activité est nulle (ex. lignes absentes d'anciens modèles). */
+    private float facteurSiActivite(int anneeBilan, Float activite, String type) {
+        if (activite == null || activite == 0f) return 0f;
+        return facteurEmissionService.findByCategorieAndType(anneeBilan, FacteurEmissionParametre.ACHATS_CONSOMMABLES, type).getFacteurEmission();
     }
 }

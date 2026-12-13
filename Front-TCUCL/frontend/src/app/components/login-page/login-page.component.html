@@ -2,6 +2,11 @@
   <div class="login-container">
     <div class="login-form">
       <h2>Login</h2>
+      @if (sessionExpiree && !loginError) {
+        <p class="info-message" role="status">
+          Your session has expired. Please log in again.
+        </p>
+      }
       <form (ngSubmit)="onLogin()">
         <div class="form-group">
           <p>Email:</p>
@@ -21,8 +26,20 @@
         </div>
         <button type="submit">Login</button>
         @if (loginError) {
-          <p class="error-message">
-            Incorrect email or password. Please try again.
+          <p class="error-message" role="alert">
+            @switch (authService.erreurConnexion()?.motif) {
+              @case ('trop-de-tentatives') {
+                Too many failed attempts.
+                @if (minutesAttente) { Please try again in {{ minutesAttente }} minute{{ minutesAttente > 1 ? 's' : '' }}. }
+                @else { Please try again later. }
+              }
+              @case ('serveur') {
+                The server cannot be reached right now. Please try again later.
+              }
+              @default {
+                Incorrect email or password. Please try again.
+              }
+            }
           </p>
         }
       </form>

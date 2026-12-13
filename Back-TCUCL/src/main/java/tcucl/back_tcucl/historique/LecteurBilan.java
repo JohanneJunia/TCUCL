@@ -63,21 +63,96 @@ public class LecteurBilan {
             return n;
         } catch(RuntimeException e) { erreurs.add("ACCUEIL — "+champ+" : entier positif ou nul attendu."); return 0; }
     }
+    /** Catégories connues de l'application, indexées par libellé normalisé. */
+    private static final Map<String,String> CATEGORIES=categories();
+    private static Map<String,String> categories() {
+        var out=new HashMap<String,String>();
+        for(var f:tcucl.back_tcucl.entity.facteurEmission.FacteurEmissionParametre.class.getFields()) {
+            if(f.getType()!=String.class || !java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+            try { String v=(String)f.get(null); out.put(cle(v),v); } catch(IllegalAccessException ignored) { /* champ public */ }
+        }
+        return Map.copyOf(out);
+    }
+    /** Libellé de l'application pour une catégorie du classeur ; tolère une lettre finale (RAPIDE/RAPIDEE, Autre/Autres). */
+    static String categorie(String libelle) {
+        String k=cle(libelle);
+        if(CATEGORIES.containsKey(k)) return CATEGORIES.get(k);
+        var proches=CATEGORIES.entrySet().stream().filter(e -> {
+            String c=e.getKey();
+            return c.length()==k.length()+1 && c.startsWith(k) || k.length()==c.length()+1 && k.startsWith(c);
+        }).map(Map.Entry::getValue).toList();
+        return proches.size()==1?proches.get(0):null;
+    }
+    private static boolean aSousCategories(String parent) {
+        String prefixe=cle(parent)+" - ";
+        return CATEGORIES.keySet().stream().anyMatch(k -> k.startsWith(prefixe));
+    }
+    /** Valeur affichée d'une cellule : une cellule fusionnée porte la valeur de son coin supérieur gauche. */
+    private static Object visible(Sheet feuille,Map<org.apache.poi.ss.util.CellAddress,org.apache.poi.ss.util.CellRangeAddress> fusions,int ligne,int colonne) {
+        var zone=fusions.get(new org.apache.poi.ss.util.CellAddress(ligne,colonne));
+        int l=zone==null?ligne:zone.getFirstRow(), c=zone==null?colonne:zone.getFirstColumn();
+        Row r=feuille.getRow(l);
+        return r==null?null:valeur(r.getCell(c));
+    }
+    private static boolean vide(Object v) { return v==null || v instanceof String s && s.isBlank(); }
+    private static String colonne(int c) { return org.apache.poi.ss.util.CellReference.convertNumToColString(c); }
+
+    /**
+     * Lecture de la feuille normalisée FACTEURS EMISSION telle qu'elle s'affiche :
+     * unités et libellés fusionnés sur plusieurs lignes, sous-titres (ex. « TRAIN en distance »
+     * sous « MOBILITE LONGUE DISTANCE ») et tableaux croisés (bâtiments, parkings et voiries).
+     * Aucune valeur n'est déduite : une ligne sans unité visible garde une unité vide.
+     */
     private static void lireFacteurs(Sheet feuille,List<LigneFacteur> facteurs,List<String> alertes) {
-        String categorie="";
+        var fusions=new HashMap<org.apache.poi.ss.util.CellAddress,org.apache.poi.ss.util.CellRangeAddress>();
+        for(var zone:feuille.getMergedRegions())
+            for(int l=zone.getFirstRow();l<=zone.getLastRow();l++)
+                for(int c=zone.getFirstColumn();c<=zone.getLastColumn();c++)
+                    fusions.put(new org.apache.poi.ss.util.CellAddress(l,c),zone);
+        String categorie="", parent=null;
+        Map<Integer,String> structures=null; String uniteTableau="";
         for(Row r:feuille) {
-            Cell a=r.getCell(0);
-            if(a==null || a.getCellType()!=CellType.STRING) continue;
-            String type=a.getStringCellValue().strip();
-            if(type.isEmpty()) continue;
+            int ligne=r.getRowNum();
             try {
-                Object n=valeur(r.getCell(1)), unite=valeur(r.getCell(2));
-                if(n==null && unite==null) { categorie=type; continue; }
-                if(n==null || !(unite instanceof String u) || u.isBlank()) continue;
+                if(!(visible(feuille,fusions,ligne,0) instanceof String type) || type.isBlank()) continue;
+                Object brutB=valeur(r.getCell(1));
+                if(vide(brutB) && !fusions.containsKey(new org.apache.poi.ss.util.CellAddress(ligne,1))
+                        || fusions.containsKey(new org.apache.poi.ss.util.CellAddress(ligne,1)) && fusions.get(new org.apache.poi.ss.util.CellAddress(ligne,1)).getFirstColumn()==0) {
+                    // Titre de bloc : catégorie connue, ou sous-catégorie du bloc courant.
+                    structures=null;
+                    String connue=categorie(type);
+                    String sous=parent==null?null:categorie(parent+" - "+type);
+                    if(connue!=null) { categorie=connue; parent=connue; }
+                    else if(sous!=null) categorie=sous;
+                    else { categorie=type; parent=aSousCategories(type)?type:null; }
+                    continue;
+                }
+                if(brutB instanceof String && parent!=null && aSousCategories(parent)) {
+                    // En-tête de tableau croisé : une colonne par type de structure.
+                    structures=new TreeMap<>();
+                    for(int c=1;c<r.getLastCellNum();c++)
+                        if(valeur(r.getCell(c)) instanceof String s && !s.isBlank()) structures.put(c,s);
+                    var unite=java.util.regex.Pattern.compile("\\ben\\s+(\\S+)").matcher(type);
+                    uniteTableau=unite.find()?unite.group(1):"";
+                    continue;
+                }
+                if(structures!=null) {
+                    String cat=parent==null?null:categorie(parent+" - "+type);
+                    if(cat==null) { alertes.add("FACTEURS EMISSION!A"+(ligne+1)+" : ligne de tableau non reconnue ("+type+")."); continue; }
+                    for(var s:structures.entrySet()) {
+                        Object v=valeur(r.getCell(s.getKey()));
+                        if(!(v instanceof BigDecimal n)) continue;
+                        facteurs.add(new LigneFacteur(colonne(s.getKey())+(ligne+1),cat,
+                            cle(s.getValue()).replace(' ','_'),uniteTableau,n));
+                    }
+                    continue;
+                }
+                Object n=brutB, unite=visible(feuille,fusions,ligne,2);
+                if(n==null) continue;
                 if(n instanceof String && cle(type).equals("TYPE")) continue;
-                try { facteurs.add(new LigneFacteur("B"+(r.getRowNum()+1),categorie,type,u,nombre(n))); }
+                try { facteurs.add(new LigneFacteur("B"+(ligne+1),categorie,type,unite instanceof String u?u:"",nombre(n))); }
                 catch(NumberFormatException ignored) { /* en-tête ou note textuelle */ }
-            } catch(IllegalArgumentException ex) { alertes.add("Facteur illisible ligne "+(r.getRowNum()+1)); }
+            } catch(IllegalArgumentException ex) { alertes.add("Facteur illisible ligne "+(ligne+1)); }
         }
     }
 
@@ -101,6 +176,10 @@ public class LecteurBilan {
                                 Object v=valeur(r.getCell(2));
                                 if(v!=null && accueil.putIfAbsent(k,v)!=null)
                                     erreurs.add("ACCUEIL — libellé répété : "+k);
+                                if(v instanceof BigDecimal n && n.signum()!=0 && r.getCell(2).getCellType()!=CellType.FORMULA
+                                        && SECTEURS.stream().anyMatch(x -> cle(x).equals(k)))
+                                    alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : « "+titre.getStringCellValue().strip()+" » saisi directement ("
+                                        +n.toPlainString()+" tCO₂e), sans lien avec l'onglet d'activité : ce montant ne peut pas être recalculé.");
                             } catch(IllegalArgumentException ex) { alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : "+ex.getMessage()); }
                         }
                     }

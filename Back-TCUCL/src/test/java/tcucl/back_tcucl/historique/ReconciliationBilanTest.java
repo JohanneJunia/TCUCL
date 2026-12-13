@@ -59,14 +59,29 @@ class ReconciliationBilanTest {
     }
     @Test void refuseSecteurIncompletOuInconnu(){
         var h=bilan(425.738f,715f,24.608f);var r=bilan(425.738f,0f,27.108f);
-        r.ajouterAvertissementCalcul("Déchets : facteur absent");
+        r.ajouterAvertissementPoste("Déchets","facteur absent");
         var choix=ReconciliationBilan.proposer(h,r);
         for(String id:Set.of("INTERNATIONAL","DECHETS","INCONNU"))
             assertThrows(IllegalArgumentException.class,()->ReconciliationBilan.valider(choix,Set.of(id),4511,"admin","date","motif"));
+        // Seul le poste averti est bloqué : l'énergie reste sélectionnable.
+        assertTrue(choix.stream().anyMatch(c->c.id().equals("ENERGIE")&&c.eligible()));
+    }
+    @Test void lEligibiliteNeDependPasDuTexteDuMessage(){
+        var h=bilan(425.738f,715f,24.608f);var r=bilan(425.738f,0f,27.108f);
+        // Un message dont le texte commence par un nom de poste, mais émis hors poste, reste général.
+        r.ajouterAvertissementCalcul("Déchets : message libre émis hors calcul");
+        assertTrue(ReconciliationBilan.proposer(h,r).stream().noneMatch(ReconciliationBilan.Choix::eligible));
+        // Un avertissement rattaché au poste Déchets, quel que soit son texte, ne bloque que les déchets.
+        var r2=bilan(425.738f,0f,27.108f);
+        r2.ajouterAvertissementPoste("Déchets","libellé reformulé sans préfixe reconnaissable");
+        var choix=ReconciliationBilan.proposer(h,r2);
+        assertFalse(choix.stream().filter(c->c.id().equals("DECHETS")).findFirst().orElseThrow().eligible());
+        assertTrue(choix.stream().filter(c->c.id().equals("ENERGIE")).findFirst().orElseThrow().eligible());
+        assertTrue(r2.getAvertissementsCalcul().contains("Déchets : libellé reformulé sans préfixe reconnaissable"));
     }
     @Test void avertissementGlobalBloqueLesPostes(){
         var h=bilan(425.738f,715f,24.608f);var r=bilan(425.738f,0f,27.108f);
-        r.ajouterAvertissementCalcul("Général : Effectif inconnu");
+        r.ajouterAvertissementPoste("Général","Effectif inconnu");
         assertTrue(ReconciliationBilan.proposer(h,r).stream().noneMatch(ReconciliationBilan.Choix::eligible));
     }
 }

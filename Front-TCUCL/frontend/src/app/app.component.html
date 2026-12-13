@@ -5,6 +5,7 @@
   <!-- Header spécifique aux pages de saisie -->
   <ng-container *ngIf="showSaisieHeader">
     <app-header-saisie-donnees></app-header-saisie-donnees>
+    <app-alerte-facteurs-manquants></app-alerte-facteurs-manquants>
   </ng-container>
 
   <!-- Contenu -->
@@ -12,3 +13,5 @@
 
 
 </div>
+
+<app-notifications></app-notifications>

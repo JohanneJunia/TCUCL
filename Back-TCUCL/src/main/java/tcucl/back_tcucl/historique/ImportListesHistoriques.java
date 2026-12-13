@@ -96,10 +96,13 @@ final class ImportListesHistoriques {
         String inventaire=existants.stream().map(Existant::contenu).collect(java.util.stream.Collectors.joining("\n"));
         long repetitions=source.stream().filter(x->memeIdentite(c,x.valeurs,p.valeurs)).count();
         String statut;
-        var physiques=c==Cible.BATIMENTS?existants.stream().filter(e->memePhysique(e.valeurs,p.valeurs)).toList():List.<Existant>of();
-        long repetitionsPhysiques=c==Cible.BATIMENTS?source.stream().filter(x->memePhysique(x.valeurs,p.valeurs)).count():0;
-        if(c==Cible.BATIMENTS&&physiques.size()==1&&repetitionsPhysiques==1&&
-            (matches.isEmpty()||matches.size()==1&&matches.get(0)==physiques.get(0)))statut="DEJA_PRESENT";
+        // Patrimoine : un même bien peut exister sous un autre nom (saisie manuelle, import précédent).
+        // Les caractéristiques identiques (hors nom) empêchent tout doublon silencieux.
+        boolean patrimoine=c==Cible.BATIMENTS||c==Cible.ENTRETIENS;
+        var physiques=patrimoine?existants.stream().filter(e->memePhysique(e.valeurs,p.valeurs)).toList():List.<Existant>of();
+        long repetitionsPhysiques=patrimoine?source.stream().filter(x->memePhysique(x.valeurs,p.valeurs)).count():0;
+        if(patrimoine&&!physiques.isEmpty()&&physiques.size()==repetitionsPhysiques&&
+            matches.stream().allMatch(physiques::contains))statut="DEJA_PRESENT";
         else if(repetitions>1||matches.size()>1||!physiques.isEmpty())statut="CONFLIT";
         else if(matches.size()==1)statut=memesValeurs(c,matches.get(0).valeurs,p.valeurs)?"DEJA_PRESENT":"CONFLIT";
         else if(c.jointure!=null&&c.existeAutreAnnee(db,id,p.valeurs.get(0)))statut="CONFLIT";
@@ -108,7 +111,7 @@ final class ImportListesHistoriques {
         String motif=null;
         if(statut.equals("CONFLIT")) {
             if(repetitions>1||matches.size()>1)motif="Identité non unique dans le classeur ou la base : aucune fusion automatique.";
-            else if(!physiques.isEmpty())motif="Caractéristiques physiques ambiguës.";
+            else if(!physiques.isEmpty())motif="Un bien aux caractéristiques identiques existe déjà (autre nom ou plusieurs lignes identiques) : aucun doublon créé, rapprochement à confirmer.";
             else if(matches.size()==1) {
                 motif=c==Cible.VOYAGES?"Valeurs différentes : examiner les groupes de trajets proposés au-dessus.":"Valeurs différentes : conserver ou corriger explicitement le formulaire.";
                 String[] champs=c.colonnes.split(",");

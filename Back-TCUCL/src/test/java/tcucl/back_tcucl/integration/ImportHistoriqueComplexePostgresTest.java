@@ -30,7 +30,7 @@ class ImportHistoriqueComplexePostgresTest extends SupportParcoursPostgres {
         byte[] bytes;
         if(chemin!=null&&!chemin.isBlank())bytes=Files.readAllBytes(Path.of(chemin));
         else try(var in=getClass().getResourceAsStream("/bilans/junia-2025.xlsx")){
-            assertNotNull(in);bytes=in.readAllBytes();
+            org.junit.jupiter.api.Assumptions.assumeTrue(in!=null,"Classeur JUNIA 2025 absent (src/test/resources/bilans/junia-2025.xlsx ou TCUCL_TEST_BILAN_XLSX) : test ignoré.");bytes=in.readAllBytes();
         }
         try(var w=new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes));var out=new ByteArrayOutputStream()){
             remplir(w,"MOB INTERNATIO",10,"C",3,"D",2);
@@ -63,7 +63,9 @@ class ImportHistoriqueComplexePostgresTest extends SupportParcoursPostgres {
         assertEquals(3,jdbc.queryForObject("select pros_avion from voyage_mob_internationale v join mob_international_onglet o on o.id=v.voyage_mob_internationale_id where o.annee_id=?",Integer.class,an));
         assertEquals(7.5,jdbc.queryForObject("select taux_de_fuite from machine_emission_fugitive m join emission_fugitive_onglet o on o.id=m.emission_fugitive_onglet_id where o.annee_id=?",Double.class,an),0.0001);
         assertEquals(200,jdbc.queryForObject("select nombrem2 from parking_voirie p join parking_voirie_onglet o on o.id=p.parking_voirie_onglet_id where o.annee_id=?",Integer.class,an));
-        assertEquals(9343,jdbc.queryForObject("select surface_concernee from entretien_courant e join batiment_onglet_associe_entretien j on j.entretien_id=e.id join batiment_onglet o on o.id=j.batiment_onglet_id where o.annee_id=?",Integer.class,an));
+        assertEquals(9343,jdbc.queryForObject("select surface_concernee from entretien_courant e join batiment_onglet_associe_entretien j on j.entretien_id=e.id join batiment_onglet o on o.id=j.batiment_onglet_id where o.annee_id=? and e.nom_adresse='Atelier test'",Integer.class,an));
+        // La seconde ligne, sans nom dans le classeur, est reprise sous une identité dérivée de sa ligne.
+        assertEquals(1,jdbc.queryForObject("select count(*) from entretien_courant e join batiment_onglet_associe_entretien j on j.entretien_id=e.id join batiment_onglet o on o.id=j.batiment_onglet_id where o.annee_id=? and e.nom_adresse like 'Entretien sans nom · %(BATIMENTS!A26)'",Integer.class,an));
         assertEquals(42,jdbc.queryForObject("select nombre_repas_servis_dominante_animale_boeuf from achat_restauration r join achat_onglet o on o.achat_restauration_id=r.id where o.annee_id=?",Integer.class,an));
         assertEquals(1,jdbc.queryForObject("select enum_valeur_methode from achat_restauration r join achat_onglet o on o.achat_restauration_id=r.id where o.annee_id=?",Integer.class,an));
         assertEquals(1500,jdbc.queryForObject("select trafic_cloud_utilisateur from numerique_onglet where annee_id=?",Integer.class,an));

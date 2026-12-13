@@ -204,15 +204,20 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
             tcucl.back_tcucl.service.impl.DiagnosticCalculEGES.signaler("Bâtiment "+batiment.getId()+" : chronologie incompatible avec le bilan "+anneeBilan+".");
             return 0f;
         }
-        // ACV réalisée : émissions réelles amorties sur 50 ans
-        if (Boolean.TRUE.equals(batiment.getAcvBatimentRealisee())) {
-            return enFloat(batiment.getEmissionsGesReellesTCO2()) / DUREE_AMORTISSEMENT_BATIMENT;
-        }
-        // Hors période d'amortissement : contribution nulle (dates absentes ignorées)
+        // Hors période d'amortissement (plus de 50 ans depuis la construction et la dernière grosse
+        // rénovation) : contribution nulle, avec ou sans ACV. Une ACV sans aucune date reste comptée,
+        // faute de pouvoir dater le bâtiment.
         int seuil = anneeBilan - DUREE_AMORTISSEMENT_BATIMENT;
-        if (!estPosterieurA(batiment.getDateConstruction(), seuil)
+        boolean acv = Boolean.TRUE.equals(batiment.getAcvBatimentRealisee());
+        boolean sansDate = batiment.getDateConstruction() == null && batiment.getDateDerniereGrosseRenovation() == null;
+        if (!(acv && sansDate)
+                && !estPosterieurA(batiment.getDateConstruction(), seuil)
                 && !estPosterieurA(batiment.getDateDerniereGrosseRenovation(), seuil)) {
             return 0f;
+        }
+        // ACV réalisée : émissions réelles amorties sur 50 ans
+        if (acv) {
+            return enFloat(batiment.getEmissionsGesReellesTCO2()) / DUREE_AMORTISSEMENT_BATIMENT;
         }
         if (batiment.getTypeStructure() == null) {
             return 0f;

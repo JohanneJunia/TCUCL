@@ -74,18 +74,64 @@ class HistoriqueGeneralisationTest {
         v.put("B31","Tonnes");
         assertFalse(ChampsHistoriques.comparer(null,0,bilan("ACHATS",v),false).stream().anyMatch(c->c.cle().equals("ACHATS_V2!B27")));
     }
-    @Test void mobilierDateObligatoireEtFacteurDimensionne(){
+    @Test void mobilierSansDateDateConventionnelleSeulementSiLeClasseurLAmortit(){
         var v=new HashMap<String,Object>(Map.of("B44","Nombre","C44","Poids du produit idéalement","D44","Durée d'amortissement",
             "E44","Emissions de GES précises connues?","F44","Emissions réelles par produit (kgCO2e)",
             "G44","Emissions GES (TCO2e/an)","L44","Facteur d'émissions (kgCO2e/produit)"));
         String libelle=tcucl.back_tcucl.entity.onglet.batiment.enums.EnumBatiment_Mobilier.ASPIRATEUR_CLASSIQUE.getLibelle();
         v.put("A45",libelle);v.put("B45",n("10"));v.put("D45",n("5"));v.put("E45","Non");v.put("L45",n("500"));v.put("G45",n("1"));
-        var b=bilan("BATIMENTS",v);assertTrue(ImportPatrimoine.lire(b.postes().get(0),v,b).isEmpty());
+        var b=bilan("BATIMENTS",v);
+        // Pas de colonne date dans le modèle : un bien amorti dans le résultat du classeur est daté au 1er janvier du bilan.
+        var sansDate=ImportPatrimoine.lire(b.postes().get(0),v,b);
+        assertEquals(1,sansDate.size(),b.avertissements().toString());
+        assertTrue(sansDate.get(0).valeurs().contains(b.annee()+"-01-01"));
+        assertTrue(b.avertissements().stream().anyMatch(a->a.contains("BATIMENTS!B45")&&a.contains("date conventionnelle")));
+        // Résultat annuel incohérent avec le facteur : aucune date n'est inventée.
+        v.put("G45",n("2"));
+        assertTrue(ImportPatrimoine.lire(b.postes().get(0),v,b).isEmpty());
+        v.put("G45",n("1"));
         v.put("DATE45","2025-01-01");
         assertTrue(ImportPatrimoine.lire(b.postes().get(0),v,b).isEmpty());
         v.put("DATE45","2022-01-01");
         assertEquals(1,ImportPatrimoine.lire(b.postes().get(0),v,b).size(),b.avertissements().toString());
         v.put("L44","kgCO2e/kg");
         assertTrue(ImportPatrimoine.lire(b.postes().get(0),v,b).isEmpty());
+    }
+    @Test void batimentsHomonymesDistinguesParLeursCaracteristiques(){
+        var v=new HashMap<String,Object>(Map.of("A7","Nom /adresse","B7","Date construction","C7","Date dernière grosse rénovation",
+            "E7","ACV bâtiment réalisée ?","F7","Emissions de GES réelles (TCO2e)","G7","Type de bâtiment","H7","Surface en m²","J7","Type de structure"));
+        for(var r:List.of(List.of(8,"Bâtiment A",n("1992"),n("6000")),List.of(9,"Bâtiment A",n("2017"),n("8000")),
+                List.of(10,"Bâtiment B",n("2014"),n("5400")))){
+            int l=(Integer)r.get(0);
+            v.put("A"+l,r.get(1));v.put("B"+l,r.get(2));v.put("E"+l,"Non");v.put("G"+l,"Enseignement");v.put("H"+l,r.get(3));v.put("J"+l,"Béton");
+        }
+        var b=bilan("BATIMENTS",v);
+        var p=ImportPatrimoine.lire(b.postes().get(0),v,b).stream().filter(x->x.poste().equals("BATIMENTS")).toList();
+        assertEquals(3,p.size(),b.avertissements().toString());
+        assertEquals("Bâtiment A (construit en 1992, 6000 m²)",p.get(0).valeurs().get(0));
+        assertEquals("Bâtiment A (construit en 2017, 8000 m²)",p.get(1).valeurs().get(0));
+        assertEquals("Bâtiment B",p.get(2).valeurs().get(0),"nom unique conservé tel quel");
+        var lignes=ImportListesHistoriques.comparer(null,0,0,b,false);
+        assertTrue(lignes.stream().filter(x->x.poste().equals("BATIMENTS")).noneMatch(ImportListesHistoriques.Proposition::listeOccupee),lignes.toString());
+        // Deux lignes strictement identiques restent indiscernables : pas de fusion ni de création automatique.
+        v.put("B9",n("1992"));v.put("H9",n("6000"));
+        var b2=bilan("BATIMENTS",v);
+        var doublons=ImportListesHistoriques.comparer(null,0,0,b2,false).stream().filter(x->x.poste().equals("BATIMENTS")).toList();
+        assertEquals(2,doublons.stream().filter(ImportListesHistoriques.Proposition::listeOccupee).count(),doublons.toString());
+    }
+    @Test void entretienSansNomReprisSousUneIdentiteDeriveeDeSaLigne(){
+        var v=new HashMap<String,Object>(Map.of("A24","Nom / adresse","B24","Type de travaux","C24","Date travaux","D24","ACV rénovation réalisée ?",
+            "F24","Type de bâtiment","G24","Surface concernée","H24","Durée d'amortissement"));
+        for(int r:List.of(25,26)){
+            v.put("B"+r,"Chauffage, ventilation, climatisation");v.put("C"+r,"2024-09-01T00:00");v.put("D"+r,"Non");
+            v.put("F"+r,"Enseignement");v.put("G"+r,n("9343"));v.put("H"+r,n("5"));
+        }
+        v.put("A26","IC2");
+        var b=bilan("BATIMENTS",v);
+        var p=ImportPatrimoine.lire(b.postes().get(0),v,b).stream().filter(x->x.poste().equals("ENTRETIENS")).toList();
+        assertEquals(2,p.size(),b.avertissements().toString());
+        assertEquals("Entretien sans nom · Chauffage, ventilation, climatisation · 2024-09-01 (BATIMENTS!A25)",p.get(0).valeurs().get(0));
+        assertEquals("IC2",p.get(1).valeurs().get(0));
+        assertTrue(b.avertissements().stream().anyMatch(a->a.startsWith("BATIMENTS!A25 : entretien sans nom")));
     }
 }

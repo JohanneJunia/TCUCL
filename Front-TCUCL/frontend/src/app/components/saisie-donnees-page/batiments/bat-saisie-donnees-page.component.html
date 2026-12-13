@@ -283,8 +283,13 @@ Merci de ne renseigner que vos travaux de l'année, l'outil réintègre automati
     </table>
   </div>
   <hr/>
+  <!-- Résultats sous les tableaux (trop larges pour un panneau latéral), même présentation que les autres onglets -->
   <div class="bottom-panel">
     <h2>Résultats des émissions GES</h2>
+    <div class="total-highlight">
+      <span class="total-label">Total bâtiments, entretien et mobilier</span>
+      <span class="total-value">{{ totalOnglet | number:'1.2-2' }} tCO₂e</span>
+    </div>
     <table class="data-table">
       <thead>
       <tr>

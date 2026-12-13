@@ -1,6 +1,6 @@
 import {Injectable, signal} from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { tap, catchError, map } from 'rxjs/operators';
 import {ApiEndpoints} from './api-endpoints';
@@ -22,6 +22,8 @@ export interface UserInfo {
 export class AuthService {
   isAuthenticated = signal(false);
   userInfo = signal<UserInfo | null>(null);
+  /** Motif du dernier échec de connexion, affiché par la page de connexion. */
+  erreurConnexion = signal<{ motif: 'identifiants' | 'trop-de-tentatives' | 'serveur'; attenteSecondes?: number } | null>(null);
 
   constructor(private router: Router, private http: HttpClient) {
     this.restoreSession();
@@ -81,6 +83,7 @@ export class AuthService {
       )
       .pipe(
         tap(response => {
+          this.erreurConnexion.set(null);
           localStorage.setItem('auth_token', response.jeton);
           localStorage.setItem('user_info', JSON.stringify(response.user));
           this.userInfo.set(response.user);
@@ -90,9 +93,21 @@ export class AuthService {
         catchError(error => {
           console.error('Erreur login', error);
           this.clearSession();
+          this.erreurConnexion.set(AuthService.motifEchec(error));
           return of(false);
         })
       );
+  }
+
+  static motifEchec(error: unknown): { motif: 'identifiants' | 'trop-de-tentatives' | 'serveur'; attenteSecondes?: number } {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 429) {
+        const attente = Number.parseInt(error.headers?.get('Retry-After') ?? '', 10);
+        return { motif: 'trop-de-tentatives', attenteSecondes: Number.isFinite(attente) && attente > 0 ? attente : undefined };
+      }
+      if (error.status === 0 || error.status >= 500) return { motif: 'serveur' };
+    }
+    return { motif: 'identifiants' };
   }
 
   logout(): void {

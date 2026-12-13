@@ -1,7 +1,6 @@
 import { messageErreurSaisie } from "../message-erreur-saisie";
 import {Component, inject, OnDestroy, OnInit} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {HttpClientModule} from '@angular/common/http';
 import {ActivatedRoute} from '@angular/router';
 import {CommonModule} from '@angular/common';
 import {Subscription} from 'rxjs';
@@ -32,7 +31,7 @@ export interface StatutBatiment {
   standalone: true,
   templateUrl: './bat-saisie-donnees-page.component.html',
   styleUrls: ['./bat-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
@@ -306,6 +305,16 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     return erreurs;
   }
 
+  /**
+   * Le bâtiment compte-t-il encore pour l'année du bilan ? Même règle avec ou sans ACV ;
+   * une ACV sans aucune date reste comptée, faute de pouvoir dater le bâtiment.
+   */
+  private estCompteSelonAge(b: any): boolean {
+    const sansDate = this.annee(b.dateConstruction) === null && this.annee(b.dateDerniereGrosseRenovation) === null;
+    if (b.acvBatimentRealisee === true && sansDate) return true;
+    return this.estDansPeriodeAmortissement(b);
+  }
+
   /** Le bâtiment est-il encore dans sa période d'amortissement pour l'année du bilan ? */
   private estDansPeriodeAmortissement(b: any): boolean {
     const seuil = this.anneeBilan - this.DUREE_AMORTISSEMENT_BATIMENT;
@@ -314,11 +323,16 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
     return (construction !== null && construction > seuil) || (renovation !== null && renovation > seuil);
   }
 
+  /** Total de l'onglet, affiché comme dans les autres onglets de saisie. */
+  get totalOnglet(): number {
+    return (this.totalPosteBatiment ?? 0) + (this.totalPosteEntretien ?? 0) + (this.totalPosteMobilier ?? 0);
+  }
+
   statutBatiment(b: BatimentExistantOuNeufConstruit): StatutBatiment {
     if (this.champsCalculManquants(b).length > 0) {
       return { code: 'incomplet', libelle: 'Non compté : données incomplètes' };
     }
-    if (b.acvBatimentRealisee !== true && !this.estDansPeriodeAmortissement(b)) {
+    if (!this.estCompteSelonAge(b)) {
       return { code: 'exclu-age', libelle: `Non compté : plus de ${this.DUREE_AMORTISSEMENT_BATIMENT} ans sans rénovation complète` };
     }
     return { code: 'compte', libelle: 'Compté' };
@@ -352,8 +366,7 @@ export class BatimentsSaisieDonneesPageComponent implements OnInit, OnDestroy {
       typeBatiment: this.nouveauBatiment.typeBatiment || null,
       typeStructure: this.nouveauBatiment.typeStructure || null
     };
-    const horsPeriode = batimentAAjouter.acvBatimentRealisee !== true
-      && !this.estDansPeriodeAmortissement(batimentAAjouter);
+    const horsPeriode = !this.estCompteSelonAge(batimentAAjouter);
 
     this.batService.ajouterBatiment(this.batimentOngletId, batimentAAjouter, this.getAuthHeaders()).subscribe({
       next: () => {

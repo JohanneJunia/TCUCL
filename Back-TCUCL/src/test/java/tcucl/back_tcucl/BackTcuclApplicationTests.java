@@ -5,6 +5,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(properties = {
+        "app.JWT_KEY=cle-fictive-reservee-aux-tests-tcucl-0123456789",
         "spring.datasource.url=${TCUCL_TEST_JDBC_URL}",
         "spring.datasource.username=${TCUCL_TEST_DB_USER:postgres}",
         "spring.datasource.password=${TCUCL_TEST_DB_PASSWORD:}",

@@ -168,4 +168,80 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.diagnosticsComplement.length).toBe(2);
     expect(component.valeurComparaison(false)).toBe('Non');
   });
+  it('propose les effectifs à zéro et respecte les choix avant la comparaison', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], secteurs:{}}, empreinte:'abc', facteursVerifies:[{}],
+      champs:[
+        {cle:'SALARIES', actuelle:0, proposee:900, conflit:true},
+        {cle:'ETUDIANTS', actuelle:350, proposee:11000, conflit:true}
+      ]
+    });
+    expect([...component.remplacements]).toEqual(['SALARIES']);
+    component.remplacements.clear();
+    component.prioriteClasseur=false;
+    component.confirmer();
+    const req=http.expectOne(url+'/confirmer');
+    expect(req.request.body.has('remplacer')).toBeFalse();
+    expect(req.request.body.has('prioriteClasseur')).toBeFalse();
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:true}});
+    expect(component.message).toContain('enregistré');
+  });
+  it('envoie une seule confirmation pour les quantités simples et les facteurs contrôlés', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], secteurs:{}}, empreinte:'abc', facteursVerifies:[{}],
+      champs:[
+        {cle:'MOBILITE DOM-TRAV!C9', unite:'km', actuelle:0, proposee:200, conflit:true},
+        {cle:'ACHATS!D13', unite:'€', actuelle:0, proposee:300, conflit:true},
+        {cle:'ACHATS!D14', unite:'€', actuelle:150, proposee:300, conflit:true},
+        {cle:'ACHATS!B5', unite:'ramettes', actuelle:0, proposee:300, conflit:true}
+      ]
+    });
+    component.confirmer();
+    const req=http.expectOne(url+'/confirmer');
+    expect(req.request.body.getAll('remplacer')).toEqual(['MOBILITE DOM-TRAV!C9','ACHATS!D13']);
+    expect(req.request.body.get('prioriteClasseur')).toBe('true');
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({}, {status:500,statusText:'Erreur'});
+    expect(component.message).toContain('enregistré');
+  });
+  it('envoie les facteurs lus dans le classeur et résume la reprise en trois catégories', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], avertissements:['BATIMENTS!B45 : date conventionnelle'], secteurs:{}}, empreinte:'abc',
+      facteursVerifies:[], facteursClasseur:[{}, {}, {}],
+      champs:[{cle:'EAU', actuelle:null, proposee:10, conflit:false}, {cle:'ACHATS!D14', unite:'€', actuelle:150, proposee:300, conflit:true}],
+      lignes:[{poste:'BATIMENTS', source:'BATIMENTS!A8', description:'A', listeOccupee:false},
+              {poste:'BATIMENTS', source:'BATIMENTS!A9', description:'B', listeOccupee:true}]
+    });
+    expect(component.synthese).toEqual({pretes: 1 + 1 + 3, aVerifier: 1 + 1, aCompleter: 1});
+    component.prioriteClasseur = false;
+    expect(component.synthese?.pretes).toBe(2);
+    component.prioriteClasseur = true;
+    component.confirmer();
+    const req = http.expectOne(url+'/confirmer');
+    expect(req.request.body.get('prioriteClasseur')).toBe('true');
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:false}});
+  });
+  it('présélectionne les groupes vides signalés par le back, sans toucher aux saisies existantes', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], avertissements:[], secteurs:{}}, empreinte:'abc',
+      reprisesSures:['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q'],
+      champs:[
+        {cle:'DECHETS:om:Q', unite:'t', actuelle:0, proposee:60, conflit:true},
+        {cle:'DECHETS:om:T', unite:'code métier', actuelle:0, proposee:1, conflit:true},
+        {cle:'ENERGIE:reseau_ville:Q', unite:'MWh PCS', actuelle:0, proposee:3600, conflit:true},
+        {cle:'AUTRE MOB FR!E9', unite:'km', actuelle:4000, proposee:5000, conflit:true}
+      ], lignes:[]
+    });
+    expect([...component.remplacements].sort()).toEqual(['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q']);
+  });
 });

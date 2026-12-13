@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.*;
 import tcucl.back_tcucl.dto.*;
 import tcucl.back_tcucl.service.AuthentificationService;
 import tcucl.back_tcucl.service.PasswordResetService;
+import tcucl.back_tcucl.exceptionPersonnalisee.MauvaisIdentifiantsException;
+import tcucl.back_tcucl.securite.LimiteTentativesConnexion;
 
 import static tcucl.back_tcucl.Constante.SUPERADMIN_FALSE;
 import static tcucl.back_tcucl.Constante.MESSAGE_RESET_PASSWORD_REQUEST;
@@ -18,16 +20,28 @@ public class AuthController {
 
     private final AuthentificationService authentificationService;
     private final PasswordResetService passwordResetService;
+    private final LimiteTentativesConnexion limiteTentatives;
 
-    public AuthController(AuthentificationService authentificationService, PasswordResetService passwordResetService) {
+    public AuthController(AuthentificationService authentificationService, PasswordResetService passwordResetService,
+                          LimiteTentativesConnexion limiteTentatives) {
         this.authentificationService = authentificationService;
         this.passwordResetService = passwordResetService;
+        this.limiteTentatives = limiteTentatives;
     }
 
     //connexion de base
     @PostMapping(REST_CONNEXION)
-    public ResponseEntity<?> connexion(@RequestBody ConnexionDto connexionDto) {
-        return ResponseEntity.ok(authentificationService.connexion(connexionDto));
+    public ResponseEntity<?> connexion(@RequestBody ConnexionDto connexionDto, HttpServletRequest requete) {
+        String ip = requete.getRemoteAddr();
+        limiteTentatives.verifier(connexionDto.getEmail(), ip);
+        try {
+            var reponse = authentificationService.connexion(connexionDto);
+            limiteTentatives.succes(connexionDto.getEmail());
+            return ResponseEntity.ok(reponse);
+        } catch (MauvaisIdentifiantsException e) {
+            limiteTentatives.echec(connexionDto.getEmail(), ip);
+            throw e;
+        }
     }
 
     //processus d'inscription

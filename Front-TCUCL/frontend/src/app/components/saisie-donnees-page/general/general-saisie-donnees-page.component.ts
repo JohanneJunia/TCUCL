@@ -1,6 +1,7 @@
 import { Component, inject, OnInit } from '@angular/core';
+import { NotificationService } from '../../../services/notification.service';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router'; // Permet de récupérer l'ID de l'URL
 import { AuthService } from '../../../services/auth.service';
 import { ApiEndpoints } from '../../../services/api-endpoints';
@@ -13,9 +14,11 @@ import { SaveFooterComponent } from '../../save-footer/save-footer.component';
   standalone: true,
   templateUrl: './general-saisie-donnees-page.component.html',
   styleUrls: ['./general-saisie-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, SaveFooterComponent]
+  imports: [FormsModule, SaveFooterComponent]
 })
 export class GeneralSaisieDonneesPageComponent implements OnInit {
+  private readonly notifications = inject(NotificationService);
+
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private authService = inject(AuthService);
@@ -70,6 +73,7 @@ export class GeneralSaisieDonneesPageComponent implements OnInit {
       },
       (error) => {
         console.error("Erreur lors du chargement des données", error);
+        this.notifications.erreurHttp(error, 'Chargement des données générales');
       }
     );
   }
@@ -94,7 +98,10 @@ export class GeneralSaisieDonneesPageComponent implements OnInit {
         { headers }
       ).subscribe({
         next: () => {},
-        error: err => console.error('Erreur lors de la mise à jour des données', err)
+        error: err => {
+          console.error('Erreur lors de la mise à jour des données', err);
+          this.notifications.erreurHttp(err, 'Enregistrement des données générales');
+        }
       });
     } else {
       console.error('ID ou Token manquant');

@@ -1,7 +1,7 @@
 import { messageErreurSaisie } from "../message-erreur-saisie";
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SaveFooterComponent } from '../../save-footer/save-footer.component';
@@ -16,7 +16,7 @@ import { AutreImmobMapperService } from './autre-immob-mapper.service';
   standalone: true,
   templateUrl: './immob-donnees-page.component.html',
   styleUrls: ['./immob-donnees-page.component.scss'],
-  imports: [FormsModule, HttpClientModule, CommonModule, SaveFooterComponent]
+  imports: [FormsModule, CommonModule, SaveFooterComponent]
 })
 export class AutreImmobilisationPageComponent implements OnInit {
   erreurSauvegarde = "";

@@ -178,3 +178,11 @@ dialog.dialogue-suppression {
 .reconciliation-section input[type="text"] { display: block; width: 100%; margin: .25rem 0 .75rem; font: inherit; }
 .reconciliation-list { margin: .75rem 0; }
 .detail-source { display: block; }
+
+
+.synthese { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pastille { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid currentColor; }
+.pastille::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.pastille.prete { color: #1d6b3a; }
+.pastille.verifier { color: #8a5300; }
+.pastille.completer { color: #a32020; }

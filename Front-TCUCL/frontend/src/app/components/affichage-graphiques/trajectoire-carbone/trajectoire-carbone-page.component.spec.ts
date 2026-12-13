@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NotificationService } from '../../../services/notification.service';
 import { TrajectoireCarbonePageComponent } from './trajectoire-carbone-page.component';
 import { TrajectoireService } from '../../../services/trajectoire.service';
 import { UserService } from '../../../services/user.service';
@@ -141,6 +143,21 @@ describe('TrajectoireCarbonePageComponent — droits de modification (ticket 28)
       component.onReductionInput({ target: { value: '50' } } as unknown as Event);
 
       expect(trajectoire.upsert).toHaveBeenCalledOnceWith(3, jasmine.objectContaining({ entiteId: 3, targetPercentage: 50 }));
+    });
+
+    it('prévient l’utilisateur quand l’enregistrement échoue', () => {
+      trajectoire.upsert.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+      component.onReductionInput({ target: { value: '55' } } as unknown as Event);
+
+      expect(TestBed.inject(NotificationService).messages().map(m => m.texte).join(' '))
+        .toContain('Enregistrement de la trajectoire');
+    });
+
+    it('n’écrit plus les réglages dans le navigateur', () => {
+      const ecriture = spyOn(localStorage, 'setItem').and.callThrough();
+      component.onReductionInput({ target: { value: '40' } } as unknown as Event);
+      expect(ecriture).not.toHaveBeenCalledWith('trajectoire_carbone_settings_v1', jasmine.any(String));
     });
   });
 

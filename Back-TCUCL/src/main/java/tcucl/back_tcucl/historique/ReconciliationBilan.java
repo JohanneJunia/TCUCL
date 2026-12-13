@@ -3,33 +3,36 @@ package tcucl.back_tcucl.historique;
 import java.util.*;
 import java.util.function.*;
 import tcucl.back_tcucl.dto.SyntheseEGESResultatDto;
+import tcucl.back_tcucl.service.impl.PosteDiagnostic;
 
 /** Une décision fige les valeurs examinées. Aucun secteur n'est additionné deux fois. */
 final class ReconciliationBilan {
     private record Poste(String id,String diagnostic,Function<SyntheseEGESResultatDto,Float> lire,
                          BiConsumer<SyntheseEGESResultatDto,Float> global,BiConsumer<SyntheseEGESResultatDto,Float> relatif) {}
     private static final List<Poste> POSTES=List.of(
-        new Poste("FUGITIVES","Émissions fugitives",SyntheseEGESResultatDto::getEmissionFugitivesGlobal,SyntheseEGESResultatDto::setEmissionFugitivesGlobal,SyntheseEGESResultatDto::setEmissionFugitivesParUsager),
-        new Poste("ENERGIE","Énergie",SyntheseEGESResultatDto::getEnergieGlobal,SyntheseEGESResultatDto::setEnergieGlobal,SyntheseEGESResultatDto::setEnergieParUsager),
-        new Poste("DOMICILE","Mobilité domicile-travail",SyntheseEGESResultatDto::getMobiliteDomicileTravailGlobal,SyntheseEGESResultatDto::setMobiliteDomicileTravailGlobal,SyntheseEGESResultatDto::setMobiliteDomicileTravailParUsager),
-        new Poste("FRANCE","Autres déplacements France",SyntheseEGESResultatDto::getAutreMobiliteFrGlobal,SyntheseEGESResultatDto::setAutreMobiliteFrGlobal,SyntheseEGESResultatDto::setAutreMobiliteFrParUsager),
-        new Poste("INTERNATIONAL","Mobilité internationale",SyntheseEGESResultatDto::getMobiliteInternationalGlobal,SyntheseEGESResultatDto::setMobiliteInternationalGlobal,SyntheseEGESResultatDto::setMobiliteInternationalParUsager),
-        new Poste("BATIMENTS","Bâtiments et parkings",SyntheseEGESResultatDto::getBatimentParkingGlobal,SyntheseEGESResultatDto::setBatimentParkingGlobal,SyntheseEGESResultatDto::setBatimentParkingParUsager),
-        new Poste("NUMERIQUE","Numérique",SyntheseEGESResultatDto::getNumeriqueGlobal,SyntheseEGESResultatDto::setNumeriqueGlobal,SyntheseEGESResultatDto::setNumeriqueParUsager),
-        new Poste("IMMOBILISATIONS","Autres immobilisations",SyntheseEGESResultatDto::getAutreImmobilisationGlobal,SyntheseEGESResultatDto::setAutreImmobilisationGlobal,SyntheseEGESResultatDto::setAutreImmobilisationParUsager),
-        new Poste("ACHATS","Achats",SyntheseEGESResultatDto::getAchatGlobal,SyntheseEGESResultatDto::setAchatGlobal,SyntheseEGESResultatDto::setAchatParUsager),
-        new Poste("DECHETS","Déchets",SyntheseEGESResultatDto::getDechetGlobal,SyntheseEGESResultatDto::setDechetGlobal,SyntheseEGESResultatDto::setDechetParUsager));
+        new Poste("FUGITIVES",PosteDiagnostic.FUGITIVES.libelle,SyntheseEGESResultatDto::getEmissionFugitivesGlobal,SyntheseEGESResultatDto::setEmissionFugitivesGlobal,SyntheseEGESResultatDto::setEmissionFugitivesParUsager),
+        new Poste("ENERGIE",PosteDiagnostic.ENERGIE.libelle,SyntheseEGESResultatDto::getEnergieGlobal,SyntheseEGESResultatDto::setEnergieGlobal,SyntheseEGESResultatDto::setEnergieParUsager),
+        new Poste("DOMICILE",PosteDiagnostic.DOMICILE_TRAVAIL.libelle,SyntheseEGESResultatDto::getMobiliteDomicileTravailGlobal,SyntheseEGESResultatDto::setMobiliteDomicileTravailGlobal,SyntheseEGESResultatDto::setMobiliteDomicileTravailParUsager),
+        new Poste("FRANCE",PosteDiagnostic.AUTRES_DEPLACEMENTS_FRANCE.libelle,SyntheseEGESResultatDto::getAutreMobiliteFrGlobal,SyntheseEGESResultatDto::setAutreMobiliteFrGlobal,SyntheseEGESResultatDto::setAutreMobiliteFrParUsager),
+        new Poste("INTERNATIONAL",PosteDiagnostic.MOBILITE_INTERNATIONALE.libelle,SyntheseEGESResultatDto::getMobiliteInternationalGlobal,SyntheseEGESResultatDto::setMobiliteInternationalGlobal,SyntheseEGESResultatDto::setMobiliteInternationalParUsager),
+        new Poste("BATIMENTS",PosteDiagnostic.BATIMENTS_PARKINGS.libelle,SyntheseEGESResultatDto::getBatimentParkingGlobal,SyntheseEGESResultatDto::setBatimentParkingGlobal,SyntheseEGESResultatDto::setBatimentParkingParUsager),
+        new Poste("NUMERIQUE",PosteDiagnostic.NUMERIQUE.libelle,SyntheseEGESResultatDto::getNumeriqueGlobal,SyntheseEGESResultatDto::setNumeriqueGlobal,SyntheseEGESResultatDto::setNumeriqueParUsager),
+        new Poste("IMMOBILISATIONS",PosteDiagnostic.AUTRES_IMMOBILISATIONS.libelle,SyntheseEGESResultatDto::getAutreImmobilisationGlobal,SyntheseEGESResultatDto::setAutreImmobilisationGlobal,SyntheseEGESResultatDto::setAutreImmobilisationParUsager),
+        new Poste("ACHATS",PosteDiagnostic.ACHATS.libelle,SyntheseEGESResultatDto::getAchatGlobal,SyntheseEGESResultatDto::setAchatGlobal,SyntheseEGESResultatDto::setAchatParUsager),
+        new Poste("DECHETS",PosteDiagnostic.DECHETS.libelle,SyntheseEGESResultatDto::getDechetGlobal,SyntheseEGESResultatDto::setDechetGlobal,SyntheseEGESResultatDto::setDechetParUsager));
     record Choix(String id,String secteur,Float historique,Float recalcule,boolean eligible,String constat) {}
     record Valeur(String id,String secteur,float historique,float retenue,boolean recalcule) {}
     record Decision(List<Valeur> secteurs,int effectif,String auteur,String date,String motif) {}
     static List<Choix> proposer(SyntheseEGESResultatDto h,SyntheseEGESResultatDto r) {
         var out=new ArrayList<Choix>();
         var prefixes=new HashSet<String>();POSTES.forEach(p->prefixes.add(p.diagnostic()));
-        prefixes.addAll(List.of("Scopes","Total"));
-        boolean global=!Objects.equals(h.getEffectifTotal(),r.getEffectifTotal())||r.getAvertissementsCalcul().stream().anyMatch(a->prefixes.stream().noneMatch(p->a.startsWith(p+" : ")));
+        prefixes.addAll(List.of(PosteDiagnostic.SCOPES.libelle,PosteDiagnostic.TOTAL.libelle));
+        // Rattachement structuré : reformuler un message ne change plus l'éligibilité d'un secteur.
+        var postesAvertis=r.getPostesAvertis();
+        boolean global=!Objects.equals(h.getEffectifTotal(),r.getEffectifTotal())||postesAvertis.stream().anyMatch(a->!prefixes.contains(a));
         for(int i=0;i<POSTES.size();i++){
             var p=POSTES.get(i);Float a=p.lire.apply(h),b=p.lire.apply(r);
-            boolean warnings=global||r.getAvertissementsCalcul().stream().anyMatch(x->x.startsWith(p.diagnostic()+" : "));
+            boolean warnings=global||postesAvertis.contains(p.diagnostic());
             boolean ok=a!=null&&b!=null&&Float.isFinite(a)&&Float.isFinite(b)&&!warnings
                     && !(a>0.01f&&b<=0.01f);
             out.add(new Choix(p.id, LecteurBilan.SECTEURS.get(i),a,b,ok,

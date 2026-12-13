@@ -6,22 +6,37 @@ public class SyntheseEGESResultatDto {
     private final java.util.Set<FacteurManquant> facteursManquants = new java.util.LinkedHashSet<>();
     public java.util.Set<FacteurManquant> getFacteursManquants() { return java.util.Collections.unmodifiableSet(facteursManquants); }
     public void ajouterFacteurManquant(FacteurManquant facteur) { facteursManquants.add(facteur); }
-    private final java.util.Set<String> avertissementsCalcul = new java.util.LinkedHashSet<>();
+    /** Poste de rattachement d'un avertissement émis hors d'un poste de calcul identifié. */
+    public static final String HORS_POSTE = "";
+    // Message affiché -> poste qui l'a émis. Le poste n'est jamais déduit du texte du message.
+    private final java.util.Map<String, String> avertissementsCalcul = new java.util.LinkedHashMap<>();
 
     public java.util.Set<String> getAvertissementsCalcul() {
-        return java.util.Collections.unmodifiableSet(avertissementsCalcul);
+        return java.util.Collections.unmodifiableSet(avertissementsCalcul.keySet());
+    }
+
+    /** Postes ayant émis au moins un avertissement ({@link #HORS_POSTE} pour un avertissement général). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public java.util.Set<String> getPostesAvertis() {
+        return java.util.Set.copyOf(avertissementsCalcul.values());
     }
 
     public boolean isCalculComplet() {
         return avertissementsCalcul.isEmpty();
     }
 
+    /** Avertissement général, non rattaché à un poste : il rend tous les postes non vérifiables. */
     public void ajouterAvertissementCalcul(String message) {
-        avertissementsCalcul.add(message);
+        avertissementsCalcul.putIfAbsent(message, HORS_POSTE);
+    }
+
+    /** Avertissement rattaché à un poste ; le message affiché est préfixé par le libellé du poste. */
+    public void ajouterAvertissementPoste(String poste, String message) {
+        avertissementsCalcul.putIfAbsent(poste + " : " + message, poste == null ? HORS_POSTE : poste);
     }
 
     public void retirerAvertissementEcartScopesHistorique() {
-        avertissementsCalcul.removeIf(a -> a.startsWith("Bilan historique : écart secteur/scopes de "));
+        avertissementsCalcul.keySet().removeIf(a -> a.startsWith("Bilan historique : écart secteur/scopes de "));
     }
     private String noteReconciliationScopes;
     public String getNoteReconciliationScopes() { return noteReconciliationScopes; }

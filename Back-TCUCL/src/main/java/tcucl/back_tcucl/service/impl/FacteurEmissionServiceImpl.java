@@ -205,6 +205,9 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
         String cleanUnite = unite != null ? unite.strip() : null;
+        var prioritaire=tcucl.back_tcucl.historique.FacteursRecalculHistorique.prioritaire(
+                annee,cleanCat,cleanType,cleanUnite);
+        if(prioritaire!=null)return prioritaire;
         try {
             FacteurEmission facteur = facteurEmissionManager.findByCategorieAndTypeAndUnite(annee, cleanCat, cleanType, cleanUnite);
             if (facteur != null && facteur.getFacteurEmission() != null
@@ -228,6 +231,9 @@ public class FacteurEmissionServiceImpl implements FacteurEmissionService {
     public FacteurEmission findByCategorieAndType(int annee, String categorie, String type) {
         String cleanCat = categorie != null ? categorie.strip() : null;
         String cleanType = type != null ? type.strip() : null;
+        var prioritaire=tcucl.back_tcucl.historique.FacteursRecalculHistorique.prioritaire(
+                annee,cleanCat,cleanType,null);
+        if(prioritaire!=null)return prioritaire;
         try {
             FacteurEmission facteur = facteurEmissionManager.findByCategorieAndType(annee, cleanCat, cleanType);
             if (facteur != null && facteur.getFacteurEmission() != null
