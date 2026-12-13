@@ -205,4 +205,49 @@ class ClasseurNormalisePostgresTest extends SupportParcoursPostgres {
         assertEquals(referentiel, jdbc.queryForObject("select count(*) from facteurs_emission", Integer.class),
                 "le référentiel partagé n'est pas modifié");
     }
+
+    @Test
+    @Transactional
+    void unEntretienDejaPresentSousUnAutreNomNestPasAjouteUneSecondeFois() throws Exception {
+        byte[] bytes;
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(classeur()));
+             var sortie = new java.io.ByteArrayOutputStream()) {
+            var b = wb.getSheet("BATIMENTS");
+            String[] titres = {"Nom / adresse", "Type de travaux", "Date travaux", "ACV rénovation réalisée ?", null,
+                "Type de bâtiment", "Surface concernée", "Durée d'amortissement"};
+            var t = b.createRow(23);
+            for (int c = 0; c < titres.length; c++) if (titres[c] != null) t.createCell(c).setCellValue(titres[c]);
+            var l = b.createRow(24);   // ligne 25 du classeur, sans nom
+            l.createCell(1).setCellValue("Chauffage, ventilation, climatisation");
+            l.createCell(2).setCellValue("2024-09-01");
+            l.createCell(3).setCellValue("Non");
+            l.createCell(5).setCellValue("Enseignement");
+            l.createCell(6).setCellValue(9343);
+            l.createCell(7).setCellValue(5);
+            wb.write(sortie);
+            bytes = sortie.toByteArray();
+        }
+        var entite = entites.saveAndFlush(nouvelleEntite(2093));
+        long id = entite.getId();
+        String token = "Bearer " + jwt.generateToken(nouveauCompte(entite, true, false).getEmail());
+        String url = "/api/historiques/" + id;
+        var fichier = new MockMultipartFile("file", "classeur.xlsx", "application/octet-stream", bytes);
+        var a = apercu(url, fichier, token);
+        mvc.perform(multipart(url + "/confirmer").file(fichier).param("empreinte", a.path("empreinte").asText())
+                .header(AUTHORIZATION, token)).andExpect(status().isCreated());
+        relireDepuisPostgres();
+        long anneeId = annee(id, ANNEE).getId();
+        String compte = "select count(*) from entretien_courant e join batiment_onglet_associe_entretien j on j.entretien_id=e.id "
+                + "join batiment_onglet o on o.id=j.batiment_onglet_id where o.annee_id=?";
+        assertEquals(1, jdbc.queryForObject(compte, Integer.class, anneeId));
+        // L'utilisateur renomme l'entretien : le complément ne doit pas le recréer sous le nom automatique.
+        jdbc.update("update entretien_courant set nom_adresse='ALG' where nom_adresse like 'Entretien sans nom%'");
+        relireDepuisPostgres();
+        var c = json.readTree(mvc.perform(post(url + "/" + ANNEE + "/complement/apercu").header(AUTHORIZATION, token)
+                .contentType("application/json").content("{}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        var statuts = new java.util.HashMap<String, String>();
+        c.path("lignes").forEach(x -> statuts.put(x.path("source").asText(), x.path("statut").asText()));
+        assertEquals("DEJA_PRESENT", statuts.get("BATIMENTS!A25"), statuts.toString());
+        assertEquals(1, jdbc.queryForObject(compte, Integer.class, anneeId));
+    }
 }
