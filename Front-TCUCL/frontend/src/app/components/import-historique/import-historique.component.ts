@@ -60,7 +60,7 @@ interface ApercuReconciliation {
     limiteAtteinte: boolean; eligible: boolean; message: string };
   journal: DecisionScope[]; active: DecisionScope | null;
 }
-interface Apercu { facteursVerifies?: FacteurArchive[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
+interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: FacteurArchive[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
 @Component({
   selector: 'app-import-historique', standalone: true, imports: [CommonModule, FormsModule],
@@ -337,6 +337,24 @@ export class ImportHistoriqueComponent implements OnInit {
     }
     this.groupesAvertissements = Array.from(groupes, ([nom, messages]) => ({ nom, messages }));
   }
+  get nombreFacteursClasseur(): number {
+    return (this.apercu?.facteursVerifies?.length ?? 0) + (this.apercu?.facteursClasseur?.length ?? 0);
+  }
+  /** Synthèse de la reprise : ce qui part tel quel, ce qu'il faut relire, ce qui demande une action. */
+  get synthese(): {pretes: number; aVerifier: number; aCompleter: number} | null {
+    const a = this.apercu;
+    if (!a) return null;
+    const champs = a.champs ?? [], lignes = a.lignes ?? [];
+    const conflitsNonRepris = champs.filter(c => c.conflit && !this.remplacements.has(c.cle)).length;
+    const repris = champs.length - conflitsNonRepris;
+    const lignesPretes = lignes.filter(l => !l.listeOccupee).length;
+    return {
+      pretes: repris + lignesPretes + (this.prioriteClasseur ? this.nombreFacteursClasseur : 0),
+      aVerifier: conflitsNonRepris + (a.bilan?.avertissements?.length ?? 0),
+      aCompleter: lignes.length - lignesPretes + (a.bilan?.erreurs?.length ?? 0)
+    };
+  }
+
   get nombreConflits(): number {
     return this.apercu?.champs.filter(c => c.conflit).length ?? 0;
   }
@@ -414,7 +432,7 @@ export class ImportHistoriqueComponent implements OnInit {
     const ouvrir = !!this.apercu.propositionScopes?.eligible || (ecart != null && Math.abs(ecart) > 0.01);
     let nouvelAn: number | undefined;
     const body=new FormData(); body.append('file',this.fichier); body.append('empreinte',this.apercu.empreinte);
-    if (this.prioriteClasseur && this.apercu.facteursVerifies?.length)
+    if (this.prioriteClasseur && this.nombreFacteursClasseur)
       body.append('prioriteClasseur','true');
     for (const cle of this.remplacements) body.append("remplacer",cle);
     this.occupe=true;

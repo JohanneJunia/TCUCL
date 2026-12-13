@@ -209,4 +209,24 @@ describe('ImportHistoriqueComponent — suppression', () => {
     http.expectOne(url+'/2024/recalcul').flush({}, {status:500,statusText:'Erreur'});
     expect(component.message).toContain('enregistré');
   });
+  it('envoie les facteurs lus dans le classeur et résume la reprise en trois catégories', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], avertissements:['BATIMENTS!B45 : date conventionnelle'], secteurs:{}}, empreinte:'abc',
+      facteursVerifies:[], facteursClasseur:[{}, {}, {}],
+      champs:[{cle:'EAU', actuelle:null, proposee:10, conflit:false}, {cle:'ACHATS!D14', unite:'€', actuelle:150, proposee:300, conflit:true}],
+      lignes:[{poste:'BATIMENTS', source:'BATIMENTS!A8', description:'A', listeOccupee:false},
+              {poste:'BATIMENTS', source:'BATIMENTS!A9', description:'B', listeOccupee:true}]
+    });
+    expect(component.synthese).toEqual({pretes: 1 + 1 + 3, aVerifier: 1 + 1, aCompleter: 1});
+    component.prioriteClasseur = false;
+    expect(component.synthese?.pretes).toBe(2);
+    component.prioriteClasseur = true;
+    component.confirmer();
+    const req = http.expectOne(url+'/confirmer');
+    expect(req.request.body.get('prioriteClasseur')).toBe('true');
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:false}});
+  });
 });

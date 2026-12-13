@@ -83,12 +83,21 @@
               (change)="reprise.checked ? remplacements.add(c.cle) : remplacements.delete(c.cle)">
             {{c.source}} · 0 → {{c.proposee}} {{c.unite}}
           </label>
-          <ng-container *ngIf="apercu.facteursVerifies?.length">
+          <div class="synthese" *ngIf="synthese as s" role="status">
+            <span class="pastille prete"><strong>{{s.pretes}}</strong> prêtes à reprendre</span>
+            <span class="pastille verifier"><strong>{{s.aVerifier}}</strong> à vérifier (rapport de lecture)</span>
+            <span class="pastille completer"><strong>{{s.aCompleter}}</strong> à compléter après import</span>
+          </div>
+          <ng-container *ngIf="nombreFacteursClasseur">
             <label class="choice"><input type="checkbox" [(ngModel)]="prioriteClasseur">
-              Utiliser en priorité les {{apercu.facteursVerifies?.length}} facteurs contrôlés du classeur pour ce bilan uniquement.
+              Utiliser les facteurs du classeur pour ce bilan uniquement :
+              {{apercu.facteursVerifies?.length ?? 0}} contrôlés par les résultats (prioritaires),
+              {{apercu.facteursClasseur?.length ?? 0}} lus dans le classeur (si le référentiel annuel n’a pas le facteur).
             </label>
             <details><summary>Voir les facteurs et les cellules sources</summary>
               <ul><li *ngFor="let f of apercu.facteursVerifies">{{f.categorie}} · {{f.type}} ·
+                {{f.valeur}} {{f.unite === 'produit' || f.unite === 'evite' ? 'kgCO₂e/t (' + f.unite + ')' : f.unite}} — {{f.source}} · contrôlé</li>
+                <li *ngFor="let f of apercu.facteursClasseur">{{f.categorie}} · {{f.type}} ·
                 {{f.valeur}} {{f.unite === 'produit' || f.unite === 'evite' ? 'kgCO₂e/t (' + f.unite + ')' : f.unite}} — {{f.source}}</li></ul>
             </details>
           </ng-container>
