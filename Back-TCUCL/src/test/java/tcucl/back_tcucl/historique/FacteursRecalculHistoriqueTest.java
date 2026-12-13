@@ -18,6 +18,7 @@ class FacteursRecalculHistoriqueTest {
         assertNotNull(prop.facteur());assertEquals("FACTEURS EMISSION!B5",prop.facteur().source());
         assertNull(FacteursRecalculHistorique.secours(2025,"ENERGIE","Gaz","kgCO2e/kWh"));
         try(var c=FacteursRecalculHistorique.ouvrir(2025,List.of(new FacteursRecalculHistorique.Decision(prop.facteur(),"admin","date","vérifié")))){
+            assertNull(FacteursRecalculHistorique.prioritaire(2025,"ENERGIE","Gaz","kgCO2e/kWh"));
             assertEquals(0.23f,FacteursRecalculHistorique.secours(2025,"ENERGIE","Gaz","kgCO2e/kWh").getFacteurEmission());
             assertNull(FacteursRecalculHistorique.secours(2026,"ENERGIE","Gaz","kgCO2e/kWh"));
             assertNull(FacteursRecalculHistorique.secours(2025,"ENERGIE","Gaz","kgCO2e/MWh"));
@@ -117,5 +118,22 @@ class FacteursRecalculHistoriqueTest {
         cells.removeIf(c->c.adresse().equals("Q20"));
         cells.add(new LecteurBilan.Cellule("Q20",BigDecimal.ONE,false));
         assertNull(FacteursRecalculHistorique.proposer(b,demandes).get(0).facteur());
+    }
+    @Test void prioriteSeulementSiLeResultatEstReproductibleEtDansLeBilan() {
+        var cellules=new ArrayList<LecteurBilan.Cellule>();
+        Map.of("D4","Facteur d'émissions (kgCO2e/tonne)","E4","Emissions évitées (kgCO2e/tonnes)",
+            "A6","Cartons","C6","Incinération","D6",new BigDecimal("120"),"E6",new BigDecimal("260"),
+            "B6",BigDecimal.TEN,"F6",new BigDecimal("1.2"),"G6",BigDecimal.ONE)
+            .forEach((k,v)->cellules.add(new LecteurBilan.Cellule(k,v,false)));
+        var b=new LecteurBilan.Bilan(2025,0,0,"Test",Map.of(),BigDecimal.ZERO,List.of(new LecteurBilan.Poste("DECHETS",cellules)),List.of(),List.of(),List.of());
+        var fs=FacteursRecalculHistorique.verifies(b);
+        assertEquals(1,fs.size());
+        assertEquals("DECHETS!D6",fs.get(0).source());
+        var decision=new FacteursRecalculHistorique.Decision(fs.get(0),"admin","date","import",true);
+        try(var c=FacteursRecalculHistorique.ouvrir(2025,List.of(decision))){
+            assertNotNull(FacteursRecalculHistorique.prioritaire(2025,"Cartons","Incinération","produit"));
+            assertNull(FacteursRecalculHistorique.prioritaire(2024,"Cartons","Incinération","produit"));
+        }
+        assertNull(FacteursRecalculHistorique.prioritaire(2025,"Cartons","Incinération","produit"));
     }
 }

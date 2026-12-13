@@ -41,7 +41,7 @@ public class ImportHistoriqueController {
         this.saisie=saisie;
     }
 
-    public record Apercu(long entiteId,String etablissement,String empreinte,boolean existe,boolean anneeACreer,List<ChampsHistoriques.Champ> champs,List<ImportListesHistoriques.Proposition> lignes,LecteurBilan.Bilan bilan,ReconciliationScopes.Proposition propositionScopes) {}
+    public record Apercu(long entiteId,String etablissement,String empreinte,boolean existe,boolean anneeACreer,List<ChampsHistoriques.Champ> champs,List<ImportListesHistoriques.Proposition> lignes,LecteurBilan.Bilan bilan,ReconciliationScopes.Proposition propositionScopes, List<FacteursRecalculHistorique.Facteur> facteursVerifies) {}
 
     private boolean existe(long entiteId,int annee) {
         return Boolean.TRUE.equals(db.queryForObject("""
@@ -80,17 +80,27 @@ public class ImportHistoriqueController {
 
     @PostMapping("/apercu")
     public ResponseEntity<?> apercu(@PathVariable long entiteId,@RequestParam MultipartFile file) throws Exception {
-        return traiter(entiteId,file,null,Set.of());
+        return traiter(entiteId,file,null,Set.of(),null);
     }
 
     @PostMapping("/confirmer")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<?> confirmer(@PathVariable long entiteId,@RequestParam MultipartFile file,
-                                       @RequestParam String empreinte, @RequestParam(required=false) Set<String> remplacer) throws Exception {
-        return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer);
+    public ResponseEntity<?> confirmerImport(@PathVariable long entiteId,@RequestParam MultipartFile file,
+            @RequestParam String empreinte,@RequestParam(required=false) Set<String> remplacer,
+            @RequestParam(defaultValue="false") boolean prioriteClasseur,Principal utilisateur) throws Exception {
+        if(prioriteClasseur && utilisateur==null)return ResponseEntity.status(401).build();
+        return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer,
+            prioriteClasseur?utilisateur.getName():null);
     }
 
-    private ResponseEntity<?> traiter(long id,MultipartFile file,String confirmation,Set<String> remplacer) throws Exception {
+    // Compatibilité avec les appels directs de la recette JDBC.
+    @Transactional(rollbackFor = Exception.class)
+    public ResponseEntity<?> confirmer(@PathVariable long entiteId,@RequestParam MultipartFile file,
+                                       @RequestParam String empreinte, @RequestParam(required=false) Set<String> remplacer) throws Exception {
+        return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer,null);
+    }
+
+    private ResponseEntity<?> traiter(long id,MultipartFile file,String confirmation,Set<String> remplacer,String auteurFacteurs) throws Exception {
         if(file.isEmpty() || file.getSize()>10*1024*1024) return ResponseEntity.badRequest().body("Fichier vide ou supérieur à 10 Mio.");
         byte[] source=file.getBytes();
         String hash=empreinte(source);
@@ -110,14 +120,15 @@ public class ImportHistoriqueController {
             ChampsHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),bilan,confirmation!=null);
         var lignes=annees.isEmpty() && !creer ? List.<ImportListesHistoriques.Proposition>of():
                 ImportListesHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),id,bilan,confirmation!=null);
-        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes)));
+        var verifies=FacteursRecalculHistorique.verifies(bilan);
+        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes,verifies)));
         if(confirmation!=null && !hash.equals(confirmation))
             return ResponseEntity.status(409).body("Le fichier ou les données en base ont changé. Relancez l’aperçu.");
         var resumeScopes=json.createObjectNode();
         resumeScopes.set("total",json.valueToTree(bilan.total()));
         resumeScopes.set("secteurs",json.valueToTree(bilan.secteurs()));
         var propositionScopes=ReconciliationScopes.proposer(resumeScopes,bilan.details());
-        var apercu=new Apercu(id,noms.get(0),hash,existe(id,bilan.annee()),creer,champs,lignes,bilan,propositionScopes);
+        var apercu=new Apercu(id,noms.get(0),hash,existe(id,bilan.annee()),creer,champs,lignes,bilan,propositionScopes,verifies);
         if(confirmation==null) return ResponseEntity.ok(apercu);
         if(!bilan.erreurs().isEmpty()) return ResponseEntity.unprocessableEntity().body(apercu);
         if(apercu.existe()) return conflit();
@@ -126,6 +137,13 @@ public class ImportHistoriqueController {
             values(?,?,cast(? as jsonb),?) on conflict do nothing
             """,id,bilan.annee(),json.writeValueAsString(bilan),source);
         if (n == 1) {
+            if(auteurFacteurs!=null && !verifies.isEmpty()) {
+                String date=java.time.Instant.now().toString();
+                var decisions=verifies.stream().map(f -> new FacteursRecalculHistorique.Decision(
+                    f,auteurFacteurs,date,"Facteur du classeur contrôlé et retenu à l’import",true)).toList();
+                db.update("update bilan_historique set facteurs_recalcul=cast(? as jsonb) where entite_id=? and annee=?",
+                    json.writeValueAsString(decisions),id,bilan.annee());
+            }
             List<JournalImportHistorique.Modification> journal;
             List<ImportListesHistoriques.Modification> journalLignes=List.of();
             if (creer) {

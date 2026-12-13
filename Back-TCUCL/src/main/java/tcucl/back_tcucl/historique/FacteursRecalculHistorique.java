@@ -9,7 +9,11 @@ import tcucl.back_tcucl.dto.SyntheseEGESResultatDto.FacteurManquant;
 /** Aucune écriture dans le référentiel global. Contexte synchrone, limité au recalcul d'une archive. */
 public final class FacteursRecalculHistorique implements AutoCloseable {
     public record Facteur(int annee,String categorie,String type,String unite,BigDecimal valeur,String source) {}
-    public record Decision(Facteur facteur,String auteur,String date,String motif) {}
+    public record Decision(Facteur facteur,String auteur,String date,String motif,boolean prioritaire) {
+        public Decision(Facteur facteur,String auteur,String date,String motif) {
+            this(facteur,auteur,date,motif,false);
+        }
+    }
     public record Proposition(String id,FacteurManquant demande,Facteur facteur,String constat) {}
     private static final ThreadLocal<FacteursRecalculHistorique> ACTUEL=new ThreadLocal<>();
     private final FacteursRecalculHistorique precedent;
@@ -29,9 +33,15 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
             (unite==null || egal(f.unite(),unite));
     }
     public static FacteurEmission secours(int annee,String categorie,String type,String unite) {
+        return chercher(annee,categorie,type,unite,false);
+    }
+    public static FacteurEmission prioritaire(int annee,String categorie,String type,String unite) {
+        return chercher(annee,categorie,type,unite,true);
+    }
+    private static FacteurEmission chercher(int annee,String categorie,String type,String unite,boolean prioritaire) {
         var c=ACTUEL.get();
         if(c==null || c.annee!=annee) return null;
-        var candidats=c.decisions.stream().map(Decision::facteur).filter(f->correspond(f,annee,categorie,type,unite)).toList();
+        var candidats=c.decisions.stream().filter(d -> !prioritaire || d.prioritaire()).map(Decision::facteur).filter(f->correspond(f,annee,categorie,type,unite)).toList();
         var f=unique(candidats);
         if(f==null) return null;
         var out=new FacteurEmission();out.setCategorie(categorie);out.setType(type);out.setUnite(f.unite());
@@ -43,6 +53,33 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
         return candidats.stream().allMatch(x->egal(x.unite(),f.unite()) && x.valeur().compareTo(f.valeur())==0)?f:null;
     }
     private static boolean valide(BigDecimal n) {return n!=null && n.signum()>=0 && Float.isFinite(n.floatValue());}
+    /** Seules les lignes d’activité dont le résultat est reproductible sont prioritaires. */
+    static List<Facteur> verifies(LecteurBilan.Bilan bilan) {
+        var candidats=new ArrayList<Facteur>();
+        lireMobiliteInternationale(bilan,candidats);
+        lireMobiliteFrance(bilan,candidats);
+        lireAchats(bilan,candidats);
+        lireNumerique(bilan,candidats);
+        var dechets=cellules(bilan,"DECHETS");
+        var energie=cellules(bilan,"ENERGIE");
+        var autres=new ArrayList<Facteur>();
+        lireDechets(bilan,autres);
+        lireEnergie(bilan,autres);
+        for(var f:autres) {
+            String cellule=f.source().split("!")[1];
+            String ligne=cellule.substring(1);
+            if(f.source().startsWith("DECHETS!")) {
+                String resultat=(cellule.startsWith("D")?"F":"G")+ligne;
+                if(verifierFacteurAchat(dechets,"B"+ligne,cellule,resultat,true)) candidats.add(f);
+            } else if(verifierFacteurAchat(energie,"D10","G10","I10",true)) candidats.add(f);
+        }
+        var groupes=candidats.stream().collect(Collectors.groupingBy(
+            f -> List.of(cle(f.categorie()),cle(f.type()),cle(f.unite())),
+            LinkedHashMap::new,Collectors.toList()));
+        return groupes.values().stream().map(FacteursRecalculHistorique::unique)
+            .filter(Objects::nonNull).filter(f -> f.valeur().signum()>0).toList();
+    }
+
     static List<Proposition> proposer(LecteurBilan.Bilan bilan,Collection<FacteurManquant> manquants) {
         var candidats=new ArrayList<Facteur>();
         for(var f:bilan.facteurs()) if(valide(f.valeur()) && !cle(f.categorie()).isBlank() && !cle(f.unite()).isBlank())
