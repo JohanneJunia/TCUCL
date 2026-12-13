@@ -60,7 +60,7 @@ interface ApercuReconciliation {
     limiteAtteinte: boolean; eligible: boolean; message: string };
   journal: DecisionScope[]; active: DecisionScope | null;
 }
-interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: FacteurArchive[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
+interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: FacteurArchive[]; reprisesSures?: string[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
 @Component({
   selector: 'app-import-historique', standalone: true, imports: [CommonModule, FormsModule],
@@ -367,7 +367,9 @@ export class ImportHistoriqueComponent implements OnInit {
     this.apercu = a;
     this.bilan = a.bilan;
     // Un zéro peut aussi être intentionnel. La sélection est visible et réversible.
-    this.reprisesZero = a.champs.filter(c => c.conflit && c.actuelle === 0 && c.proposee > 0
+    const sures = new Set(a.reprisesSures ?? []);
+    // Groupes entièrement vides dans les formulaires (calculés par le back) + champs simples connus.
+    this.reprisesZero = a.champs.filter(c => c.conflit && sures.has(c.cle) || c.conflit && c.actuelle === 0 && c.proposee > 0
       && (['SALARIES', 'ETUDIANTS', 'CHAUFFAGE', 'ELECTRICITE', 'EAU'].includes(c.cle)
         || /^MOBILITE DOM-TRAV![BC]\d+$/.test(c.cle) && c.unite === 'km'
         || /^ACHATS!D\d+$/.test(c.cle) && c.unite === '€'));

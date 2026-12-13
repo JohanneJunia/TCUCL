@@ -229,4 +229,19 @@ describe('ImportHistoriqueComponent — suppression', () => {
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:false}});
   });
+  it('présélectionne les groupes vides signalés par le back, sans toucher aux saisies existantes', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], avertissements:[], secteurs:{}}, empreinte:'abc',
+      reprisesSures:['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q'],
+      champs:[
+        {cle:'DECHETS:om:Q', unite:'t', actuelle:0, proposee:60, conflit:true},
+        {cle:'DECHETS:om:T', unite:'code métier', actuelle:0, proposee:1, conflit:true},
+        {cle:'ENERGIE:reseau_ville:Q', unite:'MWh PCS', actuelle:0, proposee:3600, conflit:true},
+        {cle:'AUTRE MOB FR!E9', unite:'km', actuelle:4000, proposee:5000, conflit:true}
+      ], lignes:[]
+    });
+    expect([...component.remplacements].sort()).toEqual(['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q']);
+  });
 });

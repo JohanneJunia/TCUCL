@@ -153,6 +153,14 @@ class ClasseurNormalisePostgresTest extends SupportParcoursPostgres {
         Integer etudiants = jdbc.queryForObject("select nb_etudiant from general_onglet where annee_id=?", Integer.class, anneeId);
         assertNotEquals(123, etudiants, "La valeur importée aurait dû être annulée");
         mvc.perform(get(url + "/" + ANNEE + "/source").header(AUTHORIZATION, token)).andExpect(status().isNotFound());
+
+        // Réimport sur l'année existante : un champ vide (0) est proposé d'office, une saisie réelle jamais.
+        jdbc.update("update general_onglet set nb_salarie=0, nb_etudiant=50 where annee_id=?", anneeId);
+        var reimportAnnee = apercu(url, fichier, token);
+        var sures = new java.util.ArrayList<String>();
+        reimportAnnee.path("reprisesSures").forEach(x -> sures.add(x.asText()));
+        assertTrue(sures.contains("SALARIES"), sures.toString());
+        assertFalse(sures.contains("ETUDIANTS"), "50 étudiants saisis : pas de remplacement présélectionné");
     }
 
     @Test

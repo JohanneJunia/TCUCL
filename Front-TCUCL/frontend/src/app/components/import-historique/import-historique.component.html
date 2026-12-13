@@ -77,12 +77,15 @@
         </ng-container>
         <section *ngIf="apercu && !apercu.existe && !b.erreurs.length" class="notice">
           <strong>Reprise des données du classeur</strong>
-          <p *ngIf="reprisesZero.length">Ces champs valent zéro. Décochez ceux dont le zéro est volontaire.</p>
-          <label class="choice" *ngFor="let c of reprisesZero">
-            <input type="checkbox" #reprise [checked]="remplacements.has(c.cle)"
-              (change)="reprise.checked ? remplacements.add(c.cle) : remplacements.delete(c.cle)">
-            {{c.source}} · 0 → {{c.proposee}} {{c.unite}}
-          </label>
+          <details *ngIf="reprisesZero.length" [open]="reprisesZero.length <= 8">
+            <summary>{{reprisesZero.length}} champ(s) vides dans les formulaires seront remplis depuis le classeur.
+              Décochez ceux dont le zéro est volontaire.</summary>
+            <label class="choice" *ngFor="let c of reprisesZero">
+              <input type="checkbox" #reprise [checked]="remplacements.has(c.cle)"
+                (change)="reprise.checked ? remplacements.add(c.cle) : remplacements.delete(c.cle)">
+              {{c.source}} · {{c.actuelle ?? 0}} → {{c.proposee}} {{c.unite}}
+            </label>
+          </details>
           <div class="synthese" *ngIf="synthese as s" role="status">
             <span class="pastille prete"><strong>{{s.pretes}}</strong> prêtes à reprendre</span>
             <span class="pastille verifier"><strong>{{s.aVerifier}}</strong> à vérifier (rapport de lecture)</span>
