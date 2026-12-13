@@ -60,7 +60,7 @@ interface ApercuReconciliation {
     limiteAtteinte: boolean; eligible: boolean; message: string };
   journal: DecisionScope[]; active: DecisionScope | null;
 }
-interface Apercu { anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
+interface Apercu { facteursVerifies?: FacteurArchive[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
 @Component({
   selector: 'app-import-historique', standalone: true, imports: [CommonModule, FormsModule],
@@ -342,6 +342,38 @@ export class ImportHistoriqueComponent implements OnInit {
   }
 
   annees: number[] = [];
+  prioriteClasseur = true;
+  reprisesZero: Champ[] = [];
+
+  private preparerImport(a: Apercu) {
+    this.apercu = a;
+    this.bilan = a.bilan;
+    // Un zéro peut aussi être intentionnel. La sélection est visible et réversible.
+    this.reprisesZero = a.champs.filter(c => c.conflit && c.actuelle === 0 && c.proposee > 0
+      && (['SALARIES', 'ETUDIANTS', 'CHAUFFAGE', 'ELECTRICITE', 'EAU'].includes(c.cle)
+        || /^MOBILITE DOM-TRAV![BC]\d+$/.test(c.cle) && c.unite === 'km'
+        || /^ACHATS!D\d+$/.test(c.cle) && c.unite === '€'));
+    for (const c of this.reprisesZero) this.remplacements.add(c.cle);
+  }
+
+  private comparerApresImport(entite: number, annee: number) {
+    const message = 'Bilan ' + annee + ' enregistré. ';
+    this.message = message + 'Vérification du recalcul en cours…';
+    this.http.get<ComparaisonSynthese>(ApiEndpoints.historiques(entite) + '/' + annee + '/recalcul',
+      {headers: this.headers}).subscribe({
+      next: c => {
+        if (this.entiteId !== entite || this.apercu || this.bilan?.annee !== annee) return;
+        this.message = message + (c.rapport.activationPossible
+          ? 'Recalcul disponible. Le classeur reste actif.'
+          : 'Le classeur reste actif. Consultez « Comparer / recalculer » pour examiner les écarts.');
+      },
+      error: () => {
+        if (this.entiteId === entite && !this.apercu && this.bilan?.annee === annee)
+          this.message = message + 'Comparaison indisponible. Relancez « Comparer / recalculer ».';
+      }
+    });
+  }
+
   remplacements = new Set<string>();
   poste = '';
   message = '';
@@ -363,7 +395,7 @@ export class ImportHistoriqueComponent implements OnInit {
     this.http.get<number[]>(this.url,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
       .subscribe({next: a => this.annees=a, error: e=>this.erreur(e)});
   }
-  reinitialiser() { this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; }
+  reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; }
   choisir(input: HTMLInputElement) { this.reinitialiser(); this.fichier=input.files?.[0]; }
   private erreur(e: HttpErrorResponse) {
     this.message=typeof e.error==='string' ? e.error : 'La demande a échoué (HTTP '+e.status+').';
@@ -373,7 +405,7 @@ export class ImportHistoriqueComponent implements OnInit {
     this.reinitialiser(); this.occupe=true;
     const body=new FormData(); body.append('file',this.fichier);
     this.http.post<Apercu>(this.url+'/apercu',body,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
-      .subscribe({next:a=>{ this.apercu=a; this.bilan=a.bilan; },error:e=>this.erreur(e)});
+      .subscribe({next:a=>{ this.preparerImport(a); },error:e=>this.erreur(e)});
   }
   confirmer(dialogue?: HTMLDialogElement) {
     if(!this.apercu || !this.fichier || this.apercu.existe || this.apercu.bilan.erreurs.length) return;
@@ -382,11 +414,13 @@ export class ImportHistoriqueComponent implements OnInit {
     const ouvrir = !!this.apercu.propositionScopes?.eligible || (ecart != null && Math.abs(ecart) > 0.01);
     let nouvelAn: number | undefined;
     const body=new FormData(); body.append('file',this.fichier); body.append('empreinte',this.apercu.empreinte);
+    if (this.prioriteClasseur && this.apercu.facteursVerifies?.length)
+      body.append('prioriteClasseur','true');
     for (const cle of this.remplacements) body.append("remplacer",cle);
     this.occupe=true;
     this.http.post<{annee:number}>(this.url+'/confirmer',body,{headers:this.headers})
       .pipe(finalize(()=>{ this.occupe=false; if (ouvrir && nouvelAn != null && dialogue && this.entiteId === entiteImport) this.ouvrirReconciliation(nouvelAn,dialogue); })).subscribe({
-        next:r=>{ nouvelAn=r.annee; this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.message='Bilan historique enregistré.'; this.bilanModifie.emit(); },
+        next:r=>{ nouvelAn=r.annee; this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.comparerApresImport(entiteImport,r.annee); this.bilanModifie.emit(); },
         error:e=>{ if(e.status===409) this.apercu=undefined; this.erreur(e); }
       });
   }

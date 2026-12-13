@@ -168,4 +168,45 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.diagnosticsComplement.length).toBe(2);
     expect(component.valeurComparaison(false)).toBe('Non');
   });
+  it('propose les effectifs à zéro et respecte les choix avant la comparaison', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], secteurs:{}}, empreinte:'abc', facteursVerifies:[{}],
+      champs:[
+        {cle:'SALARIES', actuelle:0, proposee:900, conflit:true},
+        {cle:'ETUDIANTS', actuelle:350, proposee:11000, conflit:true}
+      ]
+    });
+    expect([...component.remplacements]).toEqual(['SALARIES']);
+    component.remplacements.clear();
+    component.prioriteClasseur=false;
+    component.confirmer();
+    const req=http.expectOne(url+'/confirmer');
+    expect(req.request.body.has('remplacer')).toBeFalse();
+    expect(req.request.body.has('prioriteClasseur')).toBeFalse();
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:true}});
+    expect(component.message).toContain('enregistré');
+  });
+  it('envoie une seule confirmation pour les quantités simples et les facteurs contrôlés', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:[], secteurs:{}}, empreinte:'abc', facteursVerifies:[{}],
+      champs:[
+        {cle:'MOBILITE DOM-TRAV!C9', unite:'km', actuelle:0, proposee:200, conflit:true},
+        {cle:'ACHATS!D13', unite:'€', actuelle:0, proposee:300, conflit:true},
+        {cle:'ACHATS!D14', unite:'€', actuelle:150, proposee:300, conflit:true},
+        {cle:'ACHATS!B5', unite:'ramettes', actuelle:0, proposee:300, conflit:true}
+      ]
+    });
+    component.confirmer();
+    const req=http.expectOne(url+'/confirmer');
+    expect(req.request.body.getAll('remplacer')).toEqual(['MOBILITE DOM-TRAV!C9','ACHATS!D13']);
+    expect(req.request.body.get('prioriteClasseur')).toBe('true');
+    req.flush({annee:2024});
+    http.expectOne(url+'/2024/recalcul').flush({}, {status:500,statusText:'Erreur'});
+    expect(component.message).toContain('enregistré');
+  });
 });

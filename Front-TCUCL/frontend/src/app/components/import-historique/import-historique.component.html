@@ -75,6 +75,26 @@
             </table>
           </div>
         </ng-container>
+        <section *ngIf="apercu && !apercu.existe && !b.erreurs.length" class="notice">
+          <strong>Reprise des données du classeur</strong>
+          <p *ngIf="reprisesZero.length">Ces champs valent zéro. Décochez ceux dont le zéro est volontaire.</p>
+          <label class="choice" *ngFor="let c of reprisesZero">
+            <input type="checkbox" #reprise [checked]="remplacements.has(c.cle)"
+              (change)="reprise.checked ? remplacements.add(c.cle) : remplacements.delete(c.cle)">
+            {{c.source}} · 0 → {{c.proposee}} {{c.unite}}
+          </label>
+          <ng-container *ngIf="apercu.facteursVerifies?.length">
+            <label class="choice"><input type="checkbox" [(ngModel)]="prioriteClasseur">
+              Utiliser en priorité les {{apercu.facteursVerifies?.length}} facteurs contrôlés du classeur pour ce bilan uniquement.
+            </label>
+            <details><summary>Voir les facteurs et les cellules sources</summary>
+              <ul><li *ngFor="let f of apercu.facteursVerifies">{{f.categorie}} · {{f.type}} ·
+                {{f.valeur}} {{f.unite === 'produit' || f.unite === 'evite' ? 'kgCO₂e/t (' + f.unite + ')' : f.unite}} — {{f.source}}</li></ul>
+            </details>
+          </ng-container>
+          <p>{{remplacements.size}} remplacement(s) sélectionné(s). Vérifiez les autres conflits dans le rapport de lecture.
+            Après confirmation, la plateforme compare les résultats et conserve le classeur comme source active.</p>
+        </section>
         <div class="confirm-row" *ngIf="apercu">
           <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0"
             (click)="confirmer(dialogueScopes)">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>
@@ -94,7 +114,7 @@
             <p class="notice error" *ngFor="let erreur of b.erreurs" role="alert">{{erreur}}</p>
             <section *ngIf="apercu?.champs?.length">
               <h3>Valeurs des formulaires</h3>
-              <p>Les champs vides seront renseignés. Cochez les valeurs à remplacer. Les données liées (quantité, unité, traitement, méthode ou durée) sont transférées ensemble : acceptez tous les conflits d’un même groupe pour le remplacer. Les groupes sont conservés si un conflit n’est pas accepté. Les autres données du classeur restent consultables dans l’historique.</p>
+              <p>Les champs vides seront renseignés. Vérifiez les remplacements présélectionnés et cochez les autres valeurs à reprendre. Les données liées (quantité, unité, traitement, méthode ou durée) sont transférées ensemble : acceptez tous les conflits d’un même groupe pour le remplacer. Les groupes sont conservés si un conflit n’est pas accepté. Les autres données du classeur restent consultables dans l’historique.</p>
               <div class="table-wrap">
                 <table class="comparison">
                   <thead><tr><th>Champ / cellule</th><th>En base</th><th>Classeur</th><th>Décision</th></tr></thead>
