@@ -173,6 +173,11 @@ final class ImportPatrimoine {
             Object nom=v.get("A"+r),travaux=v.get("B"+r),dc=v.get("C"+r),surface=v.get("G"+r),duree=v.get("H"+r);
             var t=enumNom(EnumBatiment_TypeTravaux.values(),travaux);var type=enumNom(EnumBatiment_TypeBatiment.values(),v.get("F"+r));
             String source="BATIMENTS!A"+r,d=date(dc,b.annee());
+            if((nom==null||nom instanceof String vide&&vide.isBlank())&&t!=null&&d!=null){
+                // Le classeur compte l'entretien sans le rattacher à un nom : identité lisible et stable dérivée de la ligne.
+                nom="Entretien sans nom · "+travaux.toString().strip()+" · "+d+" (BATIMENTS!A"+r+")";
+                b.avertissements().add(source+" : entretien sans nom dans le classeur ; identifié comme « "+nom+" » (modifiable).");
+            }
             if(!format||!nom(nom)||t==null||type==null||type==EnumBatiment_TypeBatiment.NA||d==null||!positive(surface)||!entier(duree)||i(duree)==0
                ||!Boolean.FALSE.equals(ouiNon(v.get("D"+r)))||!zero(v.get("E"+r))){
                 warn(b,source,"entretien sans identité, quantités valides, ou ACV non prise en charge");continue;

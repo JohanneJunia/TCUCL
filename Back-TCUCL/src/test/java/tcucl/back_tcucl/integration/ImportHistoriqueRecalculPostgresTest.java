@@ -120,11 +120,15 @@ class ImportHistoriqueRecalculPostgresTest extends SupportParcoursPostgres {
         long num=jdbc.queryForObject("select id from numerique_onglet where annee_id=?",Long.class,an);
         long bat=jdbc.queryForObject("select id from batiment_onglet where annee_id=?",Long.class,an);
         assertEquals(8,jdbc.queryForObject("select count(*) from equipement_numerique where equipement_numerique_id=?",Integer.class,num));
-        // Reconstitue l'import ancien à 6 lignes, et un entretien métier existant en conflit.
+        // Reconstitue l'import ancien à 6 lignes sans les entretiens sans nom, et un entretien métier existant en conflit.
         jdbc.update("delete from equipement_numerique where equipement_numerique_id=? and valeur_enum_equipement in (11,19)",num);
+        assertEquals(2,jdbc.queryForObject("select count(*) from batiment_onglet_associe_entretien where batiment_onglet_id=?",Integer.class,bat));
+        var entretiensAuto=jdbc.queryForList("select entretien_id from batiment_onglet_associe_entretien where batiment_onglet_id=?",Long.class,bat);
+        jdbc.update("delete from batiment_onglet_associe_entretien where batiment_onglet_id=?",bat);
+        for(long e:entretiensAuto)jdbc.update("delete from entretien_courant where id=?",e);
         jdbc.update("""
             update bilan_historique set journal_lignes=(select coalesce(jsonb_agg(e),'[]'::jsonb)
-            from jsonb_array_elements(journal_lignes) e where e->>'source' not in ('NUMERIQUE!B20','NUMERIQUE!B28'))
+            from jsonb_array_elements(journal_lignes) e where e->>'source' not in ('NUMERIQUE!B20','NUMERIQUE!B28','BATIMENTS!A25','BATIMENTS!A26'))
             where entite_id=? and annee=2025
             """,id);
         int travaux=tcucl.back_tcucl.entity.onglet.batiment.enums.EnumBatiment_TypeTravaux.CHAUFFAGE_VENTILATION_CLIMATISATION.getCode();

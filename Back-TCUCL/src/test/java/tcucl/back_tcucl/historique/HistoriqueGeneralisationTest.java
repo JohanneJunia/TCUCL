@@ -119,4 +119,19 @@ class HistoriqueGeneralisationTest {
         var doublons=ImportListesHistoriques.comparer(null,0,0,b2,false).stream().filter(x->x.poste().equals("BATIMENTS")).toList();
         assertEquals(2,doublons.stream().filter(ImportListesHistoriques.Proposition::listeOccupee).count(),doublons.toString());
     }
+    @Test void entretienSansNomReprisSousUneIdentiteDeriveeDeSaLigne(){
+        var v=new HashMap<String,Object>(Map.of("A24","Nom / adresse","B24","Type de travaux","C24","Date travaux","D24","ACV rénovation réalisée ?",
+            "F24","Type de bâtiment","G24","Surface concernée","H24","Durée d'amortissement"));
+        for(int r:List.of(25,26)){
+            v.put("B"+r,"Chauffage, ventilation, climatisation");v.put("C"+r,"2024-09-01T00:00");v.put("D"+r,"Non");
+            v.put("F"+r,"Enseignement");v.put("G"+r,n("9343"));v.put("H"+r,n("5"));
+        }
+        v.put("A26","IC2");
+        var b=bilan("BATIMENTS",v);
+        var p=ImportPatrimoine.lire(b.postes().get(0),v,b).stream().filter(x->x.poste().equals("ENTRETIENS")).toList();
+        assertEquals(2,p.size(),b.avertissements().toString());
+        assertEquals("Entretien sans nom · Chauffage, ventilation, climatisation · 2024-09-01 (BATIMENTS!A25)",p.get(0).valeurs().get(0));
+        assertEquals("IC2",p.get(1).valeurs().get(0));
+        assertTrue(b.avertissements().stream().anyMatch(a->a.startsWith("BATIMENTS!A25 : entretien sans nom")));
+    }
 }

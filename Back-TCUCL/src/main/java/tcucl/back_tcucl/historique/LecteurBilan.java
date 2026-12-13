@@ -176,6 +176,10 @@ public class LecteurBilan {
                                 Object v=valeur(r.getCell(2));
                                 if(v!=null && accueil.putIfAbsent(k,v)!=null)
                                     erreurs.add("ACCUEIL — libellé répété : "+k);
+                                if(v instanceof BigDecimal n && n.signum()!=0 && r.getCell(2).getCellType()!=CellType.FORMULA
+                                        && SECTEURS.stream().anyMatch(x -> cle(x).equals(k)))
+                                    alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : « "+titre.getStringCellValue().strip()+" » saisi directement ("
+                                        +n.toPlainString()+" tCO₂e), sans lien avec l'onglet d'activité : ce montant ne peut pas être recalculé.");
                             } catch(IllegalArgumentException ex) { alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : "+ex.getMessage()); }
                         }
                     }

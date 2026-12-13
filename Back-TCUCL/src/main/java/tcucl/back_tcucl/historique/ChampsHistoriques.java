@@ -6,6 +6,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 final class ChampsHistoriques {
     record Champ(String cle, String source, String unite, BigDecimal actuelle, BigDecimal proposee) {
+        // Le pilote PostgreSQL peut rendre 0 ou 0.0 pour la même valeur (texte ou binaire après préparation
+        // côté serveur) : l'échelle ne doit pas changer l'empreinte de confirmation.
+        Champ {
+            actuelle = actuelle == null ? null : actuelle.stripTrailingZeros();
+            proposee = proposee == null ? null : proposee.stripTrailingZeros();
+        }
         public boolean isConflit() {
             return actuelle != null && actuelle.compareTo(proposee) != 0;
         }
