@@ -127,6 +127,19 @@ final class ImportPatrimoine {
     private static void batiments(Map<String,Object> v,LecteurBilan.Bilan b,List<ImportListesHistoriques.Proposition> out){
         boolean format=headers(v,"A7","Nom /adresse","B7","Date construction","C7","Date dernière grosse rénovation","E7","ACV bâtiment réalisée ?",
             "F7","Emissions de GES réelles (TCO2e)","G7","Type de bâtiment","H7","Surface en m²","J7","Type de structure");
+        // Un même nom peut désigner plusieurs bâtiments distincts dans le classeur (ex. « Bâtiment A »
+        // construit en 1992 et en 2017). On les distingue par leurs propres caractéristiques, de façon
+        // stable d'une année à l'autre, au lieu de bloquer l'import. Le nom reste modifiable ensuite.
+        var repetitions=new HashMap<String,Integer>();
+        var distincts=new HashMap<Integer,String>();
+        for(int r=8;r<=17;r++)if(v.get("A"+r) instanceof String n&&!n.isBlank()&&present(v,r,"ABCEFGHJ")){
+            repetitions.merge(LecteurBilan.cle(n),1,Integer::sum);
+            String c=date(v.get("B"+r),b.annee());
+            if(c!=null&&positive(v.get("H"+r)))
+                distincts.put(r,n.strip()+" (construit en "+c.substring(0,4)+", "+((BigDecimal)v.get("H"+r)).stripTrailingZeros().toPlainString()+" m²)");
+        }
+        var occurrences=new HashMap<String,Integer>();
+        distincts.values().forEach(d->occurrences.merge(LecteurBilan.cle(d),1,Integer::sum));
         for(int r=8;r<=17;r++){
             if(!present(v,r,"ABCEFGHJ"))continue;
             Object nom=v.get("A"+r),dc=v.get("B"+r),dr=v.get("C"+r),e=v.get("F"+r),surface=v.get("H"+r);
@@ -140,6 +153,14 @@ final class ImportPatrimoine {
                 warn(b,source,"identité, date, surface ou données ACV/structure incomplètes");continue;
             }
             dateApprox(b,"BATIMENTS!B"+r,dc);dateApprox(b,"BATIMENTS!C"+r,dr);
+            if(repetitions.getOrDefault(LecteurBilan.cle((String)nom),0)>1){
+                String distinct=distincts.get(r);
+                // Deux lignes de mêmes nom, année et surface restent indiscernables : elles gardent leur nom et restent bloquées.
+                if(distinct!=null&&distinct.length()<=255&&occurrences.get(LecteurBilan.cle(distinct))==1){
+                    b.avertissements().add(source+" : nom « "+nom+" » répété dans le classeur ; bâtiment identifié comme « "+distinct+" » (modifiable).");
+                    nom=distinct;
+                }
+            }
             add(out,"BATIMENTS",source,nom+" · "+FormatHistorique.nombre(surface)+" m²",nom,construction,renovation,acv,acv?f(e):0f,acv?null:type.getCode(),f(surface),acv?null:structure.getCode());
         }
     }
@@ -173,6 +194,15 @@ final class ImportPatrimoine {
             if(!format||type==null||!entier(q)||i(q)==0||!entier(d)||i(d)==0||
                 (connu==null&&v.get("E"+r)!=null)|| (p!=null&&!num(p))||(Boolean.TRUE.equals(connu)?!num(e):!zero(e))){
                 warn(b,"BATIMENTS!B"+r,"mobilier : quantité, unité ou émissions non transférables");continue;
+            }
+            Object annuel=v.get("G"+r);
+            boolean compte=annuel instanceof BigDecimal g&&g.signum()>0&&(Boolean.TRUE.equals(connu)||facteurMobilierVerifie(v,r));
+            if(date==null&&v.get("DATE"+r)==null&&compte){
+                // Le modèle normalisé n'a pas de colonne « date d'achat » : un bien dont le classeur compte
+                // l'amortissement dans le bilan est, par construction, en cours d'amortissement cette année-là.
+                date=b.annee()+"-01-01";
+                b.avertissements().add("BATIMENTS!B"+r+" : date d'achat absente du modèle ; date conventionnelle "+date
+                    +" (bien amorti dans le résultat du classeur, à corriger si connue).");
             }
             if(date==null){warn(b,"BATIMENTS!B"+r,"date d'achat absente ou invalide ; fournir une date vérifiée");continue;}
             if(LocalDate.parse(date).getYear()<=b.annee()-i(d)){warn(b,"BATIMENTS!B"+r,"date incompatible avec un bien en cours d'amortissement");continue;}
