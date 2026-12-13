@@ -41,7 +41,8 @@ public class ImportHistoriqueController {
         this.saisie=saisie;
     }
 
-    public record Apercu(long entiteId,String etablissement,String empreinte,boolean existe,boolean anneeACreer,List<ChampsHistoriques.Champ> champs,List<ImportListesHistoriques.Proposition> lignes,LecteurBilan.Bilan bilan,ReconciliationScopes.Proposition propositionScopes, List<FacteursRecalculHistorique.Facteur> facteursVerifies) {}
+    public record Apercu(long entiteId,String etablissement,String empreinte,boolean existe,boolean anneeACreer,List<ChampsHistoriques.Champ> champs,List<ImportListesHistoriques.Proposition> lignes,LecteurBilan.Bilan bilan,ReconciliationScopes.Proposition propositionScopes, List<FacteursRecalculHistorique.Facteur> facteursVerifies,
+            List<FacteursRecalculHistorique.Facteur> facteursClasseur) {}
 
     private boolean existe(long entiteId,int annee) {
         return Boolean.TRUE.equals(db.queryForObject("""
@@ -69,13 +70,17 @@ public class ImportHistoriqueController {
             bilan.avertissements().add("Aucun référentiel de facteurs enregistré pour "+bilan.annee()+".");
             return;
         }
+        var introuvables=new ArrayList<String>();
         for(var f:bilan.facteurs()) {
             Double ref=valeurs.get(CleFacteur.de(f.categorie(),f.type(),f.unite()));
             String position="FACTEURS EMISSION!"+f.adresse()+" ("+f.type()+", "+f.unite()+")";
-            if(ref==null) bilan.avertissements().add(position+" : correspondance annuelle introuvable.");
+            if(ref==null) introuvables.add(position);
             else if(Math.abs(ref-f.valeur().doubleValue())>Math.max(1e-8,Math.abs(ref)*1e-6))
                 bilan.avertissements().add(position+" : classeur "+f.valeur()+", référentiel "+ref+".");
         }
+        if(!introuvables.isEmpty())
+            bilan.avertissements().add(introuvables.size()+" facteur(s) du classeur sans correspondance annuelle exacte (ex. "
+                +String.join(" ; ",introuvables.subList(0,Math.min(3,introuvables.size())))+").");
     }
 
     @PostMapping("/apercu")
@@ -121,14 +126,18 @@ public class ImportHistoriqueController {
         var lignes=annees.isEmpty() && !creer ? List.<ImportListesHistoriques.Proposition>of():
                 ImportListesHistoriques.comparer(db,annees.isEmpty()?0:annees.get(0),id,bilan,confirmation!=null);
         var verifies=FacteursRecalculHistorique.verifies(bilan);
-        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes,verifies)));
+        // Facteurs du classeur sans doublon contradictoire : utilisés pour ce bilan
+        // uniquement quand le référentiel annuel n'a pas le facteur (jamais écrits dans le référentiel).
+        var classeur=FacteursRecalculHistorique.sansAmbiguite(bilan).stream()
+            .filter(f -> verifies.stream().noneMatch(v -> FacteursRecalculHistorique.memeCle(v,f))).toList();
+        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes,verifies,classeur)));
         if(confirmation!=null && !hash.equals(confirmation))
             return ResponseEntity.status(409).body("Le fichier ou les données en base ont changé. Relancez l’aperçu.");
         var resumeScopes=json.createObjectNode();
         resumeScopes.set("total",json.valueToTree(bilan.total()));
         resumeScopes.set("secteurs",json.valueToTree(bilan.secteurs()));
         var propositionScopes=ReconciliationScopes.proposer(resumeScopes,bilan.details());
-        var apercu=new Apercu(id,noms.get(0),hash,existe(id,bilan.annee()),creer,champs,lignes,bilan,propositionScopes,verifies);
+        var apercu=new Apercu(id,noms.get(0),hash,existe(id,bilan.annee()),creer,champs,lignes,bilan,propositionScopes,verifies,classeur);
         if(confirmation==null) return ResponseEntity.ok(apercu);
         if(!bilan.erreurs().isEmpty()) return ResponseEntity.unprocessableEntity().body(apercu);
         if(apercu.existe()) return conflit();
@@ -137,10 +146,13 @@ public class ImportHistoriqueController {
             values(?,?,cast(? as jsonb),?) on conflict do nothing
             """,id,bilan.annee(),json.writeValueAsString(bilan),source);
         if (n == 1) {
-            if(auteurFacteurs!=null && !verifies.isEmpty()) {
+            if(auteurFacteurs!=null && (!verifies.isEmpty() || !classeur.isEmpty())) {
                 String date=java.time.Instant.now().toString();
-                var decisions=verifies.stream().map(f -> new FacteursRecalculHistorique.Decision(
-                    f,auteurFacteurs,date,"Facteur du classeur contrôlé et retenu à l’import",true)).toList();
+                var decisions=new ArrayList<FacteursRecalculHistorique.Decision>();
+                verifies.forEach(f -> decisions.add(new FacteursRecalculHistorique.Decision(
+                    f,auteurFacteurs,date,"Facteur du classeur contrôlé et retenu à l’import",true)));
+                classeur.forEach(f -> decisions.add(new FacteursRecalculHistorique.Decision(
+                    f,auteurFacteurs,date,"Facteur lu dans le classeur ("+f.source()+") : utilisé si le référentiel annuel n’a pas ce facteur",false)));
                 db.update("update bilan_historique set facteurs_recalcul=cast(? as jsonb) where entite_id=? and annee=?",
                     json.writeValueAsString(decisions),id,bilan.annee());
             }

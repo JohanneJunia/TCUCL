@@ -154,4 +154,47 @@ class ClasseurNormalisePostgresTest extends SupportParcoursPostgres {
         assertNotEquals(123, etudiants, "La valeur importée aurait dû être annulée");
         mvc.perform(get(url + "/" + ANNEE + "/source").header(AUTHORIZATION, token)).andExpect(status().isNotFound());
     }
+
+    @Test
+    @Transactional
+    void lesFacteursNonAmbigusDuClasseurSontAdoptesPourCeBilanSeulement() throws Exception {
+        byte[] bytes;
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(classeur()));
+             var sortie = new java.io.ByteArrayOutputStream()) {
+            var f = wb.getSheet("FACTEURS EMISSION");
+            String[][] lignes = {{"EMISSIONS FUGITIVES"}, {"R32", "100", "kgCO2e/kg de fuite fluide"},
+                {"R407a", "300"}, {"R407a", "400"}, {"MOBILITE DOMICILE - TRAVAIL"}, {"Bus", "0.1", "kgCO2e/passager.km"}};
+            for (int i = 0; i < lignes.length; i++) {
+                var r = f.createRow(10 + i);
+                r.createCell(0).setCellValue(lignes[i][0]);
+                if (lignes[i].length > 1) r.createCell(1).setCellValue(Double.parseDouble(lignes[i][1]));
+                if (lignes[i].length > 2) r.createCell(2).setCellValue(lignes[i][2]);
+            }
+            f.addMergedRegion(org.apache.poi.ss.util.CellRangeAddress.valueOf("C12:C14"));
+            wb.write(sortie);
+            bytes = sortie.toByteArray();
+        }
+        var entite = entites.saveAndFlush(nouvelleEntite(2093));
+        long id = entite.getId();
+        String token = "Bearer " + jwt.generateToken(nouveauCompte(entite, true, false).getEmail());
+        String url = "/api/historiques/" + id;
+        var fichier = new MockMultipartFile("file", "classeur.xlsx", "application/octet-stream", bytes);
+        int referentiel = jdbc.queryForObject("select count(*) from facteurs_emission", Integer.class);
+
+        var a = apercu(url, fichier, token);
+        var adoptes = new java.util.ArrayList<String>();
+        a.path("facteursClasseur").forEach(x -> adoptes.add(x.path("type").asText() + "=" + x.path("valeur").asDouble()));
+        assertTrue(adoptes.contains("R32=100.0"), adoptes.toString());
+        assertTrue(adoptes.stream().noneMatch(x -> x.startsWith("R407a")), "doublon contradictoire : arbitrage manuel");
+        assertTrue(adoptes.stream().anyMatch(x -> x.startsWith("Bus=")), adoptes.toString());
+
+        mvc.perform(multipart(url + "/confirmer").file(fichier).param("empreinte", a.path("empreinte").asText())
+                .param("prioriteClasseur", "true").header(AUTHORIZATION, token)).andExpect(status().isCreated());
+        var decisions = json.readTree(jdbc.queryForObject(
+                "select facteurs_recalcul::text from bilan_historique where entite_id=? and annee=?", String.class, id, ANNEE));
+        assertEquals(adoptes.size(), decisions.size());
+        decisions.forEach(d -> assertFalse(d.path("prioritaire").asBoolean(), "un facteur lu ne remplace jamais le référentiel annuel"));
+        assertEquals(referentiel, jdbc.queryForObject("select count(*) from facteurs_emission", Integer.class),
+                "le référentiel partagé n'est pas modifié");
+    }
 }
