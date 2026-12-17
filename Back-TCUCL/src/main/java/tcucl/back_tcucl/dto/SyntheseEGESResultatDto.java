@@ -64,6 +64,40 @@ public class SyntheseEGESResultatDto {
     public void ajouterLimiteBilan(String limite) { limitesBilan.add(limite); }
     public boolean isBilanReconcilie() { return "RECONCILIE".equals(getSourceBilan()); }
 
+    /** Ventilation par scope d'un bilan réconcilié par secteur, ajustée aux secteurs recalculés (indicative). */
+    private SyntheseEGESResultatDto scopesAjustes;
+    public SyntheseEGESResultatDto getScopesAjustes() { return scopesAjustes; }
+    public void setScopesAjustes(SyntheseEGESResultatDto scopes) { scopesAjustes = scopes; }
+
+    /** Contribution de chaque secteur (identifiant) à chaque poste de scope (nom du champ), calculée avec les scopes. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.util.Map<String, java.util.Map<String, Float>> ventilationParSecteur = new java.util.LinkedHashMap<>();
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public java.util.Map<String, java.util.Map<String, Float>> getVentilationParSecteur() { return ventilationParSecteur; }
+    public void ventiler(String secteur, String champ, Float valeur) {
+        if (valeur == null || !Float.isFinite(valeur) || valeur == 0f) return;
+        ventilationParSecteur.computeIfAbsent(secteur, k -> new java.util.LinkedHashMap<>()).merge(champ, valeur, Float::sum);
+    }
+
+    /** Copie des seuls champs de scope (postes, total, émissions évitées). */
+    public SyntheseEGESResultatDto copieScopes() {
+        var c = new SyntheseEGESResultatDto();
+        c.setBilanHistorique(isBilanHistorique());
+        c.emissionDirecteCombustion = emissionDirecteCombustion; c.emissionDirecteMoteurThermique = emissionDirecteMoteurThermique;
+        c.emissionDirecteHorsEnergie = emissionDirecteHorsEnergie; c.emissionDirecteFugitives = emissionDirecteFugitives;
+        c.emissionBiomasse = emissionBiomasse; c.emissionIndirecteConsoElec = emissionIndirecteConsoElec;
+        c.emissionIndirecteConsoVapeurChaleurFroid = emissionIndirecteConsoVapeurChaleurFroid;
+        c.emissionNonIncluseDansDirectOuIndirecte = emissionNonIncluseDansDirectOuIndirecte;
+        c.achatProduitOuService = achatProduitOuService; c.immobilisationBien = immobilisationBien; c.dechet = dechet;
+        c.transportMarchandiseAmont = transportMarchandiseAmont; c.deplacementProfessionnel = deplacementProfessionnel;
+        c.leasingAmont = leasingAmont; c.investissement = investissement; c.transportVisiteursClients = transportVisiteursClients;
+        c.transportMarchandiseAval = transportMarchandiseAval; c.utilisationProduitVendu = utilisationProduitVendu;
+        c.finVieProduitVendu = finVieProduitVendu; c.franchiseAval = franchiseAval; c.leasingAval = leasingAval;
+        c.deplacementDomicileTravail = deplacementDomicileTravail; c.autreEmissionIndirecte = autreEmissionIndirecte;
+        c.bilanCarboneTotalScope = bilanCarboneTotalScope; c.emissionEvitee = emissionEvitee;
+        return c;
+    }
+
     private Float emissionFugitivesGlobal;
     private Float emissionFugitivesParUsager;
 

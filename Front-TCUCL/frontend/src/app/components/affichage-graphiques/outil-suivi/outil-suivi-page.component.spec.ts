@@ -184,6 +184,27 @@ describe('OutilSuiviPageComponent — cloisonnement des établissements (ticket 
       expect(fixture.nativeElement.textContent).toContain('SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)');
     });
 
+    it('affiche les scopes ajustés aux secteurs recalculés à la place de la référence du classeur', () => {
+      synthese.getSynthese.and.returnValue(of({
+        ...reponseSynthese,
+        sourceBilan: 'RECONCILIE',
+        bilanHistorique: true,
+        bilanCarboneTotalGlobal: 1017,
+        referenceHistorique: { ...reponseSynthese, bilanHistorique: true, bilanCarboneTotalScope: 1000, immobilisationBien: 400 },
+        scopesAjustes: { ...reponseSynthese, bilanHistorique: true, bilanCarboneTotalScope: 1017, immobilisationBien: 410 }
+      }));
+      component.activeTab = 'synthese';
+      component.fetchSynthese();
+      fixture.detectChanges();
+      expect(component.scopesSecteurs).toBeTrue();
+      expect(component.scopesAjustes).toBeFalse();
+      expect(component.scopesTotal).toBe(1017);
+      expect(component.ecartScopesReference).toBeCloseTo(0, 3);
+      expect(component.scopes.find(s => s.label === 'Immobilisations de biens')?.value).toBe(410);
+      expect(fixture.nativeElement.textContent).toContain('SCOPES AJUSTÉS AUX SECTEURS RECALCULÉS (INDICATIFS)');
+      expect(fixture.nativeElement.textContent).toContain('Total des scopes ajustés (indicatif)');
+    });
+
     it('sélectionne uniquement les années comparables au chargement', () => {
       suivi.loadAll.and.returnValue(of({
         real:{years:[2019,2025,2030],objectif:[null,null,null],realise:[null,750.83,null],

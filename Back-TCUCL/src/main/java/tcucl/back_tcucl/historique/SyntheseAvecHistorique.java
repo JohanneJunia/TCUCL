@@ -46,7 +46,13 @@ public class SyntheseAvecHistorique implements SyntheseEGESService {
             try{
                 var ref=projeterArchive(json,archive.historique(),archive.classeur(),archive.journal());
                 mixte.setReferenceHistorique(ref);
-                ReconciliationBilan.completerProjection(decision,mixte,ref);
+                // Ventilation par scope des secteurs recalculés : celle du recalcul actuel des formulaires.
+                java.util.Map<String,java.util.Map<String,Float>> ventilation=null;
+                if(decision.secteurs().stream().anyMatch(ReconciliationBilan.Valeur::recalcule)) {
+                    try { ventilation=recalculer(saisie,json,entiteId,annee,archive.facteurs()).getVentilationParSecteur(); }
+                    catch(RuntimeException e) { ventilation=null; }
+                }
+                ReconciliationBilan.completerProjection(decision,mixte,ref,ventilation);
             }catch(RuntimeException|com.fasterxml.jackson.core.JsonProcessingException e){
                 mixte.ajouterLimiteBilan("Référence par scope du classeur indisponible.");
             }
