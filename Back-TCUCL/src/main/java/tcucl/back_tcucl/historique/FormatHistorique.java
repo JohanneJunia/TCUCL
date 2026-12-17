@@ -54,6 +54,21 @@ final class FormatHistorique {
         final String cle=n;
         var candidats=Arrays.stream(EnumMobInternationale_Pays.values())
             .filter(e->normal(e.getLibelle()).equals(cle)).toList();
+        if(candidats.isEmpty())   // « Fidji » pour « Fidji (iles) », « Maurice » pour « Maurice (ile) »
+            candidats=Arrays.stream(EnumMobInternationale_Pays.values())
+                .filter(e->normal(e.getLibelle().replaceAll("\\(.*?\\)","")).equals(cle)).toList();
+        return candidats.size()==1?candidats.get(0):null;
+    }
+    /**
+     * Pays reconnu par son nom, ou à défaut par la distance de référence du classeur : la liste des destinations
+     * de la plateforme reprend celle du classeur, avec parfois un autre libellé (« Congo » / « République
+     * démocratique du Congo »). La distance n'est retenue que si elle désigne une seule destination.
+     */
+    static EnumMobInternationale_Pays pays(Object v,Object distance){
+        var p=pays(v);
+        if(p!=null||!(v instanceof String)||!(distance instanceof java.math.BigDecimal d)||d.signum()<=0)return p;
+        var candidats=Arrays.stream(EnumMobInternationale_Pays.values())
+            .filter(e->e.getDistanceMoyenneVolOiseau()!=null&&d.compareTo(java.math.BigDecimal.valueOf(e.getDistanceMoyenneVolOiseau()))==0).toList();
         return candidats.size()==1?candidats.get(0):null;
     }
 }

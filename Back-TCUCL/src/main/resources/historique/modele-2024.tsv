@@ -1,0 +1,739 @@
+# Variante 2024 du modèle : libellés à leur place dans les classeurs 2024 (onglets repris tels quels).
+ENERGIE	A2	ACCUEIL
+ENERGIE	B2	POSTE ENERGIE ET EAU
+ENERGIE	A4	Aide à la saisie =>
+ENERGIE	C6	En Tonnes
+ENERGIE	D6	En MWh PCS
+ENERGIE	E6	En m3
+ENERGIE	F6	MWh
+ENERGIE	G6	Facteur d'émission (kgCO2e/UF)
+ENERGIE	H6	Amont
+ENERGIE	I6	Emissions GES (TCO2e)
+ENERGIE	J6	Emissions amont
+ENERGIE	K6	Incertitude
+ENERGIE	L6	Incertitude
+ENERGIE	A7	Consommation de Gaz
+ENERGIE	O7	Lille
+ENERGIE	A8	Consommation de Fioul
+ENERGIE	O8	Lomme
+ENERGIE	A9	Consommation de Bois
+ENERGIE	O9	Lambersart
+ENERGIE	A10	Consommation de Réseau de chaleur urbain
+ENERGIE	O10	Roubaix
+ENERGIE	A11	Consommation Electricité pour le chauffage
+ENERGIE	A12	Consommation Electricité spécifique
+ENERGIE	A13	Consommation d'eau
+ENERGIE	A15	Total - poste fluides
+ENERGIE	D15	Tonnes CO2e
+ENERGIE	D16	incertitude
+ENERGIE	A19	Consommation d'énergie finale
+ENERGIE	C19	MWh
+ENERGIE	A20	dont chauffage
+ENERGIE	C20	MWh
+ENERGIE	A21	dont électricité spécifique
+ENERGIE	C21	MWh
+ENERGIE	A22	Surface totale bâtiments
+ENERGIE	C22	m²
+ENERGIE	A23	Consommation d'énergie finale par m²
+ENERGIE	C23	kWh/m²
+ENERGIE	A24	Consommation d'énergie primaire par m²
+ENERGIE	C24	kWh/m²
+ENERGIE	A25	Intensité carrbone par m²
+ENERGIE	C25	kgCO2e/m²
+ENERGIE	A26	Intensité carbone moyenne de l'énergie
+ENERGIE	C26	gCO2e/kWhef
+ENERGIE	A27	Chauffage carboné
+ENERGIE	A28	Chauffage "décarboné"
+EMISSIONS FUGITIVES	A2	ACCUEIL
+EMISSIONS FUGITIVES	C2	EMISSIONS FUGITIVES - FLUIDES FRIGORIGENES
+EMISSIONS FUGITIVES	N2	SUIVANT
+EMISSIONS FUGITIVES	B4	Aide à la saisie =>
+EMISSIONS FUGITIVES	B6	Description machine
+EMISSIONS FUGITIVES	C6	Type de fluide
+EMISSIONS FUGITIVES	D6	Facteur d'émission (kgCO2e/kg)
+EMISSIONS FUGITIVES	E6	Quantité fluides (en kg)
+EMISSIONS FUGITIVES	F6	Taux de fuite connu ?
+EMISSIONS FUGITIVES	G6	Taux de fuite réel
+EMISSIONS FUGITIVES	H6	Type de machine
+EMISSIONS FUGITIVES	I6	Taux de fuite théorique
+EMISSIONS FUGITIVES	J6	Fuite (en kg)
+EMISSIONS FUGITIVES	K6	Emissions GES (TCO2e)
+EMISSIONS FUGITIVES	L6	Incertitudes
+EMISSIONS FUGITIVES	A7	Machine 1
+EMISSIONS FUGITIVES	A8	Machine 2
+EMISSIONS FUGITIVES	A9	Machine 3
+EMISSIONS FUGITIVES	A10	Machine 4
+EMISSIONS FUGITIVES	A11	Machine 5
+EMISSIONS FUGITIVES	A12	Machine 6
+EMISSIONS FUGITIVES	A13	Machine 7
+EMISSIONS FUGITIVES	A14	Machine 8
+EMISSIONS FUGITIVES	A15	Machine 9
+EMISSIONS FUGITIVES	A16	Machine 10
+EMISSIONS FUGITIVES	A17	Machine 11
+EMISSIONS FUGITIVES	A18	Machine 12
+EMISSIONS FUGITIVES	A19	Machine 13
+EMISSIONS FUGITIVES	A20	Machine 14
+EMISSIONS FUGITIVES	A21	Machine 15
+EMISSIONS FUGITIVES	A22	Machine 16
+EMISSIONS FUGITIVES	A23	Machine 17
+EMISSIONS FUGITIVES	A24	Machine 18
+EMISSIONS FUGITIVES	A25	Machine 19
+EMISSIONS FUGITIVES	A26	Machine 20
+EMISSIONS FUGITIVES	A28	Total - poste énergie
+EMISSIONS FUGITIVES	D28	Tonnes CO2e
+EMISSIONS FUGITIVES	E28	Tonnes CO2e
+EMISSIONS FUGITIVES	B29	Incertitude
+EMISSIONS FUGITIVES	E29	Tonnes de CO2e
+MOBILITE DOM-TRAV	A2	ACCUEIL
+MOBILITE DOM-TRAV	C2	DEPLACEMENTS DOMICILE - TRAVAIL
+MOBILITE DOM-TRAV	B4	Aide à la saisie =>
+MOBILITE DOM-TRAV	B7	Domicile - travail
+MOBILITE DOM-TRAV	B8	Nb km salariés
+MOBILITE DOM-TRAV	C8	Nb km étudiants
+MOBILITE DOM-TRAV	D8	Nombre de kilomètres
+MOBILITE DOM-TRAV	E8	Facteur d'émissions (kgCO2e/km)
+MOBILITE DOM-TRAV	F8	Emissions GES salariés
+MOBILITE DOM-TRAV	G8	Emissions GES étudiants
+MOBILITE DOM-TRAV	H8	Emissions GES (TCO2e)
+MOBILITE DOM-TRAV	I8	Incertitude
+MOBILITE DOM-TRAV	J8	Incertitude
+MOBILITE DOM-TRAV	A9	Voiture thermique
+MOBILITE DOM-TRAV	A10	Voiture électrique
+MOBILITE DOM-TRAV	A11	Voiture hybride
+MOBILITE DOM-TRAV	A12	Moto
+MOBILITE DOM-TRAV	A13	Train régional
+MOBILITE DOM-TRAV	A14	Bus
+MOBILITE DOM-TRAV	A15	Métro-tramway
+MOBILITE DOM-TRAV	A16	Vélo
+MOBILITE DOM-TRAV	A17	Trotinette électrique
+MOBILITE DOM-TRAV	A18	Vélo électrique
+MOBILITE DOM-TRAV	A19	Marche à pied
+MOBILITE DOM-TRAV	A21	Total - poste mobilité France
+MOBILITE DOM-TRAV	H21	Tonnes CO2e
+MOBILITE DOM-TRAV	A22	Total étudiants
+MOBILITE DOM-TRAV	H22	TCO2e
+MOBILITE DOM-TRAV	A23	Total salariés
+MOBILITE DOM-TRAV	H23	TCO2e
+MOBILITE DOM-TRAV	B24	Incertitude
+MOBILITE DOM-TRAV	D24	Tonnes CO2e
+MOBILITE DOM-TRAV	B26	Salariés
+MOBILITE DOM-TRAV	C26	Etudiants
+MOBILITE DOM-TRAV	A27	Distance annuelle par usager
+MOBILITE DOM-TRAV	H27	km/usager
+MOBILITE DOM-TRAV	A28	Nombre de jours de déplacement
+MOBILITE DOM-TRAV	H28	jours/an
+MOBILITE DOM-TRAV	A29	Distance domicile - travail moyenne
+MOBILITE DOM-TRAV	H29	km/aller simple
+MOBILITE DOM-TRAV	A30	Part modale voiture thermique
+MOBILITE DOM-TRAV	H30	part modale en distance et non en nombre
+MOBILITE DOM-TRAV	A31	Part modale voiture électrique
+MOBILITE DOM-TRAV	A32	Part modale modes doux
+MOBILITE DOM-TRAV	A33	Intensité carbone moyen
+MOBILITE DOM-TRAV	H33	gCO2e/km parcourus
+AUTRE MOB FR	A2	ACCUEIL
+AUTRE MOB FR	C2	AUTRE MOBILITE EN FRANCE
+AUTRE MOB FR	L2	SUIVANT
+AUTRE MOB FR	B4	Aide à la saisie =>
+AUTRE MOB FR	D7	Salariés
+AUTRE MOB FR	F7	Etudiants
+AUTRE MOB FR	D8	Nombre d'aller simple
+AUTRE MOB FR	E8	Distance totale (A/R)
+AUTRE MOB FR	F8	Nombre d'aller simple
+AUTRE MOB FR	G8	Distance totale (A/R)
+AUTRE MOB FR	H8	Facteur d'émission
+AUTRE MOB FR	I8	EGES salariés
+AUTRE MOB FR	J8	EGES étudiants
+AUTRE MOB FR	K8	EGES total (TCO2e)
+AUTRE MOB FR	A9	Voiture thermique
+AUTRE MOB FR	C9	France
+AUTRE MOB FR	A10	Voiture électrique
+AUTRE MOB FR	C10	France
+AUTRE MOB FR	A11	Avion
+AUTRE MOB FR	C11	France
+AUTRE MOB FR	A12	France - train régional
+AUTRE MOB FR	C12	France
+AUTRE MOB FR	A13	France - train grandes lignes
+AUTRE MOB FR	C13	France
+AUTRE MOB FR	A14	Autocar
+AUTRE MOB FR	C14	France
+AUTRE MOB FR	B16	Total - poste mobilité France
+AUTRE MOB FR	E16	Tonnes CO2e
+AUTRE MOB FR	B17	Total étudiants
+AUTRE MOB FR	E17	TCO2e
+AUTRE MOB FR	B18	Total salariés
+AUTRE MOB FR	E18	TCO2e
+AUTRE MOB FR	C20	Salariés
+AUTRE MOB FR	D20	Etudiants
+AUTRE MOB FR	A21	Distance annuelle moyenne par usager
+AUTRE MOB FR	E21	km par aller simple
+AUTRE MOB FR	A22	Part modale voiture thermique
+AUTRE MOB FR	E22	part modale en distance et non en nombre
+AUTRE MOB FR	A23	Part modale voiture électrique
+AUTRE MOB FR	A24	Part modale avion
+AUTRE MOB FR	A25	Part modale modes doux
+AUTRE MOB FR	A26	Intensité carbone moyen
+AUTRE MOB FR	E26	gCO2e/km parcourus
+MOB INTERNATIO	A2	ACCUEIL
+MOB INTERNATIO	C2	MOBILITE INTERNATIONALE
+MOB INTERNATIO	B4	Aide à la saisie =>
+MOB INTERNATIO	E4	Si vous avez de nombreux trajets faits en voiture vers l'étranger, merci de l'indiquer à Grégoire svp,
+MOB INTERNATIO	C6	PROS
+MOB INTERNATIO	E6	STAGES ETUDIANTS
+MOB INTERNATIO	G6	SEMESTRES ETUDIANTS
+MOB INTERNATIO	K6	Distance moyenne aller simple vol oiseau
+MOB INTERNATIO	L6	EGES moyen avion
+MOB INTERNATIO	M6	EGES moyen avion trainées
+MOB INTERNATIO	N6	EGES moyen train nombre
+MOB INTERNATIO	O6	EGES moyen train distance
+MOB INTERNATIO	P6	EGES total
+MOB INTERNATIO	Q6	EGES total avec trainées de condensation
+MOB INTERNATIO	C7	Avion
+MOB INTERNATIO	D7	Train
+MOB INTERNATIO	E7	Avion
+MOB INTERNATIO	F7	Train
+MOB INTERNATIO	G7	Avion
+MOB INTERNATIO	H7	Train
+MOB INTERNATIO	I7	Avion
+MOB INTERNATIO	J7	Train
+MOB INTERNATIO	A9	EUROPE
+MOB INTERNATIO	B9	Albanie
+MOB INTERNATIO	B10	Allemagne
+MOB INTERNATIO	B11	Autriche
+MOB INTERNATIO	B12	Belgique
+MOB INTERNATIO	B13	Bulgarie
+MOB INTERNATIO	B14	Croatie
+MOB INTERNATIO	B15	Danemark
+MOB INTERNATIO	B16	Ecosse
+MOB INTERNATIO	B17	Espagne
+MOB INTERNATIO	B18	Estonie
+MOB INTERNATIO	B19	Finlande
+MOB INTERNATIO	B20	Grèce
+MOB INTERNATIO	B21	Hongrie
+MOB INTERNATIO	B22	Irlande
+MOB INTERNATIO	B23	Islande
+MOB INTERNATIO	B24	Italie
+MOB INTERNATIO	B25	Lettonie
+MOB INTERNATIO	B26	Lituanie
+MOB INTERNATIO	B27	Luxembourg
+MOB INTERNATIO	B28	Macédoine
+MOB INTERNATIO	B29	Monaco
+MOB INTERNATIO	B30	Norvège
+MOB INTERNATIO	B31	Pays bas
+MOB INTERNATIO	B32	Pologne
+MOB INTERNATIO	B33	Portugal
+MOB INTERNATIO	B34	Roumanie
+MOB INTERNATIO	B35	Royaume Uni
+MOB INTERNATIO	B36	Slovaquie
+MOB INTERNATIO	B37	Slovénie
+MOB INTERNATIO	B38	Suède
+MOB INTERNATIO	B39	Suisse
+MOB INTERNATIO	A41	HORS EUROPE
+MOB INTERNATIO	B41	Afrique du Sud
+MOB INTERNATIO	B42	Algérie
+MOB INTERNATIO	B43	Angola
+MOB INTERNATIO	B44	Arabie saoudite
+MOB INTERNATIO	B45	Argentine
+MOB INTERNATIO	B46	Australie
+MOB INTERNATIO	B47	Azerbaïdjan
+MOB INTERNATIO	B48	Bahrein
+MOB INTERNATIO	B49	Bangladesh
+MOB INTERNATIO	B50	Benin
+MOB INTERNATIO	B51	Bolivie
+MOB INTERNATIO	B52	Brésil
+MOB INTERNATIO	B53	Burkina Faso
+MOB INTERNATIO	B54	Cambodge
+MOB INTERNATIO	B55	Cameroun
+MOB INTERNATIO	B56	Canada
+MOB INTERNATIO	B57	Chili
+MOB INTERNATIO	B58	Chine
+MOB INTERNATIO	B59	Chypre
+MOB INTERNATIO	B60	Colombie
+MOB INTERNATIO	B61	Congo
+MOB INTERNATIO	B62	Comores
+MOB INTERNATIO	B63	Corée du Sud
+MOB INTERNATIO	B64	Costa Rica
+MOB INTERNATIO	B65	Cote d'Ivoire
+MOB INTERNATIO	B66	Egypte
+MOB INTERNATIO	B67	Emirats Arabes Unis
+MOB INTERNATIO	B68	Equateur
+MOB INTERNATIO	B69	Etats Unis
+MOB INTERNATIO	B70	Ethiophie
+MOB INTERNATIO	B71	Guatelama
+MOB INTERNATIO	B72	Fidji
+MOB INTERNATIO	B73	Gabon
+MOB INTERNATIO	B74	Géorgie
+MOB INTERNATIO	B75	Ghana
+MOB INTERNATIO	B76	Hong Kong
+MOB INTERNATIO	B77	Inde
+MOB INTERNATIO	B78	Indonesie
+MOB INTERNATIO	B79	Israel
+MOB INTERNATIO	B80	Japon
+MOB INTERNATIO	B81	Jordanie
+MOB INTERNATIO	B82	Kazakhstan
+MOB INTERNATIO	B83	Kirghizistan
+MOB INTERNATIO	B84	Kenya
+MOB INTERNATIO	B85	Laos
+MOB INTERNATIO	B86	Kosovo
+MOB INTERNATIO	B87	Liban
+MOB INTERNATIO	B88	Madagascar
+MOB INTERNATIO	B89	Malaisie
+MOB INTERNATIO	B90	Mali
+MOB INTERNATIO	B91	Malte
+MOB INTERNATIO	B92	Maroc
+MOB INTERNATIO	B93	Maurice
+MOB INTERNATIO	B94	Mauritanie
+MOB INTERNATIO	B95	Mexique
+MOB INTERNATIO	B96	Mongolie
+MOB INTERNATIO	B97	Mozambique
+MOB INTERNATIO	B98	Namibie
+MOB INTERNATIO	B99	Nepal
+MOB INTERNATIO	B100	Nicaragua
+MOB INTERNATIO	B101	Nigéria
+MOB INTERNATIO	B102	Nouvelle Zélande
+MOB INTERNATIO	B103	Panama
+MOB INTERNATIO	B104	Pérou
+MOB INTERNATIO	B105	Philippines
+MOB INTERNATIO	B106	Polynésie Française
+MOB INTERNATIO	B107	Qatar
+MOB INTERNATIO	B108	République dominicaine
+MOB INTERNATIO	B109	Republique Centrafriquaine
+MOB INTERNATIO	B110	République Tchèque
+MOB INTERNATIO	B111	Rwanda
+MOB INTERNATIO	B112	Russie
+MOB INTERNATIO	B113	Sénégal
+MOB INTERNATIO	B114	Singapour
+MOB INTERNATIO	B115	Sri Lanka
+MOB INTERNATIO	B116	Taiwan
+MOB INTERNATIO	B117	Thailande
+MOB INTERNATIO	B118	Togo
+MOB INTERNATIO	B119	Tunisie
+MOB INTERNATIO	B120	Turquie
+MOB INTERNATIO	B121	Ukraine
+MOB INTERNATIO	B122	Uruguay
+MOB INTERNATIO	B123	Vietnam
+MOB INTERNATIO	B124	Zimbabwe
+MOB INTERNATIO	C128	Emissions de GES
+MOB INTERNATIO	E128	PROS
+MOB INTERNATIO	F128	STAGES
+MOB INTERNATIO	G128	SEMESTRES
+MOB INTERNATIO	C129	Europe train
+MOB INTERNATIO	I129	TCO2e avec trainées de condensation
+MOB INTERNATIO	C130	Europe avion
+MOB INTERNATIO	C131	Europe
+MOB INTERNATIO	C132	Hors Europe
+MOB INTERNATIO	C135	Distance
+MOB INTERNATIO	E135	PROS
+MOB INTERNATIO	F135	STAGES
+MOB INTERNATIO	G135	SEMESTRES
+MOB INTERNATIO	C136	Europe train
+MOB INTERNATIO	C137	Europe avion
+MOB INTERNATIO	C138	Hors Europe
+MOB INTERNATIO	C141	FE
+MOB INTERNATIO	E141	PROS
+MOB INTERNATIO	F141	STAGES
+MOB INTERNATIO	G141	SEMESTRES
+MOB INTERNATIO	C142	Europe train
+MOB INTERNATIO	C143	Europe avion
+MOB INTERNATIO	C144	Hors Europe
+MOB INTERNATIO	E146	Pros
+MOB INTERNATIO	F146	Stage étudiants
+MOB INTERNATIO	G146	Semestre étudiants
+MOB INTERNATIO	C147	Proportion de départs
+MOB INTERNATIO	C148	Part Europe vs non Europe
+MOB INTERNATIO	C149	Disance moyenne hors Europe
+MOB INTERNATIO	I149	km / aller simple
+MOB INTERNATIO	C150	Part train en Europe
+MOB INTERNATIO	C151	Distance moyenne Europe avion
+MOB INTERNATIO	I151	km/ aller simple
+MOB INTERNATIO	C152	Distance moyenne Europe train
+MOB INTERNATIO	I152	km/ aller simple
+MOB INTERNATIO	C153	Intensité carbone des déplacemeents
+MOB INTERNATIO	I153	gCO2e/km
+MOB INTERNATIO	C154	Intensité carbone des déplacemeents
+MOB INTERNATIO	I154	kgCO2e/départ
+BATIMENTS	A2	ACCUEIL
+BATIMENTS	C2	POSTE IMMOBILISATIONS - BATIMENTS - IMMOBILIER
+BATIMENTS	J2	SUIVANT
+BATIMENTS	B4	Aide à la saisie =>
+BATIMENTS	A6	BATIMENTS EXISTANTS OU BATIMENT NEUF CONSTRUIT
+BATIMENTS	A7	Nom /adresse
+BATIMENTS	B7	Date construction
+BATIMENTS	C7	Date dernière grosse rénovation
+BATIMENTS	D7	A compléter ou pas besoin?
+BATIMENTS	E7	ACV bâtiment réalisée ?
+BATIMENTS	F7	Emissions de GES réelles  (TCO2e)
+BATIMENTS	G7	Type de bâtiment
+BATIMENTS	H7	Surface en m²
+BATIMENTS	I7	Construction/réhab
+BATIMENTS	J7	Type de structure
+BATIMENTS	L7	Facteur d'émissions (kgCO2e/m²)
+BATIMENTS	M7	Emissions GES  (TCO2e/an)
+BATIMENTS	N7	EGES en 2030
+BATIMENTS	O7	Surface non amotis
+BATIMENTS	Q7	Source
+BATIMENTS	A19	Total - poste bâtiment
+BATIMENTS	D19	Tonnes CO2e
+BATIMENTS	B21	Aide à la saisie =>
+BATIMENTS	A23	ENTRETIEN COURANT
+BATIMENTS	A24	Nom / adresse
+BATIMENTS	B24	Type de travaux
+BATIMENTS	C24	Date travaux
+BATIMENTS	D24	ACV rénovation réalisée ?
+BATIMENTS	E24	Emissions de GES réelles  (TCO2e)
+BATIMENTS	F24	Type de bâtiment
+BATIMENTS	G24	Surface concernée
+BATIMENTS	H24	Durée d'amortissement
+BATIMENTS	I24	Fin amortissement
+BATIMENTS	J24	Emissions GES  (TCO2e/an)
+BATIMENTS	K24	EQUV COLONNE
+BATIMENTS	L24	Facteur d'émissions (kgCO2e/m²)
+BATIMENTS	N24	EGES en 2030
+BATIMENTS	O24	EMISSIONS GES théoriques
+BATIMENTS	A37	Total - poste entretien
+BATIMENTS	D37	Tonnes CO2e
+BATIMENTS	A40	POSTE IMMOBILISATIONS - BATIMENTS - MOBILIER ET ELECTROMENAGER
+BATIMENTS	B42	Aide à la saisie =>
+BATIMENTS	B44	Nombre
+BATIMENTS	C44	Poids du produit idéalement
+BATIMENTS	D44	Durée d'amortissement
+BATIMENTS	E44	Emissions de GES précises connues?
+BATIMENTS	F44	Emissions réelles par produit  (kgCO2e)
+BATIMENTS	G44	Emissions GES  (TCO2e/an)
+BATIMENTS	L44	Facteur d'émissions (kgCO2e/produit)
+BATIMENTS	N44	FE (kgCO2e/kg produit)
+BATIMENTS	O44	Incertitude
+BATIMENTS	P44	Incertitude
+BATIMENTS	A45	Armoire
+BATIMENTS	A46	Canapé
+BATIMENTS	A47	Chaises bois
+BATIMENTS	A48	Chaises bois textile
+BATIMENTS	A49	Chaises plastiques
+BATIMENTS	A50	Chaises "moyenne"
+BATIMENTS	A51	Lit
+BATIMENTS	A52	Table
+BATIMENTS	A54	Aspirateur classique
+BATIMENTS	A55	Aspirateur à traineau pro
+BATIMENTS	A56	Climatiseur mobile
+BATIMENTS	A57	Congélateur armoire
+BATIMENTS	A58	Congélateur coffre
+BATIMENTS	A59	Lavelinge 7kg
+BATIMENTS	A60	Sèche linge 6 kg
+BATIMENTS	A61	Lave vaisselle
+BATIMENTS	A62	Machine à café expresso
+BATIMENTS	A63	Machine à café filtre
+BATIMENTS	A64	Machine à café dosettes
+BATIMENTS	A65	Machine à café moyenne
+BATIMENTS	A66	Bouilloire
+BATIMENTS	A67	Micro-ondes
+BATIMENTS	A68	Plaques de cuisson
+BATIMENTS	A69	Radiateur électrique
+BATIMENTS	A70	Réfrigérateur
+BATIMENTS	A71	Autre mobilier en €
+BATIMENTS	A72	Autre mobilier en Tonnes
+BATIMENTS	A74	Total - poste mobilier
+BATIMENTS	D74	Tonnes CO2e
+BATIMENTS	B75	Incertitude
+BATIMENTS	E75	Tonnes de CO2e
+PARKINGS	A2	ACCUEIL
+PARKINGS	C2	POSTE IMMOBILISATIONS - PARKINGS ET VOIRIES
+PARKINGS	J2	SUIVANT
+PARKINGS	B4	Aide à la saisie =>
+PARKINGS	B6	Nom /adresse
+PARKINGS	C6	Date construction
+PARKINGS	D6	Emissions GES connues ?
+PARKINGS	E6	Emissions de GES réelles  (TCO2e/an)
+PARKINGS	F6	Type
+PARKINGS	G6	Nombre de m²
+PARKINGS	H6	Type de structure
+PARKINGS	I6	Facteur d'émissions (kgCO2e/m²)
+PARKINGS	J6	Emissions GES  (TCO2e/an)
+PARKINGS	K6	Incertitude
+PARKINGS	L6	Incertitude
+PARKINGS	M6	EGES 2030
+PARKINGS	A7	Parking / voirie 1
+PARKINGS	A8	Parking / voirie 2
+PARKINGS	A9	Parking / voirie 3
+PARKINGS	A10	Parking / voirie 4
+PARKINGS	A11	Parking / voirie 5
+PARKINGS	A12	Parking / voirie 6
+PARKINGS	A13	Parking / voirie 7
+PARKINGS	A14	Parking / voirie 8
+PARKINGS	A15	Parking / voirie 9
+PARKINGS	A16	Parking / voirie 10
+PARKINGS	A17	Parking / voirie 11
+PARKINGS	A18	Parking / voirie 12
+PARKINGS	A19	Parking / voirie 13
+PARKINGS	A20	Parking / voirie 14
+PARKINGS	A21	Parking / voirie 15
+PARKINGS	A23	Total - poste bâtiment
+PARKINGS	D23	Tonnes CO2e
+PARKINGS	B24	Incertitude
+PARKINGS	D24	Tonnes de CO2e
+AUTO	A2	ACCUEIL
+AUTO	C2	POSTE IMMOBILISATIONS - PARC AUTOMOBILE
+AUTO	O2	SUIVANT
+AUTO	P2	NUMERIQUE!A1
+AUTO	B4	Aide à la saisie =>
+AUTO	B6	Modèle / immatriculation
+AUTO	C6	Type véhicule
+AUTO	D6	Nombre de véhicules identiques
+AUTO	E6	Nombre de kilomètres PAR VOITURE moyen (km/an)
+AUTO	F6	FE utilisation electrique
+AUTO	G6	FE utilisatito hybride
+AUTO	H6	FE utilisaiton thermique
+AUTO	I6	FE fabricatio
+AUTO	J6	Emissions GES utilisation pétrole
+AUTO	K6	GES utilisation utilisation élec
+AUTO	L6	Emissions GES fabrication
+AUTO	M6	Emissions GES (TCO2e/an)
+AUTO	N6	Kilomètres totaux
+AUTO	Q6	distance
+AUTO	A7	Véhicule 1
+AUTO	P7	VT
+AUTO	A8	Véhicule 2
+AUTO	P8	VE
+AUTO	A9	Véhicule 3
+AUTO	P9	VH
+AUTO	A10	Véhicule 4
+AUTO	A11	Véhicule 5
+AUTO	A12	Véhicule 6
+AUTO	A13	Véhicule 7
+AUTO	A14	Véhicule 8
+AUTO	A15	Véhicule 9
+AUTO	A16	Véhicule 10
+AUTO	A17	Véhicule 11
+AUTO	A18	Véhicule 12
+AUTO	A19	Véhicule 13
+AUTO	A20	Véhicule 14
+AUTO	A21	Véhicule 15
+AUTO	A23	Total - poste bâtiment
+AUTO	D23	Tonnes CO2e
+AUTO	B24	Incertitude
+AUTO	D24	Tonnes de CO2e
+NUMERIQUE	A2	ACCUEIL
+NUMERIQUE	B2	POSTE IMMOBILISATION - NUMERIQUE
+NUMERIQUE	L2	SUIVANT
+NUMERIQUE	A4	Aide à la saisie =>
+NUMERIQUE	A6	NUMERIQUE - EQUIPEMENTS PHYSIQUES
+NUMERIQUE	B8	Nombre
+NUMERIQUE	C8	Durée d'amortissement
+NUMERIQUE	D8	Emissions de GES précises connues?
+NUMERIQUE	E8	Emissions réelles par produit  (kgCO2e)
+NUMERIQUE	F8	Facteur d'émissions (kgCO2e/produit)
+NUMERIQUE	G8	Emissions GES  (TCO2e/an)
+NUMERIQUE	H8	Incertitude
+NUMERIQUE	I8	Incertitude
+NUMERIQUE	A9	Ecran
+NUMERIQUE	A10	Enceintes
+NUMERIQUE	A11	Imprimante jet d'encre
+NUMERIQUE	A12	Imprimante laser
+NUMERIQUE	A13	Ordinateur fixe
+NUMERIQUE	A14	Ordinateur fixe haute performance
+NUMERIQUE	A15	Ordinateur portable
+NUMERIQUE	A16	Photocopieurs
+NUMERIQUE	A17	Smartphone
+NUMERIQUE	A18	Tablette
+NUMERIQUE	A19	Télévision - moyenne 30-49 pouces
+NUMERIQUE	A20	Télévision - grande 55 pouces
+NUMERIQUE	A21	Ecran publicitaire 2m²
+NUMERIQUE	A22	Vidéoprojecteurs
+NUMERIQUE	A23	Baie de disques
+NUMERIQUE	A24	Modem
+NUMERIQUE	A25	Racks
+NUMERIQUE	A26	Serveur
+NUMERIQUE	A27	Switch / routeur / firewall
+NUMERIQUE	A28	Autre numérique en €
+NUMERIQUE	A30	NUMERIQUE - RESEAUX ET DATA CENTER
+NUMERIQUE	A32	Aide à la saisie =>
+NUMERIQUE	A34	Méthode simplifiée
+NUMERIQUE	C34	Tonnes CO2e
+NUMERIQUE	A36	Méthode semi détaillée
+NUMERIQUE	A37	Réseau
+NUMERIQUE	A38	Trafic cloud utilisateur (Gb)
+NUMERIQUE	C38	Gigaoctets
+NUMERIQUE	A39	Ou à défaut TIP utilisateur (Gb)
+NUMERIQUE	C39	Gigaoctets
+NUMERIQUE	A40	Trafic cloud réel
+NUMERIQUE	A41	Part du trafic France / Etranger
+NUMERIQUE	C41	par défaut, 55% mais vous pouvez changer la valeur
+NUMERIQUE	A42	Empreinte carbone data center
+NUMERIQUE	A43	Phase amont
+NUMERIQUE	A44	Empreinte carbone data center et réseaux
+NUMERIQUE	C44	Tonnes CO2e
+NUMERIQUE	A47	Total - poste numérique
+NUMERIQUE	D47	Tonnes CO2e
+NUMERIQUE	B48	Incertitude
+NUMERIQUE	D48	Tonnes de CO2e
+NUMERIQUE	A51	NUMERIQUE - RESEAUX ET DATA CENTER
+NUMERIQUE	C54	Traffic IP utilisateur connu?
+NUMERIQUE	D54	Valeur (Gb/an)
+NUMERIQUE	E54	Phase fabrication
+NUMERIQUE	F54	Phase utilisation
+NUMERIQUE	G54	Total (TCO2e/an)
+NUMERIQUE	J54	Sources
+NUMERIQUE	A55	Impact de l'ensemble des équipements physiques
+NUMERIQUE	J55	La phase utilisation n'est pas considérée et non connue car est noyé dans l'ensemble des consommations d'électricité des bâtiments
+NUMERIQUE	A56	Estimation de l'impact des réseaux
+NUMERIQUE	J56	La phase utilisation n'est pas prise en compte car la plus grande partie de la consommation des réseaux semblent se faire via les réseau mobiles ou wifi et peu les réseaux filaires mondiaux. Ainsi, on peut imaginer que l'impact est soit réduit (réseaux mobiles) soit au sein de l'UCL (wifi)
+NUMERIQUE	A57	Estimation de l'impact des data center
+NUMERIQUE	A58	Estimation de l'impact total du numérique
+NUMERIQUE	E60	Phase fabrication
+NUMERIQUE	F60	Phase utilisation
+NUMERIQUE	G60	Pris en compte dans le calcul
+NUMERIQUE	A61	Estimation de l'impact des data center
+AUTRES IMMOB	A2	ACCUEIL
+AUTRES IMMOB	B2	POSTE IMMOBILISATIONS - PANNEAUX PHOTOVOLTAÏQUES
+AUTRES IMMOB	F2	SUIVANT
+AUTRES IMMOB	B5	Puissance totale (kW)
+AUTRES IMMOB	C5	Durée de vie
+AUTRES IMMOB	D5	Emissions GES connues ?
+AUTRES IMMOB	E5	Emissions de GES réelles  (TCO2e/an)
+AUTRES IMMOB	F5	Emissions GES  (TCO2e/an)
+AUTRES IMMOB	H5	Facteur d'émissions (kgCO2e/kW)
+AUTRES IMMOB	I5	Source
+AUTRES IMMOB	A6	Installation complète
+AUTRES IMMOB	A7	Panneaux
+AUTRES IMMOB	A8	Onduleurs
+AUTRES IMMOB	I8	Base INIES Données par défaut onduleur 20kW 15 ans de durée de vie
+AUTRES IMMOB	A9	Câblage et structures
+AUTRES IMMOB	A11	Total - poste photovoltaïque
+AUTRES IMMOB	D11	Tonnes CO2e
+AUTRES IMMOB	A15	POSTE IMMOBILISATIONS -AUTRES MACHINES
+AUTRES IMMOB	A17	Ne prendre en compte que les machines en cours d'amortissement comptable
+AUTRES IMMOB	B19	Nombre
+AUTRES IMMOB	C19	Poids du produit
+AUTRES IMMOB	D19	Durée d'amortissement
+AUTRES IMMOB	E19	Emissions de GES précises connues?
+AUTRES IMMOB	F19	Emissions réelles par produit  (kgCO2e)
+AUTRES IMMOB	G19	Emissions GES  (TCO2e/an)
+AUTRES IMMOB	I19	Facteur d'émissions (kgCO2e/kg produit)
+AUTRES IMMOB	J19	Source
+AUTRES IMMOB	L19	Incertitude
+AUTRES IMMOB	M19	Incertitude
+AUTRES IMMOB	A20	Groupes électrogènes
+AUTRES IMMOB	J20	Base carbone ADEME / par kg de produit)
+AUTRES IMMOB	A21	Moteur électrique
+AUTRES IMMOB	J21	Base carbone ADEME / par kg de produit)
+AUTRES IMMOB	A22	Autres machines en kg demachines
+AUTRES IMMOB	J22	Base carbone ADEME / par kg de produit)
+AUTRES IMMOB	A23	Autres machines en € d'achats
+AUTRES IMMOB	J23	Base carbone ADEME / par euros d'achat
+AUTRES IMMOB	A25	Total - poste bâtiment
+AUTRES IMMOB	D25	Tonnes CO2e
+AUTRES IMMOB	B26	Incertitude
+AUTRES IMMOB	D26	Tonnes de CO2e
+ACHATS	A2	ACCUEIL
+ACHATS	B2	POSTE ACHATS - CONSOMMABLES
+ACHATS	P2	SUIVANT
+ACHATS	B4	Nombre
+ACHATS	C4	Quantité en Tonnes
+ACHATS	D4	Quantité en €
+ACHATS	E4	Facteur d'émissions (kgCO2e/kgproduit ou par euro)
+ACHATS	F4	Emissions GES  (TCO2e/an)
+ACHATS	G4	Incertitude
+ACHATS	H4	Incertitude
+ACHATS	I4	Source
+ACHATS	L4	Source : base carbone ADEME
+ACHATS	A5	Papier (en nb ramettes de 500 feuilles A4 ou en tonnes)
+ACHATS	I5	Base carbone ADEME
+ACHATS	A6	Livers (en nb de livres de 300g ou en Tonnes)
+ACHATS	A7	Carton neuf
+ACHATS	A8	Carton recyclé
+ACHATS	A9	Petites fournitures
+ACHATS	A10	Nb feuilles imprimées en jet d'encre
+ACHATS	A11	Nb feuilles imprimées en toner
+ACHATS	A12	Produits pharmaceutiques
+ACHATS	A20	Total - poste achats
+ACHATS	F20	Tonnes CO2e
+ACHATS	C21	Incertitude
+ACHATS	F21	Tonnes de CO2e
+ACHATS	A24	POSTE ACHATS - TEXTILE
+ACHATS	B26	Nombre
+ACHATS	C26	Emissions GES  (TCO2e/an)
+ACHATS	D26	Source
+ACHATS	E26	Facteur d'émissions (kgCO2e/produit)
+ACHATS	G26	Incertitude
+ACHATS	H26	Incertitude
+ACHATS	A27	Chemise
+ACHATS	D27	Base carbone ADEME
+ACHATS	A28	Polaire
+ACHATS	A29	Pull acrylique
+ACHATS	A30	Pull coton
+ACHATS	A31	T-shirt polyester
+ACHATS	A32	Jean
+ACHATS	A33	Sweat
+ACHATS	A34	Veste / Anorak
+ACHATS	A35	Manteau
+ACHATS	A36	Chaussure
+ACHATS	A38	Total - poste textile
+ACHATS	C38	Tonnes CO2e
+ACHATS	A39	Incertitude
+ACHATS	C39	Tonnes de CO2e
+ACHATS	A42	POSTE RESTAURATION
+ACHATS	A44	Aide à la saisie =>
+ACHATS	A46	Méthode rapide
+ACHATS	B47	Nombre
+ACHATS	C47	Emissions GES  (TCO2e/an)
+ACHATS	E47	Facteur d'émissions (kgCO2e/personne.an)
+ACHATS	A48	Méthode rapide = nombre de personnes servies - régime classique
+ACHATS	A49	Méthode rapide = nombre de personnes servies - régime flexitarien
+ACHATS	A50	Méthode intermédiaire
+ACHATS	B51	Nombre de repas
+ACHATS	C51	Emissions GES  (TCO2e/an)
+ACHATS	E51	Facteur d'émissions (kgCO2e/repas)
+ACHATS	A52	Nombre de repas servis - dominante animale boeuf
+ACHATS	A53	Nombre de repas servis - dominante animale poulet
+ACHATS	A54	Nombre de repas servis - dominante végétale boeuf
+ACHATS	A55	Nombre de repas servis - dominante végétale poulet
+ACHATS	A56	Nombre de repas servis - dominante classique bœuf
+ACHATS	A57	Nombre de repas servis - dominante classique poulet
+ACHATS	A58	Nombre de repas servis - repas moyen
+ACHATS	A59	Nombre de repas servis - repas végétarien
+ACHATS	A60	Méthode détaillée (il est possible d'aller plus loin encore en faisant le détail par produit et non par famille)
+ACHATS	B61	Poids en tonnes
+ACHATS	C61	Emissions GES  (TCO2e/an)
+ACHATS	E61	Facteur d'émissions (kgCO2e/kg)
+ACHATS	A62	Bœuf/agneau / mouton
+ACHATS	A63	Poulet
+ACHATS	A64	Café
+ACHATS	A65	Chocolat
+ACHATS	A66	Beurre
+ACHATS	A67	Viandes - moyenne
+ACHATS	A68	Produits sucrés - moyenne
+ACHATS	A69	Poissons - moyenne
+ACHATS	A70	Fromages - moyenne
+ACHATS	A71	Oléagineux - moyenne
+ACHATS	A72	Matières grasses - moyenne
+ACHATS	A73	Boissons - moyenne
+ACHATS	A74	Œufs
+ACHATS	A75	Céréales - moyenne
+ACHATS	A76	Légumes - moyenne
+ACHATS	A77	Fruits - moyenne
+ACHATS	A78	Légumineuse - moyenne
+ACHATS	A80	Total - poste restauration
+ACHATS	C80	Tonnes CO2e
+DECHETS	A1	ACCUEIL
+DECHETS	B1	POSTE - DECHETS
+DECHETS	B4	Quantité (Tonnes)
+DECHETS	C4	Type de traitement
+DECHETS	D4	Facteur d'émissions (kgCO2e/tonne)
+DECHETS	E4	Emissions évitées (kgCO2e/tonnes)
+DECHETS	F4	Emissions GES  (TCO2e/an)
+DECHETS	G4	Emissions évitées (TCO2e/an)
+DECHETS	H4	Incertitude
+DECHETS	I4	Incertitude
+DECHETS	J4	Source
+DECHETS	A5	Ordures ménagères
+DECHETS	J5	Base carbone ADEME
+DECHETS	A6	Cartons
+DECHETS	C6	Recyclage
+DECHETS	Q6	Recyclage
+DECHETS	A7	Verre
+DECHETS	Q7	Incinération
+DECHETS	A8	Métaux
+DECHETS	Q8	Stockage
+DECHETS	A9	Textile
+DECHETS	A11	Total - poste bâtiment
+DECHETS	C11	Tonnes CO2e
+DECHETS	A12	Total émissions évitées
+DECHETS	C12	Tonnes de CO2e

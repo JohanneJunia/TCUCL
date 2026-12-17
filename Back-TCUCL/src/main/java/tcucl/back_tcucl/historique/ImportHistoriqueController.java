@@ -100,33 +100,82 @@ public class ImportHistoriqueController {
     }
 
     @PostMapping("/apercu")
-    public ResponseEntity<?> apercu(@PathVariable long entiteId,@RequestParam MultipartFile file) throws Exception {
-        return traiter(entiteId,file,null,Set.of(),null);
+    public ResponseEntity<?> apercu(@PathVariable long entiteId,@RequestParam MultipartFile file,
+            @RequestParam(required=false) String correspondances) throws Exception {
+        return traiter(entiteId,file,null,Set.of(),null,correspondances,false,null);
+    }
+
+    // Compatibilité avec les appels directs des tests JDBC.
+    public ResponseEntity<?> apercu(long entiteId,MultipartFile file) throws Exception {
+        return apercu(entiteId,file,null);
     }
 
     @PostMapping("/confirmer")
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<?> confirmerImport(@PathVariable long entiteId,@RequestParam MultipartFile file,
             @RequestParam String empreinte,@RequestParam(required=false) Set<String> remplacer,
-            @RequestParam(defaultValue="false") boolean prioriteClasseur,Principal utilisateur) throws Exception {
+            @RequestParam(defaultValue="false") boolean prioriteClasseur,
+            @RequestParam(required=false) String correspondances,
+            @RequestParam(defaultValue="false") boolean correspondancesVerifiees,Principal utilisateur) throws Exception {
         if(prioriteClasseur && utilisateur==null)return ResponseEntity.status(401).build();
         return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer,
-            prioriteClasseur?utilisateur.getName():null);
+            prioriteClasseur?utilisateur.getName():null,correspondances,correspondancesVerifiees,
+            utilisateur==null?null:utilisateur.getName());
     }
 
     // Compatibilité avec les appels directs de la recette JDBC.
     @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<?> confirmer(@PathVariable long entiteId,@RequestParam MultipartFile file,
                                        @RequestParam String empreinte, @RequestParam(required=false) Set<String> remplacer) throws Exception {
-        return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer,null);
+        return traiter(entiteId,file,empreinte,remplacer==null?Set.of():remplacer,null,null,false,null);
     }
 
-    private ResponseEntity<?> traiter(long id,MultipartFile file,String confirmation,Set<String> remplacer,String auteurFacteurs) throws Exception {
+    /** Correspondances validées par l'établissement (réutilisées à chaque lecture de ses classeurs). */
+    @GetMapping("/correspondances")
+    public List<AlignementModele.Libelle> correspondances(@PathVariable long entiteId) {
+        return correspondancesEnregistrees(entiteId);
+    }
+    @DeleteMapping("/correspondances")
+    @Transactional
+    public ResponseEntity<Void> supprimerCorrespondance(@PathVariable long entiteId,@RequestParam String onglet,
+            @RequestParam String adresse,@RequestParam String libelle) {
+        int n=db.update("delete from correspondance_import where entite_id=? and onglet=? and adresse=? and libelle=?",
+            entiteId,onglet,adresse,libelle);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.noContent().build();
+    }
+
+    private List<AlignementModele.Libelle> correspondancesEnregistrees(long entiteId) {
+        return db.query("select onglet,adresse,libelle from correspondance_import where entite_id=? order by onglet,adresse,libelle",
+            (r,i)->new AlignementModele.Libelle(r.getString(1),r.getString(2),r.getString(3)),entiteId);
+    }
+    /** Correspondances proposées dans la requête : onglet du modèle, adresse d'une ligne du modèle, libellé du classeur. */
+    private List<AlignementModele.Libelle> correspondancesDemandees(String brut) throws IOException {
+        if(brut==null||brut.isBlank()) return List.of();
+        var l=json.readValue(brut,new TypeReference<List<AlignementModele.Libelle>>(){});
+        if(l.size()>100) throw new IllegalArgumentException("Trop de correspondances.");
+        for(var c:l)
+            if(c==null||!LecteurBilan.POSTES.contains(c.onglet())||c.adresse()==null||!c.adresse().matches("[A-Q][0-9]{1,4}")
+                ||c.libelle()==null||c.libelle().isBlank()||c.libelle().length()>200)
+                throw new IllegalArgumentException("Correspondance invalide.");
+        return l.stream().map(c->new AlignementModele.Libelle(c.onglet(),c.adresse(),c.libelle().strip())).distinct().toList();
+    }
+    /** Lecture d'un classeur de l'établissement avec ses correspondances enregistrées. */
+    private LecteurBilan.Bilan lire(long entiteId,byte[] classeur) throws IOException {
+        return lecteur.lire(classeur,correspondancesEnregistrees(entiteId));
+    }
+
+    private ResponseEntity<?> traiter(long id,MultipartFile file,String confirmation,Set<String> remplacer,String auteurFacteurs,
+                                      String correspondances,boolean correspondancesVerifiees,String auteur) throws Exception {
         if(file.isEmpty() || file.getSize()>10*1024*1024) return ResponseEntity.badRequest().body("Fichier vide ou supérieur à 10 Mio.");
         byte[] source=file.getBytes();
         String hash=empreinte(source);
+        List<AlignementModele.Libelle> demandees;
+        try { demandees=correspondancesDemandees(correspondances); }
+        catch(IOException | IllegalArgumentException e) { return ResponseEntity.badRequest().body("Correspondances invalides."); }
+        var utilisees=new ArrayList<>(correspondancesEnregistrees(id));
+        demandees.stream().filter(c->!utilisees.contains(c)).forEach(utilisees::add);
         LecteurBilan.Bilan bilan;
-        try { bilan=lecteur.lire(source); }
+        try { bilan=lecteur.lire(source,utilisees); }
         catch(IOException | RuntimeException e) { return ResponseEntity.badRequest().body("Classeur XLSX illisible."); }
         String recherche="select nom from entite where id=?";
         if(confirmation!=null) recherche+=" for update";
@@ -146,7 +195,7 @@ public class ImportHistoriqueController {
         // uniquement quand le référentiel annuel n'a pas le facteur (jamais écrits dans le référentiel).
         var classeur=FacteursRecalculHistorique.sansAmbiguite(bilan).stream()
             .filter(f -> verifies.stream().noneMatch(v -> FacteursRecalculHistorique.memeCle(v,f))).toList();
-        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes,verifies,classeur)));
+        hash=empreinte(json.writeValueAsBytes(List.of(hash,id,annees,champs,lignes,verifies,classeur,utilisees)));
         if(confirmation!=null && !hash.equals(confirmation))
             return ResponseEntity.status(409).body("Le fichier ou les données en base ont changé. Relancez l’aperçu.");
         var resumeScopes=json.createObjectNode();
@@ -157,11 +206,19 @@ public class ImportHistoriqueController {
         if(confirmation==null) return ResponseEntity.ok(apercu);
         if(!bilan.erreurs().isEmpty()) return ResponseEntity.unprocessableEntity().body(apercu);
         if(apercu.existe()) return conflit();
+        // Classeur recalé (onglets déplacés, renommés, libellés approchés) : lecture vérifiée par l'utilisateur.
+        if(bilan.correspondancesAVerifier() && !correspondancesVerifiees)
+            return ResponseEntity.unprocessableEntity().body("Vérifiez les correspondances de lecture du classeur avant de confirmer l’import.");
         int n=db.update("""
             insert into bilan_historique(entite_id,annee,historique,classeur)
             values(?,?,cast(? as jsonb),?) on conflict do nothing
             """,id,bilan.annee(),json.writeValueAsString(bilan),source);
         if (n == 1) {
+            for(var c:demandees)
+                db.update("""
+                    insert into correspondance_import(entite_id,onglet,adresse,libelle,auteur) values(?,?,?,?,?)
+                    on conflict do nothing
+                    """,id,c.onglet(),c.adresse(),c.libelle(),auteur);
             if(auteurFacteurs!=null && (!verifies.isEmpty() || !classeur.isEmpty())) {
                 String date=java.time.Instant.now().toString();
                 var decisions=new ArrayList<FacteursRecalculHistorique.Decision>();
@@ -262,11 +319,21 @@ public class ImportHistoriqueController {
 
     public record ApercuReconciliation(int annee,String revision,String source,
             ReconciliationScopes.Proposition proposition,List<ReconciliationScopes.Decision> journal,
-            ReconciliationScopes.Decision active) {}
+            ReconciliationScopes.Decision active,List<ReconciliationScopes.SecteurManuel> secteursManuels,
+            boolean saisieManuellePossible) {}
     public record DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,
-            String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler,String hypotheseId,boolean refuser) {
+            String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler,String hypotheseId,boolean refuser,
+            List<ReconciliationScopes.LigneManuelle> lignes,boolean remplacer) {
         public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler) {
-            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false);
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false,null,false);
+        }
+        public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,
+                                     boolean annuler,String hypotheseId,boolean refuser) {
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,null,false);
+        }
+        public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,
+                                     boolean annuler,String hypotheseId,boolean refuser,List<ReconciliationScopes.LigneManuelle> lignes) {
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,lignes,false);
         }
     }
     private record ArchiveReconciliation(String revision,String source,String historique,byte[] classeur,String journal) {}
@@ -287,7 +354,8 @@ public class ImportHistoriqueController {
         var details = SyntheseAvecHistorique.lireDetails(json,arbre,a.classeur());
         var proposition = ReconciliationScopes.proposer(arbre,details);
         var journal = SyntheseAvecHistorique.lireJournal(json,a.journal());
-        return new ApercuReconciliation(annee,a.revision(),a.source(),proposition,journal,ReconciliationScopes.active(journal));
+        return new ApercuReconciliation(annee,a.revision(),a.source(),proposition,journal,ReconciliationScopes.active(journal),
+            ReconciliationScopes.SECTEURS_MANUELS,ReconciliationScopes.saisieManuellePossible(proposition));
     }
 
     @GetMapping("/{annee}/reconciliation-scopes")
@@ -315,7 +383,10 @@ public class ImportHistoriqueController {
         var apercu = construireReconciliation(annee,a);
         String date = java.time.Instant.now().toString();
         ReconciliationScopes.Decision decision;
+        ReconciliationScopes.Decision remplacee = null;
         if (demande.annuler() && demande.refuser()) return ResponseEntity.badRequest().body("Décisions incompatibles.");
+        if (demande.remplacer() && (demande.annuler() || demande.refuser() || demande.lignes()==null || demande.lignes().isEmpty()))
+            return ResponseEntity.badRequest().body("Seule une répartition manuelle peut remplacer la correction active.");
         if (demande.refuser()) {
             if (apercu.active() != null) return ResponseEntity.status(409).body("Annulez la correction active avant de refuser.");
             try {
@@ -325,20 +396,32 @@ public class ImportHistoriqueController {
             if (apercu.active() == null) return ResponseEntity.status(409).body("Aucune réconciliation active.");
             decision = ReconciliationScopes.annuler(apercu.active(),demande.motif().strip(),utilisateur.getName(),date);
         } else {
-            if (apercu.active() != null) return ResponseEntity.status(409).body("Une réconciliation est déjà active. Annulez-la avant une nouvelle décision.");
+            if (apercu.active() != null && !demande.remplacer()) return ResponseEntity.status(409).body("Une réconciliation est déjà active. Annulez-la avant une nouvelle décision.");
+            if (apercu.active() == null && demande.remplacer()) return ResponseEntity.status(409).body("Aucune réconciliation active à remplacer. Relancez l'aperçu.");
             if (!demande.confirmerAbsenceDoubleComptage()) return ResponseEntity.badRequest().body("Vérification de l'absence de double comptage obligatoire.");
+            boolean manuelle = demande.lignes()!=null && !demande.lignes().isEmpty();
+            if (manuelle && (demande.hypotheseId()!=null || demande.poste()!=null))
+                return ResponseEntity.badRequest().body("Choisissez une hypothèse calculée ou une répartition manuelle, pas les deux.");
             try {
-                decision = demande.hypotheseId()!=null ?
+                decision = manuelle ?
+                    ReconciliationScopes.activerManuelle(apercu.proposition(),
+                        SyntheseAvecHistorique.lireDetails(json,json.readTree(a.historique()),a.classeur()),
+                        demande.lignes(),demande.motif().strip(),utilisateur.getName(),date) :
+                    demande.hypotheseId()!=null ?
                     ReconciliationScopes.activer(apercu.proposition(),demande.hypotheseId(),demande.motif().strip(),utilisateur.getName(),date) :
                     ReconciliationScopes.activer(apercu.proposition(),demande.poste(),demande.motif().strip(),utilisateur.getName(),date);
             } catch (IllegalArgumentException e) { return ResponseEntity.status(422).body(e.getMessage()); }
+            // Modifier une répartition : l'ancienne correction est annulée puis la nouvelle validée, dans le même journal.
+            if (demande.remplacer()) remplacee = ReconciliationScopes.annuler(apercu.active(),
+                "Remplacée par une nouvelle répartition : "+demande.motif().strip(),utilisateur.getName(),date);
         }
+        var decisions = remplacee == null ? List.of(decision) : List.of(remplacee,decision);
         // Uniquement le journal et la révision changent ; les totaux source et le fichier restent intacts.
         int n = db.update("""
             update bilan_historique
                set reconciliations_scopes = reconciliations_scopes || cast(? as jsonb), revision=gen_random_uuid()
              where entite_id=? and annee=? and revision::text=?
-            """,json.writeValueAsString(List.of(decision)),entiteId,annee,a.revision());
+            """,json.writeValueAsString(decisions),entiteId,annee,a.revision());
         if (n != 1) return ResponseEntity.status(409).body("Le bilan a changé. Relancez l'aperçu.");
         return ResponseEntity.ok(construireReconciliation(annee,archiveReconciliation(entiteId,annee,false).orElseThrow()));
     }
@@ -358,7 +441,7 @@ public class ImportHistoriqueController {
         var calc=SyntheseAvecHistorique.recalculer(saisie,json,id,annee,a.facteurs());
         var original=SyntheseAvecHistorique.projeterArchive(json,a.historique(),a.classeur(),a.journal());
         LecteurBilan.Bilan bilan=null;
-        try {bilan=lecteur.lire(a.classeur());} catch(IOException|RuntimeException e) { /* diagnostic ci-dessous */ }
+        try {bilan=lire(id,a.classeur());} catch(IOException|RuntimeException e) { /* diagnostic ci-dessous */ }
         var lecture=new ArrayList<String>();
         // Les avertissements de transfert d'un ancien import ne décrivent pas forcément
         // l'état actuel après un complément. Relire la source et comparer les valeurs présentes.
@@ -454,7 +537,7 @@ public class ImportHistoriqueController {
     public record DemandeComplement(String revision,String empreinte,Set<String> groupes,Set<String> listes,
             Map<String,String> noms,String motif,boolean confirmer) {}
     private ApercuComplement completerApercu(long id,int annee,ArchiveComparaison a,Map<String,String> noms,boolean lock) throws IOException {
-        var b=lecteur.lire(a.classeur());
+        var b=lire(id,a.classeur());
         b.avertissements().addAll(ImportPatrimoine.anomaliesTemporelles(b));
         var lignesAnnee=db.queryForList("select id from annee where entite_id=? and annee_valeur=?"+(lock?" for update":""),Long.class,id,annee);
         if(lignesAnnee.size()!=1)throw new IllegalArgumentException("Année métier absente ou ambiguë.");

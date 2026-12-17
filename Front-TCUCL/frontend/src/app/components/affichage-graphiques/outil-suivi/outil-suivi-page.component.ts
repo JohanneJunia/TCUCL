@@ -34,10 +34,13 @@ export class OutilSuiviPageComponent implements OnInit {
   dateValidation?: string | null;
   limitesBilan: string[] = [];
   scopesAjustes = false;
+  /** Scopes ajustés aux secteurs recalculés (bilan réconcilié par secteur). */
+  scopesSecteurs = false;
   referenceHistorique?: import('../../../services/synthese-eges.service').SyntheseEgesResult | null;
   libelleTotal=libelleTotalBilan;
   get bilanMixte(): boolean {return this.sourceBilan==='RECONCILIE'||this.sourceBilan==='CONSOLIDE_MIXTE';}
-  get scopeReference(): boolean {return this.bilanMixte && !!this.referenceHistorique && this.scopes.some(s => s.value !== null);}
+  get consolideMixte(): boolean {return this.sourceBilan==='CONSOLIDE_MIXTE';}
+  get scopeReference(): boolean {return this.bilanMixte && (!!this.referenceHistorique || this.scopesSecteurs) && this.scopes.some(s => s.value !== null);}
   get ecartScopesReference(): number | null {
     return this.scopeReference && this.scopesTotal!=null ? this.total-this.scopesTotal : null;
   }
@@ -703,7 +706,7 @@ export class OutilSuiviPageComponent implements OnInit {
     if (entiteToUse === undefined || entiteToUse === null) return;
     const annee = this.selectedSyntheseYear;
     const requete = ++this.requeteSynthese;
-    this.lastSyntheseResult = null; this.sourceBilan=undefined;this.referenceHistorique=null;this.scopesAjustes=false;this.limitesBilan=[];this.dateValidation=null;
+    this.lastSyntheseResult = null; this.sourceBilan=undefined;this.referenceHistorique=null;this.scopesAjustes=false;this.scopesSecteurs=false;this.limitesBilan=[];this.dateValidation=null;
     this.avertissementsCalcul = ['Chargement de la synthèse.'];
 
     if (entiteToUse === 0) {
@@ -734,7 +737,8 @@ export class OutilSuiviPageComponent implements OnInit {
     this.avertissementsCalcul = avertissementsSynthese(res);
           this.sourceBilan=res.sourceBilan; this.dateValidation=res.dateValidationReconciliation;
           this.limitesBilan=res.limitesBilan??[]; this.referenceHistorique=res.referenceHistorique;
-          this.scopesAjustes=res.totalScopeAjuste!=null && res.dechetScopeAjuste!=null;
+          this.scopesSecteurs=!!res.scopesAjustes;
+          this.scopesAjustes=!this.scopesSecteurs && res.totalScopeAjuste!=null && res.dechetScopeAjuste!=null;
     const mapping: Record<string, number | null | undefined> = {
       'Emissions fugitives': res.emissionFugitivesGlobal,
       'Energie': res.energieGlobal,
@@ -754,7 +758,7 @@ export class OutilSuiviPageComponent implements OnInit {
     });
     this.total = this.sectors.reduce((sum, s) => sum + s.value, 0);
 
-    const scopeRes=this.referenceHistorique??res;
+    const scopeRes=res.scopesAjustes??this.referenceHistorique??res;
           const scopesMapping: Record<string, number | null | undefined> = {
       'Emissions directes des sources fixes de combustion': scopeRes.emissionDirecteCombustion,
       'Emissions directes des sources mobiles à moteur thermique': scopeRes.emissionDirecteMoteurThermique,
@@ -1112,7 +1116,7 @@ export class OutilSuiviPageComponent implements OnInit {
       // Tableau 2 : Bilan réglementaire BEGES par Scope / Poste
       const scopeRows = this.bilanMixte && !this.scopeReference
         ? [["Ventilation historique indisponible", "—"]] : this.scopes.map(sc => [sc.label, fmt(sc.value)]);
-      scopeRows.push([this.bilanMixte?(this.scopesAjustes?'Total scopes historiques ajustés (indicatif)':'Total scopes historiques (référence)'):'Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
+      scopeRows.push([this.consolideMixte?'Total scopes consolidés (indicatif)':this.scopesSecteurs?'Total scopes ajustés aux secteurs recalculés (indicatif)':this.bilanMixte?(this.scopesAjustes?'Total scopes historiques ajustés (indicatif)':'Total scopes historiques (référence)'):'Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
       if(this.ecartScopesReference!=null) scopeRows.push(['Écart résiduel secteurs / ventilation affichée',fmt(this.ecartScopesReference)]);
       const evitee=(this.bilanMixte ? this.referenceHistorique : this.lastSyntheseResult)?.emissionEvitee;
       if (evitee != null) {
@@ -1122,7 +1126,7 @@ export class OutilSuiviPageComponent implements OnInit {
       const afterPostesY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 20 : 340;
       autoTable(doc, {
         startY: afterPostesY,
-        head: [[this.bilanMixte?(this.scopesAjustes?'Scopes historiques ajustés — indicatifs':'Scopes historiques de référence — distincts du bilan mixte'):'Poste réglementaire BEGES', 'Émissions (tCO2e)']],
+        head: [[this.consolideMixte?'Scopes consolidés — indicatifs, source active de chaque établissement':this.scopesSecteurs?'Scopes ajustés aux secteurs recalculés — indicatifs':this.bilanMixte?(this.scopesAjustes?'Scopes historiques ajustés — indicatifs':'Scopes historiques de référence — distincts du bilan mixte'):'Poste réglementaire BEGES', 'Émissions (tCO2e)']],
         body: scopeRows,
         theme: 'grid',
         headStyles: { fillColor: [31, 78, 120], textColor: 255, fontSize: 9 },

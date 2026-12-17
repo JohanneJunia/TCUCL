@@ -17,7 +17,13 @@ public final class ReconciliationScopes {
         ACHATS("achatProduitOuService","Achats de produits ou services",3),
         IMMOBILISATIONS("immobilisationBien","Immobilisations de biens",3),
         DEPLACEMENTS_PROFESSIONNELS("deplacementProfessionnel","Déplacements professionnels",3),
-        AUTRES_EMISSIONS_INDIRECTES("autreEmissionIndirecte","Autres émissions indirectes",3);
+        AUTRES_EMISSIONS_INDIRECTES("autreEmissionIndirecte","Autres émissions indirectes",3),
+        // Postes énergie : utilisés seulement par la répartition manuelle (jamais par les hypothèses automatiques).
+        COMBUSTION("emissionDirecteCombustion","Émissions directes des sources fixes de combustion",1),
+        MOTEUR_THERMIQUE("emissionDirecteMoteurThermique","Émissions directes des sources mobiles à moteur thermique",1),
+        ELECTRICITE("emissionIndirecteConsoElec","Émissions indirectes liées à la consommation d'électricité",2),
+        RESEAU_CHALEUR("emissionIndirecteConsoVapeurChaleurFroid","Émissions indirectes liées à la vapeur, chaleur, froid",2),
+        ENERGIE_AMONT("emissionNonIncluseDansDirectOuIndirecte","Émissions liées à l'énergie non incluses (amont)",3);
         final String champ, libelle;
         final int scope;
         Poste(String champ,String libelle,int scope) { this.champ=champ; this.libelle=libelle; this.scope=scope; }
@@ -30,9 +36,57 @@ public final class ReconciliationScopes {
                 case IMMOBILISATIONS -> dto.setImmobilisationBien(v);
                 case DEPLACEMENTS_PROFESSIONNELS -> dto.setDeplacementProfessionnel(v);
                 case AUTRES_EMISSIONS_INDIRECTES -> dto.setAutreEmissionIndirecte(v);
+                case COMBUSTION -> dto.setEmissionDirecteCombustion(v);
+                case MOTEUR_THERMIQUE -> dto.setEmissionDirecteMoteurThermique(v);
+                case ELECTRICITE -> dto.setEmissionIndirecteConsoElec(v);
+                case RESEAU_CHALEUR -> dto.setEmissionIndirecteConsoVapeurChaleurFroid(v);
+                case ENERGIE_AMONT -> dto.setEmissionNonIncluseDansDirectOuIndirecte(v);
             }
         }
+        Float lire(SyntheseEGESResultatDto dto) {
+            return switch(this) {
+                case FUGITIVES -> dto.getEmissionDirecteFugitives();
+                case DOMICILE_TRAVAIL -> dto.getDeplacementDomicileTravail();
+                case DECHETS -> dto.getDechet();
+                case ACHATS -> dto.getAchatProduitOuService();
+                case IMMOBILISATIONS -> dto.getImmobilisationBien();
+                case DEPLACEMENTS_PROFESSIONNELS -> dto.getDeplacementProfessionnel();
+                case AUTRES_EMISSIONS_INDIRECTES -> dto.getAutreEmissionIndirecte();
+                case COMBUSTION -> dto.getEmissionDirecteCombustion();
+                case MOTEUR_THERMIQUE -> dto.getEmissionDirecteMoteurThermique();
+                case ELECTRICITE -> dto.getEmissionIndirecteConsoElec();
+                case RESEAU_CHALEUR -> dto.getEmissionIndirecteConsoVapeurChaleurFroid();
+                case ENERGIE_AMONT -> dto.getEmissionNonIncluseDansDirectOuIndirecte();
+            };
+        }
     }
+
+    /** Répartition saisie par l'utilisateur : un montant oublié, l'onglet d'origine et le poste de scope retenu. */
+    public record LigneManuelle(String secteur,Poste poste,BigDecimal montant) {}
+    public record PosteManuel(Poste poste,String libelle,int scope) {
+        PosteManuel(Poste p) { this(p,p.libelle,p.scope); }
+    }
+    public record SecteurManuel(String secteur,List<PosteManuel> postes) {}
+    private static SecteurManuel secteur(String nom,Poste... postes) {
+        return new SecteurManuel(nom,Arrays.stream(postes).map(PosteManuel::new).toList());
+    }
+    /** Postes proposés par onglet ; le premier est proposé par défaut. */
+    public static final List<SecteurManuel> SECTEURS_MANUELS = List.of(
+        secteur("Emissions fugitives",Poste.FUGITIVES),
+        // L'eau, comptée dans l'onglet Énergie des anciens classeurs, relève des achats (poste 9).
+        secteur("Energie",Poste.COMBUSTION,Poste.ELECTRICITE,Poste.RESEAU_CHALEUR,Poste.ENERGIE_AMONT,Poste.ACHATS),
+        secteur("Déplacements domicile - travail",Poste.DOMICILE_TRAVAIL),
+        // Flotte de véhicules : carburant (scope 1), recharge (scope 2), fabrication (immobilisations).
+        secteur("Autres déplacements France",Poste.DEPLACEMENTS_PROFESSIONNELS,Poste.MOTEUR_THERMIQUE,Poste.ELECTRICITE,Poste.IMMOBILISATIONS),
+        secteur("Déplacements internationaux",Poste.DEPLACEMENTS_PROFESSIONNELS,Poste.AUTRES_EMISSIONS_INDIRECTES),
+        secteur("Bâtiments, mobilier et parkings",Poste.IMMOBILISATIONS),
+        secteur("Numérique",Poste.IMMOBILISATIONS,Poste.ACHATS),
+        secteur("Autres immobilisations",Poste.IMMOBILISATIONS),
+        secteur("Achats",Poste.ACHATS),
+        secteur("Déchets",Poste.DECHETS));
+    static final String PREFIXE_MANUEL = "MANUELLE-";
+    private static final int MAX_LIGNES_MANUELLES = 20;
+    private static final BigDecimal MONTANT_MAX = new BigDecimal("10000000");
     private record Regle(String secteur, boolean directe, List<Poste> postes) {}
     // Seuls les postes non ambigus sont comparés directement ; les autres sont des hypothèses de périmètre.
     private static final List<Regle> REGLES = List.of(
@@ -212,6 +266,86 @@ public final class ReconciliationScopes {
         }
     }
 
+    /** Une répartition manuelle n'a de sens que si les deux totaux sont lus et diffèrent. */
+    public static boolean saisieManuellePossible(Proposition p) {
+        return p.totalSecteurs()!=null && p.totalScopes()!=null && nonNul(p.ecart());
+    }
+    static Decision activerManuelle(Proposition p,DetailsSyntheseHistorique details,List<LigneManuelle> lignes,
+                                    String motif,String auteur,String date) {
+        if (!saisieManuellePossible(p) || details==null)
+            throw new IllegalArgumentException("Totaux du classeur indisponibles ou concordants : aucune répartition à saisir.");
+        if (lignes==null || lignes.isEmpty() || lignes.size()>MAX_LIGNES_MANUELLES)
+            throw new IllegalArgumentException("Saisissez entre 1 et "+MAX_LIGNES_MANUELLES+" ligne(s) de répartition.");
+        var courant=new EnumMap<Poste,BigDecimal>(Poste.class);
+        var affectations=new ArrayList<Affectation>();
+        BigDecimal variation=BigDecimal.ZERO;
+        for (LigneManuelle l : lignes) {
+            if (l==null || l.poste()==null || l.montant()==null || l.secteur()==null)
+                throw new IllegalArgumentException("Chaque ligne demande un montant, un onglet et un poste.");
+            var secteur=SECTEURS_MANUELS.stream().filter(x->x.secteur().equals(l.secteur())).findFirst()
+                .orElseThrow(()->new IllegalArgumentException("Onglet inconnu : "+l.secteur()+"."));
+            if (secteur.postes().stream().noneMatch(x->x.poste()==l.poste()))
+                throw new IllegalArgumentException("Le poste « "+l.poste().libelle+" » ne correspond pas à l'onglet « "+l.secteur()+" ».");
+            BigDecimal montant=l.montant().stripTrailingZeros();
+            if (!nonNul(montant) || montant.abs().compareTo(MONTANT_MAX)>0 || montant.scale()>6)
+                throw new IllegalArgumentException("Montant invalide pour « "+l.secteur()+" » (non nul, 6 décimales au plus).");
+            BigDecimal origine=details.valeurs().get(l.poste().champ);
+            BigDecimal avant=courant.containsKey(l.poste()) ? courant.get(l.poste()) : origine;
+            BigDecimal apres=zero(avant).add(montant);
+            if (apres.compareTo(TOLERANCE.negate())<0)
+                throw new IllegalArgumentException("Le poste « "+l.poste().libelle+" » deviendrait négatif.");
+            courant.put(l.poste(),apres);
+            variation=variation.add(montant);
+            affectations.add(new Affectation(l.secteur(),l.poste(),l.poste().libelle,l.poste().scope,avant,apres,montant,
+                "Répartition manuelle : montant de l'onglet « "+l.secteur()+" » absent des scopes du classeur."));
+        }
+        // Partielle ou dépassant l'écart (oubli aussi côté secteurs), mais jamais un écart restant plus grand qu'au départ.
+        BigDecimal ecart=p.ecart();
+        if (ecart.subtract(variation).abs().compareTo(ecart.abs().add(TOLERANCE))>0)
+            throw new IllegalArgumentException("La répartition saisie ("+variation.toPlainString()+" tCO₂e) agrandirait l'écart de "
+                +ecart.setScale(2,java.math.RoundingMode.HALF_UP).toPlainString()+" tCO₂e au lieu de le réduire.");
+        String cle=affectations.stream().map(a->a.secteur()+"/"+a.poste()+"/"+a.delta().toPlainString()).reduce("",(a,b)->a+"|"+b);
+        String id=PREFIXE_MANUEL+UUID.nameUUIDFromBytes(cle.getBytes(StandardCharsets.UTF_8));
+        Affectation unique=affectations.size()==1?affectations.get(0):null;
+        return new Decision("VALIDER",unique==null?null:unique.poste(),variation,unique==null?null:unique.avant(),
+            unique==null?null:unique.apres(),p.totalScopes(),p.totalScopes().add(variation),motif,auteur,date,id,List.copyOf(affectations));
+    }
+    private static boolean manuelle(Decision d) { return d.hypotheseId()!=null && d.hypotheseId().startsWith(PREFIXE_MANUEL); }
+    private static void appliquerManuelle(SyntheseEGESResultatDto dto,Proposition p,Decision d) {
+        var courant=new EnumMap<Poste,BigDecimal>(Poste.class);
+        boolean valide=p.totalScopes()!=null && p.ecart()!=null && d.affectations()!=null && !d.affectations().isEmpty() && proches(d.totalAvant(),p.totalScopes())
+            && d.montant()!=null && d.totalApres()!=null && proches(d.totalApres(),p.totalScopes().add(d.montant()));
+        BigDecimal somme=BigDecimal.ZERO;
+        if (valide) for (Affectation a : d.affectations()) {
+            if (a.poste()==null || a.delta()==null || a.apres()==null) { valide=false; break; }
+            BigDecimal attendu;
+            if (courant.containsKey(a.poste())) attendu=courant.get(a.poste());
+            else { Float v=a.poste().lire(dto); attendu=v==null?null:new BigDecimal(Float.toString(v)); }
+            // Le classeur doit être celui de la décision : la valeur d'origine du poste est contrôlée.
+            // Valeur relue en float dans la synthèse : tolérance relative pour les grands montants.
+            if (!(attendu==null && a.avant()==null || attendu!=null && a.avant()!=null
+                    && attendu.subtract(a.avant()).abs().compareTo(TOLERANCE.max(a.avant().abs().movePointLeft(6)))<=0) || !proches(a.apres(),zero(a.avant()).add(a.delta()))) { valide=false; break; }
+            courant.put(a.poste(),a.apres());
+            somme=somme.add(a.delta());
+        }
+        if (!valide || !proches(somme,d.montant())) {
+            dto.ajouterAvertissementCalcul("Réconciliation historique incompatible avec le classeur : correction non appliquée.");
+            return;
+        }
+        courant.forEach((poste,v)->poste.appliquer(dto,v.floatValue()));
+        dto.setBilanCarboneTotalScope(d.totalApres().floatValue());
+        dto.retirerAvertissementEcartScopesHistorique();
+        BigDecimal reste=p.ecart().subtract(d.montant());
+        if (nonNul(reste)) dto.ajouterAvertissementCalcul("Bilan historique : écart secteur/scopes restant de "
+            +reste.abs().setScale(2,java.math.RoundingMode.HALF_UP).toPlainString()+" tCO₂e après répartition manuelle partielle (écart d'origine "
+            +p.ecart().abs().setScale(2,java.math.RoundingMode.HALF_UP).toPlainString()+" tCO₂e).");
+        dto.setNoteReconciliationScopes("Scopes historiques réconciliés manuellement : "+d.affectations().stream()
+            .map(a->a.secteur()+" → "+a.libelle()+" (scope "+a.scope()+", "+a.delta().stripTrailingZeros().toPlainString()+" tCO₂e)")
+            .reduce((a,b)->a+" ; "+b).orElse("")+". Total source : "+p.totalScopes().setScale(2,java.math.RoundingMode.HALF_UP)
+            +" tCO₂e"+(nonNul(reste)?", écart restant : "+reste.setScale(2,java.math.RoundingMode.HALF_UP).toPlainString()+" tCO₂e":"")
+            +". Décision du "+d.date()+" : "+d.motif()+". Classeur original conservé.");
+    }
+
     static Decision activer(Proposition p,String hypotheseId,String motif,String auteur,String date) {
         Hypothese h=p.hypotheses().stream().filter(x->x.id().equals(hypotheseId)).findFirst()
             .orElseThrow(()->new IllegalArgumentException("Hypothèse non disponible pour ce bilan."));
@@ -244,6 +378,7 @@ public final class ReconciliationScopes {
     }
     static void appliquer(SyntheseEGESResultatDto dto,Proposition p,Decision d) {
         if (d==null) return;
+        if (manuelle(d)) { appliquerManuelle(dto,p,d); return; }
         Hypothese h=p.hypotheses().stream().filter(x-> d.hypotheseId()!=null ? x.id().equals(d.hypotheseId()) :
             x.affectations().size()==1 && x.affectations().get(0).secteur().equals("Déplacements internationaux") &&
             x.affectations().get(0).poste()==d.poste()).findFirst().orElse(null);

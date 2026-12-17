@@ -431,6 +431,27 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         syntheseEGESResultatDto.setDeplacementProfessionnel(safeFloat(autreMobFrTotal + mobiliteInternationalGlobal));
         syntheseEGESResultatDto.setDeplacementDomicileTravail(mobiliteDomicileTravailGlobal);
 
+        // Contribution de chaque secteur aux postes de scope, mêmes formules que ci-dessus : sert à ventiler
+        // un secteur recalculé dans un bilan réconcilié par secteur.
+        var d = syntheseEGESResultatDto;
+        d.ventiler("FUGITIVES", "emissionDirecteFugitives", emissionFugitivesGlobal);
+        d.ventiler("ENERGIE", "emissionDirecteCombustion", d.getEmissionDirecteCombustion());
+        d.ventiler("ENERGIE", "emissionIndirecteConsoElec", safeFloat(safeFloat(d.getEmissionIndirecteConsoElec()) - safeFloat(totalEmissionGESElectrique)));
+        d.ventiler("ENERGIE", "emissionIndirecteConsoVapeurChaleurFroid", consoReseauVille);
+        d.ventiler("ENERGIE", "emissionNonIncluseDansDirectOuIndirecte", d.getEmissionNonIncluseDansDirectOuIndirecte());
+        d.ventiler("ENERGIE", "achatProduitOuService", consoEau);
+        d.ventiler("DOMICILE", "deplacementDomicileTravail", mobiliteDomicileTravailGlobal);
+        d.ventiler("FRANCE", "deplacementProfessionnel", autreMobFrTotal);
+        d.ventiler("FRANCE", "emissionDirecteMoteurThermique", totalEmissionGESPetrole);
+        d.ventiler("FRANCE", "emissionIndirecteConsoElec", totalEmissionGESElectrique);
+        d.ventiler("FRANCE", "immobilisationBien", totalEmissionGESFabrication);
+        d.ventiler("INTERNATIONAL", "deplacementProfessionnel", mobiliteInternationalGlobal);
+        d.ventiler("BATIMENTS", "immobilisationBien", batimentParkingGlobal);
+        d.ventiler("NUMERIQUE", "immobilisationBien", numeriqueGlobal);
+        d.ventiler("IMMOBILISATIONS", "immobilisationBien", autreImmobilisationGlobal);
+        d.ventiler("ACHATS", "achatProduitOuService", achatGlobal);
+        d.ventiler("DECHETS", "dechet", dechetGlobal);
+
         float totalScope = safeFloat(syntheseEGESResultatDto.getEmissionDirecteCombustion())
                 + safeFloat(syntheseEGESResultatDto.getEmissionDirecteMoteurThermique())
                 + safeFloat(syntheseEGESResultatDto.getEmissionDirecteFugitives())
@@ -609,6 +630,19 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
                 total.setAutreEmissionIndirecte(sommeHistorique(resultats, SyntheseEGESResultatDto::getAutreEmissionIndirecte));
                 total.setBilanCarboneTotalScope(sommeHistorique(resultats, SyntheseEGESResultatDto::getBilanCarboneTotalScope));
                 total.setEmissionEvitee(sommeHistorique(resultats, SyntheseEGESResultatDto::getEmissionEvitee));
+            } else {
+                // Sources mixtes : chaque établissement contribue par la ventilation de sa source active (formulaires
+                // recalculés, classeur réconcilié ou, pour un bilan réconcilié par secteur, ses scopes historiques de
+                // référence, ajustés aux secteurs recalculés). Résultat indicatif, présenté à part du bilan par secteur.
+                var vues = resultats.stream().map(SyntheseEGESServiceImpl::scopesActifs).toList();
+                var reference = new SyntheseEGESResultatDto();
+                reference.setBilanHistorique(true);
+                for (var champ : CHAMPS_SCOPES) champ.set().accept(reference, sommeHistorique(vues, champ.get()));
+                total.setReferenceHistorique(reference);
+                long sansVentilation = vues.stream().filter(v -> v.getBilanCarboneTotalScope() == null).count();
+                total.ajouterLimiteBilan("Scopes consolidés indicatifs : chaque établissement contribue par la ventilation de sa source active"
+                        + " (bilans réconciliés par secteur : scopes du classeur ajustés aux secteurs recalculés)."
+                        + (sansVentilation > 0 ? " " + sansVentilation + " établissement(s) sans ventilation par scope : total partiel." : ""));
             }
             boolean surfacesCompletes = resultats.stream().allMatch(r -> r.getSurfaceTotaleBatiments() != null && r.getSurfaceTotaleBatiments() > 0);
             if (surfacesCompletes) {
@@ -626,6 +660,51 @@ public class SyntheseEGESServiceImpl implements SyntheseEGESService {
         consolide.setBilanCarboneTotalConsolide(global);
         consolide.setTotalParPoste(total);
         return consolide;
+    }
+
+    private record ChampScope(java.util.function.Function<SyntheseEGESResultatDto,Float> get,
+                              java.util.function.BiConsumer<SyntheseEGESResultatDto,Float> set) {}
+    private static final java.util.List<ChampScope> CHAMPS_SCOPES = java.util.List.of(
+            new ChampScope(SyntheseEGESResultatDto::getEmissionDirecteCombustion, SyntheseEGESResultatDto::setEmissionDirecteCombustion),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionDirecteMoteurThermique, SyntheseEGESResultatDto::setEmissionDirecteMoteurThermique),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionDirecteHorsEnergie, SyntheseEGESResultatDto::setEmissionDirecteHorsEnergie),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionDirecteFugitives, SyntheseEGESResultatDto::setEmissionDirecteFugitives),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionBiomasse, SyntheseEGESResultatDto::setEmissionBiomasse),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionIndirecteConsoElec, SyntheseEGESResultatDto::setEmissionIndirecteConsoElec),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionIndirecteConsoVapeurChaleurFroid, SyntheseEGESResultatDto::setEmissionIndirecteConsoVapeurChaleurFroid),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionNonIncluseDansDirectOuIndirecte, SyntheseEGESResultatDto::setEmissionNonIncluseDansDirectOuIndirecte),
+            new ChampScope(SyntheseEGESResultatDto::getAchatProduitOuService, SyntheseEGESResultatDto::setAchatProduitOuService),
+            new ChampScope(SyntheseEGESResultatDto::getImmobilisationBien, SyntheseEGESResultatDto::setImmobilisationBien),
+            new ChampScope(SyntheseEGESResultatDto::getDechet, SyntheseEGESResultatDto::setDechet),
+            new ChampScope(SyntheseEGESResultatDto::getTransportMarchandiseAmont, SyntheseEGESResultatDto::setTransportMarchandiseAmont),
+            new ChampScope(SyntheseEGESResultatDto::getDeplacementProfessionnel, SyntheseEGESResultatDto::setDeplacementProfessionnel),
+            new ChampScope(SyntheseEGESResultatDto::getLeasingAmont, SyntheseEGESResultatDto::setLeasingAmont),
+            new ChampScope(SyntheseEGESResultatDto::getInvestissement, SyntheseEGESResultatDto::setInvestissement),
+            new ChampScope(SyntheseEGESResultatDto::getTransportVisiteursClients, SyntheseEGESResultatDto::setTransportVisiteursClients),
+            new ChampScope(SyntheseEGESResultatDto::getTransportMarchandiseAval, SyntheseEGESResultatDto::setTransportMarchandiseAval),
+            new ChampScope(SyntheseEGESResultatDto::getUtilisationProduitVendu, SyntheseEGESResultatDto::setUtilisationProduitVendu),
+            new ChampScope(SyntheseEGESResultatDto::getFinVieProduitVendu, SyntheseEGESResultatDto::setFinVieProduitVendu),
+            new ChampScope(SyntheseEGESResultatDto::getFranchiseAval, SyntheseEGESResultatDto::setFranchiseAval),
+            new ChampScope(SyntheseEGESResultatDto::getLeasingAval, SyntheseEGESResultatDto::setLeasingAval),
+            new ChampScope(SyntheseEGESResultatDto::getDeplacementDomicileTravail, SyntheseEGESResultatDto::setDeplacementDomicileTravail),
+            new ChampScope(SyntheseEGESResultatDto::getAutreEmissionIndirecte, SyntheseEGESResultatDto::setAutreEmissionIndirecte),
+            new ChampScope(SyntheseEGESResultatDto::getBilanCarboneTotalScope, SyntheseEGESResultatDto::setBilanCarboneTotalScope),
+            new ChampScope(SyntheseEGESResultatDto::getEmissionEvitee, SyntheseEGESResultatDto::setEmissionEvitee));
+
+    /** Ventilation par scope de la source active d'un établissement. */
+    static SyntheseEGESResultatDto scopesActifs(SyntheseEGESResultatDto r) {
+        if (!r.isBilanReconcilie()) return r;
+        if (r.getScopesAjustes() != null) return r.getScopesAjustes();
+        var vue = new SyntheseEGESResultatDto();
+        var ref = r.getReferenceHistorique();
+        if (ref == null) return vue;
+        for (var champ : CHAMPS_SCOPES) champ.set().accept(vue, champ.get().apply(ref));
+        // Ajustement indicatif des déchets validé dans le bilan réconcilié.
+        if (r.getDechetScopeAjuste() != null && r.getTotalScopeAjuste() != null) {
+            vue.setDechet(r.getDechetScopeAjuste());
+            vue.setBilanCarboneTotalScope(r.getTotalScopeAjuste());
+        }
+        return vue;
     }
 
     // Une valeur absente ne devient pas un zéro. Les sous-totaux connus restent affichables.

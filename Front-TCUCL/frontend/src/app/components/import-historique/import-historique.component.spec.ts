@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -99,6 +100,81 @@ describe('ImportHistoriqueComponent — suppression', () => {
     req.flush({...proposition,revision:'rev-2',active:{action:'VALIDER',poste:'DEPLACEMENTS_PROFESSIONNELS'}});
     expect(component.reconciliation?.revision).toBe('rev-2');
   });
+  it('répartit à la main un écart de scopes sur plusieurs onglets, partiellement, et envoie les lignes', () => {
+    const r: any = { annee: 2024, revision: 'rev-1', source: 'RECALCUL', journal: [], active: null, saisieManuellePossible: true,
+      secteursManuels: [{ secteur: 'Energie', postes: [{ poste: 'COMBUSTION', libelle: 'Combustion', scope: 1 }, { poste: 'ELECTRICITE', libelle: 'Électricité', scope: 2 }] },
+        { secteur: 'Achats', postes: [{ poste: 'ACHATS', libelle: 'Achats', scope: 3 }] }],
+      proposition: { totalSecteurs: 1020, totalScopes: 1000, ecart: 20, eligible: false, message: 'Écart inexpliqué', hypotheses: [], diagnostics: [], limiteAtteinte: false } };
+    component.ouvrirReconciliation(2024, dialogue);
+    const endpoint = url + '/2024/reconciliation-scopes';
+    http.expectOne(endpoint).flush(r);
+    component.ajouterLigneManuelle(); component.ajouterLigneManuelle();
+    const [a, b] = component.lignesManuelles;
+    component.changerSecteurManuel(a, 'Energie'); a.montant = 12.5;
+    expect(a.poste).toBe('COMBUSTION');
+    a.poste = 'ELECTRICITE';
+    component.changerSecteurManuel(b, 'Achats'); b.montant = 30;
+    expect(component.repartitionValide).withContext('écart agrandi (reste -22,5)').toBeFalse();
+    b.montant = 4;
+    expect(component.repartitionValide).toBeTrue();
+    expect(component.resteManuel).toBeCloseTo(3.5, 6);
+    component.motifScope = 'Oublis retrouvés';
+    component.confirmerReconciliation(false, dialogue);
+    http.expectNone(r2 => r2.method === 'POST');
+    component.absenceDoubleComptage = true;
+    component.confirmerReconciliation(false, dialogue);
+    const req = http.expectOne(x => x.url === endpoint && x.method === 'POST');
+    expect(req.request.body).toEqual({ revision: 'rev-1', hypotheseId: null, motif: 'Oublis retrouvés', confirmerAbsenceDoubleComptage: true,
+      annuler: false, refuser: false, lignes: [{ secteur: 'Energie', poste: 'ELECTRICITE', montant: 12.5 }, { secteur: 'Achats', poste: 'ACHATS', montant: 4 }] });
+    req.flush('La somme saisie dépasse l’écart.', { status: 422, statusText: 'Unprocessable' });
+    expect(component.reconciliation).withContext('la saisie reste à corriger').toBeDefined();
+    expect(component.lignesManuelles.length).toBe(2);
+  });
+  it('modifie une répartition active : lignes reprises, corrigées, puis remplacement en une seule décision', () => {
+    const active = { action: 'VALIDER', poste: null, montant: 25, posteAvant: null, posteApres: null, totalAvant: 1000, totalApres: 1025,
+      motif: 'm', auteur: 'a', date: 'd', hypotheseId: 'MANUELLE-1', affectations: [
+        { secteur: 'Energie', poste: 'ACHATS', libelle: 'Achats', scope: 3, avant: 50, apres: 59, delta: 9, justification: '' },
+        { secteur: 'Autres déplacements France', poste: 'ELECTRICITE', libelle: 'Électricité', scope: 2, avant: 100, apres: 116, delta: 16, justification: '' }] };
+    const r: any = { annee: 2024, revision: 'rev-1', source: 'RECONCILIE', journal: [active], active, saisieManuellePossible: true,
+      secteursManuels: [{ secteur: 'Energie', postes: [{ poste: 'COMBUSTION', libelle: 'Combustion', scope: 1 }, { poste: 'ACHATS', libelle: 'Achats', scope: 3 }] },
+        { secteur: 'Autres déplacements France', postes: [{ poste: 'DEPLACEMENTS_PROFESSIONNELS', libelle: 'Dépl.', scope: 3 }, { poste: 'ELECTRICITE', libelle: 'Élec.', scope: 2 }] },
+        { secteur: 'Autres immobilisations', postes: [{ poste: 'IMMOBILISATIONS', libelle: 'Immobilisations', scope: 3 }] }],
+      proposition: { totalSecteurs: 1020, totalScopes: 1000, ecart: 20, eligible: false, message: '', hypotheses: [], diagnostics: [], limiteAtteinte: false } };
+    component.ouvrirReconciliation(2024, dialogue);
+    const endpoint = url + '/2024/reconciliation-scopes';
+    http.expectOne(endpoint).flush(r);
+    component.modifierRepartition();
+    expect(component.modeRemplacement).toBeTrue();
+    expect(component.lignesManuelles).toEqual([{ montant: 9, secteur: 'Energie', poste: 'ACHATS' },
+      { montant: 16, secteur: 'Autres déplacements France', poste: 'ELECTRICITE' }]);
+    component.changerSecteurManuel(component.lignesManuelles[1], 'Autres immobilisations');
+    expect(component.lignesManuelles[1].poste).toBe('IMMOBILISATIONS');
+    component.motifScope = 'Mauvais poste corrigé'; component.absenceDoubleComptage = true;
+    component.confirmerReconciliation(false, dialogue);
+    const req = http.expectOne(x => x.url === endpoint && x.method === 'POST');
+    expect(req.request.body.remplacer).toBeTrue();
+    expect(req.request.body.lignes).toEqual([{ secteur: 'Energie', poste: 'ACHATS', montant: 9 }, { secteur: 'Autres immobilisations', poste: 'IMMOBILISATIONS', montant: 16 }]);
+    req.flush({ ...r, revision: 'rev-2' });
+    expect(component.modeRemplacement).toBeFalse();
+    expect(component.lignesManuelles.length).toBe(0);
+  });
+  it('recharge la liste quand le tableau de bord change d’établissement et ignore une réponse périmée', () => {
+    component.entiteId = 3;
+    component.ngOnChanges({ entiteId: new SimpleChange(2, 3, false) });
+    const ancienne = http.expectOne(ApiEndpoints.historiques(3));
+    component.entiteId = 4;
+    component.ngOnChanges({ entiteId: new SimpleChange(3, 4, false) });
+    http.expectOne(ApiEndpoints.historiques(4)).flush([2024]);
+    ancienne.flush([2019, 2020]);
+    expect(component.annees).toEqual([2024]);
+  });
+  it('prévient le tableau de bord quand le super admin choisit un autre établissement dans le panneau', () => {
+    const suivi = spyOn(component.entiteIdChange, 'emit');
+    component.choisirEntite(5);
+    http.expectOne(ApiEndpoints.historiques(5)).flush([]);
+    expect(suivi).toHaveBeenCalledWith(5);
+    expect(component.annees).toEqual([]);
+  });
   it('bloque le recalcul incomplet et valide uniquement les facteurs explicitement sélectionnés', () => {
     const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
       recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:['Manquant']},
@@ -155,6 +231,16 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.listeBloquee('ENTRETIENS')).toBeTrue();
     expect(component.statutLigne(component.complement.lignes[0])).toContain('Déjà présent');
   });
+  it('garde les mêmes groupes de diagnostics entre deux rafraîchissements (sinon la liste se recrée en boucle)', () => {
+    component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],lignes:[],
+      avertissements:['AUTO!B7 : erreur Excel #REF!','BATIMENTS!B45 : ligne conservée dans le classeur.','Information']};
+    const groupes=component.diagnosticsComplement;
+    expect(component.diagnosticsComplement).toBe(groupes);
+    expect(groupes.map(g=>g.titre)).toEqual(['Erreurs Excel','Données à compléter ou non transférées','Informations et vérifications']);
+    component.complement={...component.complement,avertissements:['Autre']};
+    expect(component.diagnosticsComplement).not.toBe(groupes);
+    expect(component.diagnosticsComplement[0].messages).toEqual(['Autre']);
+  });
   it('distingue identités existantes, conflits et ajouts dans les véhicules et machines', () => {
     component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],
       avertissements:['AUTO!B7 : erreur Excel #REF!','BATIMENTS!B45 : ligne conservée dans le classeur.'],
@@ -187,6 +273,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.has('prioriteClasseur')).toBeFalse();
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:true}});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
     expect(component.message).toContain('enregistré');
   });
   it('envoie une seule confirmation pour les quantités simples et les facteurs contrôlés', () => {
@@ -207,6 +294,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.get('prioriteClasseur')).toBe('true');
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({}, {status:500,statusText:'Erreur'});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
     expect(component.message).toContain('enregistré');
   });
   it('envoie les facteurs lus dans le classeur et résume la reprise en trois catégories', () => {
@@ -228,6 +316,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.get('prioriteClasseur')).toBe('true');
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:false}});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
   });
   it('présélectionne les groupes vides signalés par le back, sans toucher aux saisies existantes', () => {
     component.fichier = new File(['test'], 'test.xlsx');
@@ -243,5 +332,52 @@ describe('ImportHistoriqueComponent — suppression', () => {
       ], lignes:[]
     });
     expect([...component.remplacements].sort()).toEqual(['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q']);
+  });
+  it('affiche les erreurs bloquantes à côté du bouton de confirmation désactivé', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:['Feuille manquante : DECHETS'], avertissements:[], secteurs:{}},
+      empreinte:'abc', etablissement:'Test', champs:[], lignes:[]
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const bloc = el.querySelector('.blocages');
+    expect(bloc?.textContent).toContain('Feuille manquante : DECHETS');
+    expect((el.querySelector('.confirm-row button') as HTMLButtonElement).disabled).toBeTrue();
+  });
+  it('fait vérifier la lecture d’un classeur recalé et renvoie les correspondances choisies', () => {
+    const bilan = {annee:2024, erreurs:[], avertissements:[], secteurs:{}, correspondancesAVerifier:true,
+      correspondances:[{onglet:'ENERGIE', source:'ENERGIE', statut:'REALIGNE', lignesDeplacees:9, colonnesDeplacees:0, aVerifier:true,
+        ecarts:[{type:'NON_REPRIS', attendu:null, trouve:'Électricité hors chauffage', adresse:'ENERGIE!D14', valeurs:'1200'},
+                {type:'ABSENT', attendu:'Consommation Electricité spécifique', trouve:null, adresse:'A12'}]}]};
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({bilan, empreinte:'e1', etablissement:'Test', champs:[], lignes:[]});
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.lecture')?.textContent).toContain('Électricité hors chauffage');
+    const bouton = () => el.querySelector('.confirm-row button') as HTMLButtonElement;
+    expect(bouton().disabled).toBeTrue();
+
+    const o = component.ongletsLecture[0];
+    component.associer(o, o.ecarts[0], 'A12');
+    component.relancerAvecCorrespondances();
+    const relance = http.expectOne(url+'/apercu');
+    expect(JSON.parse((relance.request.body as FormData).get('correspondances') as string))
+      .toEqual([{onglet:'ENERGIE', adresse:'A12', libelle:'Électricité hors chauffage'}]);
+    relance.flush({bilan:{...bilan, correspondances:[{...bilan.correspondances[0], ecarts:[]}]}, empreinte:'e2', etablissement:'Test', champs:[], lignes:[]});
+    fixture.detectChanges();
+    component.lectureVerifiee = true;
+    fixture.detectChanges();
+    expect(bouton().disabled).toBeFalse();
+    component.confirmer();
+    const confirmation = http.expectOne(url+'/confirmer');
+    const corps = confirmation.request.body as FormData;
+    expect(corps.get('correspondancesVerifiees')).toBe('true');
+    expect(corps.get('empreinte')).toBe('e2');
+    expect(corps.get('correspondances')).toContain('Électricité hors chauffage');
+    confirmation.flush({annee:2024});
+    http.match(() => true).forEach(r => r.flush({rapport:{activationPossible:true}}));
   });
 });

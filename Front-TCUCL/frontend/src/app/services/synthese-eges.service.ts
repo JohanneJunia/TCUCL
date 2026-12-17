@@ -59,6 +59,8 @@ export interface SyntheseEgesResult {
   dechetScopeAjuste?: number | null;
   totalScopeAjuste?: number | null;
   referenceHistorique?: SyntheseEgesResult | null;
+  /** Bilan réconcilié par secteur : scopes du classeur ajustés aux secteurs recalculés (indicatifs). */
+  scopesAjustes?: SyntheseEgesResult | null;
   calculComplet?: boolean;
   avertissementsCalcul?: string[];
 }

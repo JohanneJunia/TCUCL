@@ -168,17 +168,18 @@ public class SyntheseEgesExcelExportServiceImpl implements SyntheseEgesExcelExpo
             SyntheseEGESResultatDto dto) {
         boolean mixte=dto.isBilanReconcilie();
         Float dechetAjuste=dto.getDechetScopeAjuste(), totalAjuste=dto.getTotalScopeAjuste();
-        boolean ajuste=mixte && dechetAjuste!=null && totalAjuste!=null;
-        Sheet sheet = workbook.createSheet(ajuste?"Scopes historiques ajustés":mixte?"Scopes historiques":"Bilan BEGES (Scopes)");
+        SyntheseEGESResultatDto scopesSecteurs=mixte?dto.getScopesAjustes():null;
+        boolean ajuste=mixte && scopesSecteurs==null && dechetAjuste!=null && totalAjuste!=null;
+        Sheet sheet = workbook.createSheet(scopesSecteurs!=null?"Scopes ajustés":ajuste?"Scopes historiques ajustés":mixte?"Scopes historiques":"Bilan BEGES (Scopes)");
 
         int rowIdx = writeMetadataBlock(
                 sheet, styles,
-                ajuste?"Ventilation historique ajustée — indicative":mixte?"Ventilation historique de référence — distincte du bilan réconcilié":"Bilan BEGES réglementaire — Répartition par scope et poste",
+                scopesSecteurs!=null?"Scopes du classeur ajustés aux secteurs recalculés — indicatifs":ajuste?"Ventilation historique ajustée — indicative":mixte?"Ventilation historique de référence — distincte du bilan réconcilié":"Bilan BEGES réglementaire — Répartition par scope et poste",
                 entiteNom, entiteType, anneeLabel, dateExport);
         if(mixte){
             double totalMixte=safeDouble(dto.getBilanCarboneTotalGlobal());
-            var ref=dto.getReferenceHistorique();
-            createCell(sheet.createRow(rowIdx++),0,ajuste?"Correction indicative des déchets ; autres postes historiques, non BEGES.":"Référence historique uniquement, non BEGES du bilan mixte.",styles.header);
+            var ref=scopesSecteurs!=null?scopesSecteurs:dto.getReferenceHistorique();
+            createCell(sheet.createRow(rowIdx++),0,scopesSecteurs!=null?"Chaque secteur recalculé remplace sa valeur du classeur, ventilée comme le recalcul ; non BEGES.":ajuste?"Correction indicative des déchets ; autres postes historiques, non BEGES.":"Référence historique uniquement, non BEGES du bilan mixte.",styles.header);
             if(ref==null){
                 createCell(sheet.createRow(rowIdx++),0,"Détails historiques indisponibles.",styles.text);
                 autoSizeColumns(sheet,3);return;

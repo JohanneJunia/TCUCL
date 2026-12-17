@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { CommonModule, registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { FormsModule } from '@angular/forms';
@@ -10,11 +10,15 @@ import { AuthService } from '../../services/auth.service';
 registerLocaleData(localeFr);
 
 interface Cellule { adresse: string; valeur: number | boolean | string; formule: boolean }
+interface EcartLecture { type: 'ONGLET' | 'APPROCHE' | 'ABSENT' | 'NON_REPRIS'; attendu: string | null; trouve: string | null; adresse: string | null; valeurs?: string | null }
+interface RapportOnglet { onglet: string; source: string | null; statut: 'CONFORME' | 'REALIGNE' | 'ABSENT'; lignesDeplacees: number; colonnesDeplacees: number; ecarts: EcartLecture[]; aVerifier: boolean }
+interface CorrespondanceLibelle { onglet: string; adresse: string; libelle: string }
 interface Bilan {
   annee: number; salaries: number; etudiants: number; nomSource: string; total: number;
   details?: { valeurs: Record<string, number> };
   secteurs: Record<string, number>; avertissements: string[]; erreurs: string[];
   postes: { nom: string; cellules: Cellule[] }[];
+  correspondances?: RapportOnglet[]; correspondancesAVerifier?: boolean;
 }
 interface Champ { cle: string; source: string; unite: string; actuelle: number | null; proposee: number; conflit: boolean }
 interface EtatChamp {
@@ -43,7 +47,11 @@ interface ComparaisonSynthese {
   reconciliationBilan?: DecisionBilan | null;
   facteursValides: {facteur: FacteurArchive; auteur: string; date: string; motif: string}[];
 }
-type PosteScope = 'FUGITIVES' | 'DOMICILE_TRAVAIL' | 'DECHETS' | 'ACHATS' | 'IMMOBILISATIONS' | 'DEPLACEMENTS_PROFESSIONNELS' | 'AUTRES_EMISSIONS_INDIRECTES';
+type PosteScope = 'FUGITIVES' | 'DOMICILE_TRAVAIL' | 'DECHETS' | 'ACHATS' | 'IMMOBILISATIONS' | 'DEPLACEMENTS_PROFESSIONNELS' | 'AUTRES_EMISSIONS_INDIRECTES'
+  | 'COMBUSTION' | 'MOTEUR_THERMIQUE' | 'ELECTRICITE' | 'RESEAU_CHALEUR' | 'ENERGIE_AMONT';
+interface SecteurManuel { secteur: string; postes: {poste: PosteScope; libelle: string; scope: number}[] }
+/** Ligne de répartition saisie à la main : montant oublié, onglet d'origine, poste de scope retenu. */
+interface LigneManuelle { montant: number | null; secteur: string; poste: PosteScope | '' }
 interface AffectationScope { secteur: string; poste: PosteScope; libelle: string; scope: number; avant: number | null;
   apres: number | null; delta: number; justification: string }
 interface HypotheseScope { id: string; type: string; affectations: AffectationScope[]; variation: number;
@@ -59,6 +67,7 @@ interface ApercuReconciliation {
     hypotheses: HypotheseScope[]; diagnostics: {secteur: string; montant: number; constat: string}[];
     limiteAtteinte: boolean; eligible: boolean; message: string };
   journal: DecisionScope[]; active: DecisionScope | null;
+  secteursManuels?: SecteurManuel[]; saisieManuellePossible?: boolean;
 }
 interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: FacteurArchive[]; reprisesSures?: string[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
@@ -67,10 +76,13 @@ interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: Facte
   styleUrls: ['./import-historique.component.scss'],
   templateUrl: './import-historique.component.html'
 })
-export class ImportHistoriqueComponent implements OnInit {
+export class ImportHistoriqueComponent implements OnInit, OnChanges {
   @Input() entiteId = 0;
   @Input() superAdmin = false;
   @Output() bilanModifie = new EventEmitter<void>();
+  /** Établissement choisi dans ce panneau : le tableau de bord le suit (liaison [(entiteId)]). */
+  @Output() entiteIdChange = new EventEmitter<number>();
+  @ViewChild('source') private champFichier?: ElementRef<HTMLInputElement>;
   comparaison?: ComparaisonSynthese;
   facteursSelectionnes = new Set<string>();
   motifFacteurs = '';
@@ -107,8 +119,20 @@ export class ImportHistoriqueComponent implements OnInit {
   get categoriesComplement(): string[] {
     return [...new Set(this.complement?.lignes.map(l=>l.poste) ?? [])];
   }
+  /** Lignes et inventaires du complément, calculés une fois par aperçu (et non à chaque rafraîchissement de l'écran). */
+  private cacheComplement?: { source: ApercuComplement; lignes: Map<string, LigneHistorique[]>; inventaires: Map<string, string[]>; diagnostics?: {titre: string; messages: string[]}[] };
+  private get cache() {
+    const a = this.complement;
+    if (!a) return undefined;
+    if (this.cacheComplement?.source !== a) this.cacheComplement = { source: a, lignes: new Map(), inventaires: new Map() };
+    return this.cacheComplement;
+  }
   lignesComplement(categorie: string): LigneHistorique[] {
-    return this.complement?.lignes.filter(l=>l.poste===categorie) ?? [];
+    const cache = this.cache;
+    if (!cache) return [];
+    let lignes = cache.lignes.get(categorie);
+    if (!lignes) { lignes = this.complement!.lignes.filter(l => l.poste === categorie); cache.lignes.set(categorie, lignes); }
+    return lignes;
   }
   listeBloquee(categorie: string): boolean {
     const lignes=this.lignesComplement(categorie);
@@ -126,9 +150,18 @@ export class ImportHistoriqueComponent implements OnInit {
     return v==null?'—':typeof v==='number'?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:6}).format(v):typeof v==='boolean'?(v?'Oui':'Non'):String(v);
   }
   libelleDifference(champ: string): string {return champ.replace(/_/g,' ');}
+  /**
+   * Groupes calculés une fois par aperçu : un nouveau tableau d'objets à chaque rafraîchissement fait recréer la liste
+   * par *ngFor, ce qui relance le rafraîchissement en boucle et bloque l'onglet du navigateur.
+   */
   get diagnosticsComplement(): {titre: string; messages: string[]}[] {
+    const cache = this.cache;
+    if (!cache) return [];
+    return cache.diagnostics ??= this.grouperDiagnostics(cache.source.avertissements ?? []);
+  }
+  private grouperDiagnostics(avertissements: string[]): {titre: string; messages: string[]}[] {
     const groupes=new Map<string,string[]>();
-    for(const m of this.complement?.avertissements ?? []){
+    for(const m of avertissements){
       const titre=m.includes('erreur Excel')?'Erreurs Excel':m.includes('non transfér')||m.includes('non import')||m.includes('conservée dans le classeur')?'Données à compléter ou non transférées':'Informations et vérifications';
       if(!groupes.has(titre))groupes.set(titre,[]);
       groupes.get(titre)!.push(m);
@@ -136,8 +169,17 @@ export class ImportHistoriqueComponent implements OnInit {
     return Array.from(groupes,([titre,messages])=>({titre,messages}));
   }
   inventaire(categorie: string): string[] {
-    const contenu=this.lignesComplement(categorie)[0]?.existants;
+    const cache = this.cache;
+    if (!cache) return [];
+    let lignes = cache.inventaires.get(categorie);
+    if (!lignes) { lignes = this.lireInventaire(categorie); cache.inventaires.set(categorie, lignes); }
+    return lignes;
+  }
+  private lireInventaire(categorie: string): string[] {
+    const contenu=this.lignesComplement(categorie).find(l=>l.existants)?.existants;
     if(!contenu)return [];
+    const pays=new Map<unknown,string>();
+    if(categorie==='VOYAGES') for(const x of this.lignesComplement(categorie)) if(!pays.has(x.valeurs?.[0])) pays.set(x.valeurs?.[0], x.description.split(' · ')[0]);
     return contenu.split('\n').map(l=>{
       try {
         const e=JSON.parse(l);
@@ -147,9 +189,8 @@ export class ImportHistoriqueComponent implements OnInit {
         if(categorie==='MOBILIER') return 'ID '+e.id+' · type '+e.valeur_enum_mobilier+' · '+e.quantite+' · '+e.date_ajout;
         if(categorie==='BATIMENTS') return 'ID '+e.id+' · '+e.nom_ou_adresse+' · '+e.date_construction+' · '+e.surface_enm2+' m²';
         if(categorie==='VOYAGES') {
-          const source=this.lignesComplement(categorie).find(x=>x.valeurs?.[0]===e.valeur_enum_mob_internationale_pays);
-          const pays=source?.description.split(' · ')[0] ?? ('Pays (code '+e.valeur_enum_mob_internationale_pays+')');
-          return 'ID '+e.id+' · '+pays+
+          const nomPays=pays.get(e.valeur_enum_mob_internationale_pays) ?? ('Pays (code '+e.valeur_enum_mob_internationale_pays+')');
+          return 'ID '+e.id+' · '+nomPays+
             ' · Pros : '+(e.pros_avion ?? 0)+' avion / '+(e.pros_train ?? 0)+' train'+
             ' · Stages : '+(e.stages_etudiants_avion ?? 0)+' avion / '+(e.stages_etudiants_train ?? 0)+' train'+
             ' · Semestres : '+(e.semestres_etudiants_avion ?? 0)+' avion / '+(e.semestres_etudiants_train ?? 0)+' train'+
@@ -236,6 +277,53 @@ export class ImportHistoriqueComponent implements OnInit {
   hypotheseScope = '';
   motifScope = '';
   absenceDoubleComptage = false;
+  lignesManuelles: LigneManuelle[] = [];
+  /** Vrai pendant la modification d'une correction déjà active : la nouvelle répartition la remplacera. */
+  modeRemplacement = false;
+
+  /** Rouvre les lignes de la correction active pour les corriger ou en ajouter. */
+  modifierRepartition() {
+    const r = this.reconciliation;
+    if (!r?.active || !r.saisieManuellePossible) return;
+    const connus = new Set((r.secteursManuels ?? []).map(x => x.secteur));
+    this.lignesManuelles = (r.active.affectations ?? []).map(a => ({
+      montant: a.delta, secteur: connus.has(a.secteur) ? a.secteur : '',
+      poste: connus.has(a.secteur) && this.postesManuels(a.secteur).some(p => p.poste === a.poste) ? a.poste : ''
+    }));
+    if (!this.lignesManuelles.length) this.ajouterLigneManuelle();
+    this.modeRemplacement = true; this.absenceDoubleComptage = false; this.hypotheseScope = '';
+  }
+  abandonnerModification() { this.modeRemplacement = false; this.lignesManuelles = []; }
+
+  /** Répartition manuelle de l'écart : on peut ajouter autant de lignes que d'oublis retrouvés (20 au plus). */
+  ajouterLigneManuelle() {
+    if (this.lignesManuelles.length >= 20) return;
+    this.hypotheseScope = '';
+    this.lignesManuelles.push({ montant: null, secteur: '', poste: '' });
+  }
+  retirerLigneManuelle(i: number) { this.lignesManuelles.splice(i, 1); }
+  postesManuels(secteur: string): SecteurManuel['postes'] {
+    return this.reconciliation?.secteursManuels?.find(s => s.secteur === secteur)?.postes ?? [];
+  }
+  changerSecteurManuel(l: LigneManuelle, secteur: string) {
+    l.secteur = secteur;
+    l.poste = this.postesManuels(secteur)[0]?.poste ?? '';
+  }
+  get totalManuel(): number {
+    return Math.round(this.lignesManuelles.reduce((t, l) => t + (Number.isFinite(l.montant) ? l.montant! : 0), 0) * 1e6) / 1e6;
+  }
+  get resteManuel(): number | null {
+    const ecart = this.reconciliation?.proposition.ecart;
+    return ecart == null ? null : Math.round((ecart - this.totalManuel) * 1e6) / 1e6;
+  }
+  /** Lignes complètes, montants non nuls ; partielle ou au-delà de l'écart, mais sans jamais l'agrandir. */
+  get repartitionValide(): boolean {
+    const ecart = this.reconciliation?.proposition.ecart;
+    if (ecart == null || !this.lignesManuelles.length) return false;
+    const completes = this.lignesManuelles.every(l => l.montant != null && Number.isFinite(l.montant) && Math.abs(l.montant) >= 0.01
+      && !!l.secteur && !!l.poste);
+    return completes && Math.abs(ecart - this.totalManuel) <= Math.abs(ecart) + 0.01;
+  }
 
   get ecartScopesImport(): number | null {
     const b = this.apercu?.bilan;
@@ -249,7 +337,9 @@ export class ImportHistoriqueComponent implements OnInit {
     const labels: Record<PosteScope,string> = {
       FUGITIVES:'Émissions fugitives', DOMICILE_TRAVAIL:'Déplacements domicile-travail', DECHETS:'Déchets',
       ACHATS:'Achats', IMMOBILISATIONS:'Immobilisations', DEPLACEMENTS_PROFESSIONNELS:'Déplacements professionnels',
-      AUTRES_EMISSIONS_INDIRECTES:'Autres émissions indirectes'
+      AUTRES_EMISSIONS_INDIRECTES:'Autres émissions indirectes', COMBUSTION:'Combustion (sources fixes)',
+      MOTEUR_THERMIQUE:'Sources mobiles à moteur thermique', ELECTRICITE:'Électricité', RESEAU_CHALEUR:'Vapeur, chaleur, froid',
+      ENERGIE_AMONT:'Énergie non incluse (amont)'
     };
     return poste ? labels[poste] : 'Plusieurs postes';
   }
@@ -274,6 +364,8 @@ export class ImportHistoriqueComponent implements OnInit {
     this.hypotheseScope = '';
     this.motifScope = '';
     this.absenceDoubleComptage = false;
+    this.lignesManuelles = [];
+    this.modeRemplacement = false;
     dialogue.showModal();
     this.occupe = true;
     this.http.get<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/reconciliation-scopes',
@@ -288,21 +380,28 @@ export class ImportHistoriqueComponent implements OnInit {
   }
   confirmerReconciliation(annuler: boolean, dialogue: HTMLDialogElement, refuser = false) {
     const r = this.reconciliation, cible = this.cibleReconciliation;
+    const manuelle = !annuler && !refuser && this.lignesManuelles.length > 0;
+    const remplacer = manuelle && this.modeRemplacement && !!r?.active;
     if (this.occupe || !r || !cible || cible.entiteId !== this.entiteId || cible.annee !== r.annee ||
-        !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active : !!r.active || !this.optionScope || !this.absenceDoubleComptage)) return;
+        !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active :
+          (!!r.active && !remplacer) || !this.absenceDoubleComptage || (manuelle ? !this.repartitionValide : !this.optionScope))) return;
     this.occupe = true;
     this.erreurReconciliation = '';
     this.http.post<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/reconciliation-scopes',
-      { revision: r.revision, hypotheseId: annuler ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
-        confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser },
+      { revision: r.revision, hypotheseId: annuler || manuelle ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
+        confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser,
+        ...(manuelle ? { lignes: this.lignesManuelles.map(l => ({ secteur: l.secteur, poste: l.poste, montant: l.montant })) } : {}),
+        ...(remplacer ? { remplacer: true } : {}) },
       {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
         next: a => {
-          this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = '';
-          this.message = refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
+          this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = ''; this.lignesManuelles = [];
+          this.modeRemplacement = false;
+          this.message = remplacer ? 'Répartition modifiée : l’ancienne correction est annulée et la nouvelle appliquée (journal conservé).' : refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
             'Réconciliation enregistrée. Le classeur original reste inchangé.';
           this.bilanModifie.emit();
         },
-        error: e => { this.erreurReconciliation = this.texteErreurSuppression(e); this.reconciliation = undefined; }
+        // Une saisie refusée (400/422) reste à l'écran pour être corrigée ; un bilan modifié entre-temps (409) doit être rechargé.
+        error: e => { this.erreurReconciliation = this.texteErreurSuppression(e); if (e.status === 409 || e.status === 404) this.reconciliation = undefined; }
       });
   }
 
@@ -408,27 +507,77 @@ export class ImportHistoriqueComponent implements OnInit {
     }
     this.changerEntite();
   }
+  /** Le tableau de bord change d'établissement : la liste des bilans doit suivre, sans attendre un aller-retour. */
+  ngOnChanges(changes: SimpleChanges) {
+    const c = changes['entiteId'];
+    if (c && !c.firstChange && c.previousValue !== c.currentValue) this.changerEntite();
+  }
+  /** Choix dans le panneau (super admin) : recharger et prévenir le tableau de bord. */
+  choisirEntite(id: number) {
+    this.entiteId = id;
+    this.changerEntite();
+    this.entiteIdChange.emit(id);
+  }
   changerEntite() {
-    this.annees=[]; this.reinitialiser();
+    this.annees=[]; this.reinitialiser(); this.viderFichier();
     if (!this.entiteId) return;
+    const entite = this.entiteId;
     this.occupe=true;
     this.http.get<number[]>(this.url,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
-      .subscribe({next: a => this.annees=a, error: e=>this.erreur(e)});
+      // Une réponse arrivée après un autre changement d'établissement est ignorée.
+      .subscribe({next: a => { if (this.entiteId === entite) this.annees=a; }, error: e=>this.erreur(e)});
   }
-  reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; }
-  choisir(input: HTMLInputElement) { this.reinitialiser(); this.fichier=input.files?.[0]; }
+  /** Liste relue depuis le serveur (après un import ou une suppression). */
+  rafraichirAnnees() {
+    const entite = this.entiteId;
+    if (!entite) return;
+    this.http.get<number[]>(this.url,{headers:this.headers})
+      .subscribe({next: a => { if (this.entiteId === entite) this.annees=a; }, error: () => {}});
+  }
+  private viderFichier() {
+    this.fichier = undefined;
+    if (this.champFichier?.nativeElement) this.champFichier.nativeElement.value = '';
+  }
+  reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; this.lectureVerifiee=false; }
+  choisir(input: HTMLInputElement) { this.reinitialiser(); this.correspondances.clear(); this.fichier=input.files?.[0]; }
+
+  /** Lecture du classeur recalé sur le modèle : correspondances proposées par l'utilisateur, clé « onglet|libellé lu ». */
+  correspondances = new Map<string, CorrespondanceLibelle>();
+  lectureVerifiee = false;
+  get ongletsLecture(): RapportOnglet[] {
+    return (this.apercu?.bilan.correspondances ?? []).filter(o => o.statut !== 'CONFORME' || o.ecarts.some(e => e.type !== 'ABSENT'));
+  }
+  ecartsLecture(o: RapportOnglet, type: EcartLecture['type']): EcartLecture[] { return o.ecarts.filter(e => e.type === type); }
+  libelleOnglet(o: RapportOnglet): string {
+    return o.statut === 'ABSENT' ? 'Absent du classeur' : o.statut === 'CONFORME' ? 'Conforme'
+      : 'Recalé (' + o.lignesDeplacees + ' ligne(s), ' + o.colonnesDeplacees + ' colonne(s) déplacées)';
+  }
+  cleCorrespondance(o: RapportOnglet, e: EcartLecture): string { return o.onglet + '|' + (e.trouve ?? ''); }
+  cibleCorrespondance(o: RapportOnglet, e: EcartLecture): string { return this.correspondances.get(this.cleCorrespondance(o, e))?.adresse ?? ''; }
+  associer(o: RapportOnglet, e: EcartLecture, adresse: string) {
+    const cle = this.cleCorrespondance(o, e);
+    if (!adresse || !e.trouve) this.correspondances.delete(cle);
+    else this.correspondances.set(cle, { onglet: o.onglet, adresse, libelle: e.trouve });
+  }
+  private ajouterCorrespondances(body: FormData) {
+    if (this.correspondances.size) body.append('correspondances', JSON.stringify([...this.correspondances.values()]));
+  }
+  relancerAvecCorrespondances() { this.analyser(true); }
   private erreur(e: HttpErrorResponse) {
     this.message=typeof e.error==='string' ? e.error : 'La demande a échoué (HTTP '+e.status+').';
   }
-  analyser() {
+  analyser(garderCorrespondances = false) {
     if(!this.fichier) return;
+    if (!garderCorrespondances) this.correspondances.clear();
     this.reinitialiser(); this.occupe=true;
     const body=new FormData(); body.append('file',this.fichier);
+    this.ajouterCorrespondances(body);
     this.http.post<Apercu>(this.url+'/apercu',body,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
       .subscribe({next:a=>{ this.preparerImport(a); },error:e=>this.erreur(e)});
   }
   confirmer(dialogue?: HTMLDialogElement) {
     if(!this.apercu || !this.fichier || this.apercu.existe || this.apercu.bilan.erreurs.length) return;
+    if(this.apercu.bilan.correspondancesAVerifier && !this.lectureVerifiee) return;
     const ecart = this.ecartScopesImport;
     const entiteImport = this.entiteId;
     const ouvrir = !!this.apercu.propositionScopes?.eligible || (ecart != null && Math.abs(ecart) > 0.01);
@@ -437,10 +586,13 @@ export class ImportHistoriqueComponent implements OnInit {
     if (this.prioriteClasseur && this.nombreFacteursClasseur)
       body.append('prioriteClasseur','true');
     for (const cle of this.remplacements) body.append("remplacer",cle);
+    this.ajouterCorrespondances(body);
+    if (this.lectureVerifiee) body.append('correspondancesVerifiees','true');
     this.occupe=true;
     this.http.post<{annee:number}>(this.url+'/confirmer',body,{headers:this.headers})
       .pipe(finalize(()=>{ this.occupe=false; if (ouvrir && nouvelAn != null && dialogue && this.entiteId === entiteImport) this.ouvrirReconciliation(nouvelAn,dialogue); })).subscribe({
-        next:r=>{ nouvelAn=r.annee; this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.comparerApresImport(entiteImport,r.annee); this.bilanModifie.emit(); },
+        next:r=>{ nouvelAn=r.annee; if (this.entiteId === entiteImport) { this.annees=[r.annee,...this.annees.filter(a=>a!==r.annee)]; this.rafraichirAnnees(); }
+          this.apercu=undefined; this.viderFichier(); this.comparerApresImport(entiteImport,r.annee); this.bilanModifie.emit(); },
         error:e=>{ if(e.status===409) this.apercu=undefined; this.erreur(e); }
       });
   }

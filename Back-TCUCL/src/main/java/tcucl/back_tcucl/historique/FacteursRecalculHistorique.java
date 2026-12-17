@@ -204,12 +204,17 @@ public final class FacteursRecalculHistorique implements AutoCloseable {
             !texte(c,train+Integer.toString(6+d),"EGES moyen train nombre")||!texte(c,total+Integer.toString(6+d),"EGES total")||
             !texte(c,totalTrainees+Integer.toString(6+d),"EGES total avec trainées de condensation"))return;
         var pays=tcucl.back_tcucl.entity.onglet.mobInternationale.enums.EnumMobInternationale_Pays.values();
+        String dist=null;
+        for(char col='I';col<='M';col++)
+            if(cle(Objects.toString(c.get(""+col+(6+d)),"")).startsWith("DISTANCE MOYENNE")){dist=""+col;break;}
+        final String colDistance=dist;
+        java.util.function.IntFunction<tcucl.back_tcucl.entity.onglet.mobInternationale.enums.EnumMobInternationale_Pays> paysLigne=
+            k->FormatHistorique.pays(c.get("B"+k),colDistance==null?null:c.get(colDistance+k));
         for(int r=9+d;r<=124+d;r++){
-            String libelle=Objects.toString(c.get("B"+r),"");
-            var p=FormatHistorique.pays(libelle);
+            var p=paysLigne.apply(r);
             if(p==null)continue;
             int doublons=0;
-            for(int k=9+d;k<=124+d;k++)if(FormatHistorique.pays(c.get("B"+k))==p)doublons++;
+            for(int k=9+d;k<=124+d;k++)if(paysLigne.apply(k)==p)doublons++;
             if(doublons!=1)continue;
             BigDecimal a=BigDecimal.ZERO,t=BigDecimal.ZERO;boolean ok=true;
             for(int j=0;j<fin;j++){

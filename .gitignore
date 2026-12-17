@@ -69,3 +69,6 @@ docker-compose.*.yml
 # --- Safety: ignore any OS-specific hidden temp files ---
 *~ 
 # End of file
+
+# Classeurs réels d'établissements : jamais dans le dépôt
+Back-TCUCL/src/test/resources/bilans/junia-*.xlsx

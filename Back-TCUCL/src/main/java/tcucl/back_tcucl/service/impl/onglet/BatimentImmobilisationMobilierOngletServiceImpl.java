@@ -1,5 +1,7 @@
 package tcucl.back_tcucl.service.impl.onglet;
 
+import tcucl.back_tcucl.entity.onglet.batiment.enums.EnumBatiment_TypeStructure;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -222,7 +224,10 @@ public class BatimentImmobilisationMobilierOngletServiceImpl implements Batiment
         if (batiment.getTypeStructure() == null) {
             return 0f;
         }
-        float facteur = valeur(facteurBatiment(anneeBilan, batiment.getTypeBatiment(), batiment.getTypeStructure().toString()));
+        // Structure inconnue d'un bâtiment réhabilité : facteur « Réhabilitation » du référentiel, comme dans le classeur.
+        String structure = batiment.getTypeStructure() == EnumBatiment_TypeStructure.NA && batiment.getDateDerniereGrosseRenovation() != null
+                ? "REHABILITATION" : batiment.getTypeStructure().toString();
+        float facteur = valeur(facteurBatiment(anneeBilan, batiment.getTypeBatiment(), structure));
         return facteur * enFloat(batiment.getSurfaceEnM2()) / (DUREE_AMORTISSEMENT_BATIMENT * 1000f);
     }
 
