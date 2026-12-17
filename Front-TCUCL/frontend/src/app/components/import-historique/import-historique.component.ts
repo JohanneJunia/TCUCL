@@ -47,7 +47,11 @@ interface ComparaisonSynthese {
   reconciliationBilan?: DecisionBilan | null;
   facteursValides: {facteur: FacteurArchive; auteur: string; date: string; motif: string}[];
 }
-type PosteScope = 'FUGITIVES' | 'DOMICILE_TRAVAIL' | 'DECHETS' | 'ACHATS' | 'IMMOBILISATIONS' | 'DEPLACEMENTS_PROFESSIONNELS' | 'AUTRES_EMISSIONS_INDIRECTES';
+type PosteScope = 'FUGITIVES' | 'DOMICILE_TRAVAIL' | 'DECHETS' | 'ACHATS' | 'IMMOBILISATIONS' | 'DEPLACEMENTS_PROFESSIONNELS' | 'AUTRES_EMISSIONS_INDIRECTES'
+  | 'COMBUSTION' | 'MOTEUR_THERMIQUE' | 'ELECTRICITE' | 'RESEAU_CHALEUR' | 'ENERGIE_AMONT';
+interface SecteurManuel { secteur: string; postes: {poste: PosteScope; libelle: string; scope: number}[] }
+/** Ligne de répartition saisie à la main : montant oublié, onglet d'origine, poste de scope retenu. */
+interface LigneManuelle { montant: number | null; secteur: string; poste: PosteScope | '' }
 interface AffectationScope { secteur: string; poste: PosteScope; libelle: string; scope: number; avant: number | null;
   apres: number | null; delta: number; justification: string }
 interface HypotheseScope { id: string; type: string; affectations: AffectationScope[]; variation: number;
@@ -63,6 +67,7 @@ interface ApercuReconciliation {
     hypotheses: HypotheseScope[]; diagnostics: {secteur: string; montant: number; constat: string}[];
     limiteAtteinte: boolean; eligible: boolean; message: string };
   journal: DecisionScope[]; active: DecisionScope | null;
+  secteursManuels?: SecteurManuel[]; saisieManuellePossible?: boolean;
 }
 interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: FacteurArchive[]; reprisesSures?: string[]; anneeACreer: boolean; champs: Champ[]; lignes: LigneHistorique[]; etablissement: string; empreinte: string; existe: boolean; bilan: Bilan; propositionScopes?: ApercuReconciliation["proposition"] }
 
@@ -269,6 +274,37 @@ export class ImportHistoriqueComponent implements OnInit {
   hypotheseScope = '';
   motifScope = '';
   absenceDoubleComptage = false;
+  lignesManuelles: LigneManuelle[] = [];
+
+  /** Répartition manuelle de l'écart : on peut ajouter autant de lignes que d'oublis retrouvés (20 au plus). */
+  ajouterLigneManuelle() {
+    if (this.lignesManuelles.length >= 20) return;
+    this.hypotheseScope = '';
+    this.lignesManuelles.push({ montant: null, secteur: '', poste: '' });
+  }
+  retirerLigneManuelle(i: number) { this.lignesManuelles.splice(i, 1); }
+  postesManuels(secteur: string): SecteurManuel['postes'] {
+    return this.reconciliation?.secteursManuels?.find(s => s.secteur === secteur)?.postes ?? [];
+  }
+  changerSecteurManuel(l: LigneManuelle, secteur: string) {
+    l.secteur = secteur;
+    l.poste = this.postesManuels(secteur)[0]?.poste ?? '';
+  }
+  get totalManuel(): number {
+    return Math.round(this.lignesManuelles.reduce((t, l) => t + (Number.isFinite(l.montant) ? l.montant! : 0), 0) * 1e6) / 1e6;
+  }
+  get resteManuel(): number | null {
+    const ecart = this.reconciliation?.proposition.ecart;
+    return ecart == null ? null : Math.round((ecart - this.totalManuel) * 1e6) / 1e6;
+  }
+  /** Lignes complètes, montants non nuls ; partielle ou au-delà de l'écart, mais sans jamais l'agrandir. */
+  get repartitionValide(): boolean {
+    const ecart = this.reconciliation?.proposition.ecart;
+    if (ecart == null || !this.lignesManuelles.length) return false;
+    const completes = this.lignesManuelles.every(l => l.montant != null && Number.isFinite(l.montant) && Math.abs(l.montant) >= 0.01
+      && !!l.secteur && !!l.poste);
+    return completes && Math.abs(ecart - this.totalManuel) <= Math.abs(ecart) + 0.01;
+  }
 
   get ecartScopesImport(): number | null {
     const b = this.apercu?.bilan;
@@ -282,7 +318,9 @@ export class ImportHistoriqueComponent implements OnInit {
     const labels: Record<PosteScope,string> = {
       FUGITIVES:'Émissions fugitives', DOMICILE_TRAVAIL:'Déplacements domicile-travail', DECHETS:'Déchets',
       ACHATS:'Achats', IMMOBILISATIONS:'Immobilisations', DEPLACEMENTS_PROFESSIONNELS:'Déplacements professionnels',
-      AUTRES_EMISSIONS_INDIRECTES:'Autres émissions indirectes'
+      AUTRES_EMISSIONS_INDIRECTES:'Autres émissions indirectes', COMBUSTION:'Combustion (sources fixes)',
+      MOTEUR_THERMIQUE:'Sources mobiles à moteur thermique', ELECTRICITE:'Électricité', RESEAU_CHALEUR:'Vapeur, chaleur, froid',
+      ENERGIE_AMONT:'Énergie non incluse (amont)'
     };
     return poste ? labels[poste] : 'Plusieurs postes';
   }
@@ -307,6 +345,7 @@ export class ImportHistoriqueComponent implements OnInit {
     this.hypotheseScope = '';
     this.motifScope = '';
     this.absenceDoubleComptage = false;
+    this.lignesManuelles = [];
     dialogue.showModal();
     this.occupe = true;
     this.http.get<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/reconciliation-scopes',
@@ -321,21 +360,25 @@ export class ImportHistoriqueComponent implements OnInit {
   }
   confirmerReconciliation(annuler: boolean, dialogue: HTMLDialogElement, refuser = false) {
     const r = this.reconciliation, cible = this.cibleReconciliation;
+    const manuelle = !annuler && !refuser && this.lignesManuelles.length > 0;
     if (this.occupe || !r || !cible || cible.entiteId !== this.entiteId || cible.annee !== r.annee ||
-        !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active : !!r.active || !this.optionScope || !this.absenceDoubleComptage)) return;
+        !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active :
+          !!r.active || !this.absenceDoubleComptage || (manuelle ? !this.repartitionValide : !this.optionScope))) return;
     this.occupe = true;
     this.erreurReconciliation = '';
     this.http.post<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/reconciliation-scopes',
-      { revision: r.revision, hypotheseId: annuler ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
-        confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser },
+      { revision: r.revision, hypotheseId: annuler || manuelle ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
+        confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser,
+        ...(manuelle ? { lignes: this.lignesManuelles.map(l => ({ secteur: l.secteur, poste: l.poste, montant: l.montant })) } : {}) },
       {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
         next: a => {
-          this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = '';
+          this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = ''; this.lignesManuelles = [];
           this.message = refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
             'Réconciliation enregistrée. Le classeur original reste inchangé.';
           this.bilanModifie.emit();
         },
-        error: e => { this.erreurReconciliation = this.texteErreurSuppression(e); this.reconciliation = undefined; }
+        // Une saisie refusée (400/422) reste à l'écran pour être corrigée ; un bilan modifié entre-temps (409) doit être rechargé.
+        error: e => { this.erreurReconciliation = this.texteErreurSuppression(e); if (e.status === 409 || e.status === 404) this.reconciliation = undefined; }
       });
   }
 

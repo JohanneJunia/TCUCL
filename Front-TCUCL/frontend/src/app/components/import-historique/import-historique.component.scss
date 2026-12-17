@@ -197,3 +197,10 @@ dialog.dialogue-suppression {
 .pastille.prete { color: #1d6b3a; }
 .pastille.verifier { color: #8a5300; }
 .pastille.completer { color: #a32020; }
+
+.repartition { margin: 18px 0; padding: 14px 16px; border: 1px solid #dce5f0; border-radius: 12px; background: #f8fbff; }
+.repartition h3 { margin-top: 0; }
+.repartition input[type=number] { width: 7.5rem; }
+.repartition select { width: 100%; max-width: 19rem; }
+.repartition td:last-child { white-space: nowrap; }
+.repartition .hint { color: #59677c; font-size: .9rem; }

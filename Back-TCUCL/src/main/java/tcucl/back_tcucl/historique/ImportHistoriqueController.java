@@ -319,11 +319,17 @@ public class ImportHistoriqueController {
 
     public record ApercuReconciliation(int annee,String revision,String source,
             ReconciliationScopes.Proposition proposition,List<ReconciliationScopes.Decision> journal,
-            ReconciliationScopes.Decision active) {}
+            ReconciliationScopes.Decision active,List<ReconciliationScopes.SecteurManuel> secteursManuels,
+            boolean saisieManuellePossible) {}
     public record DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,
-            String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler,String hypotheseId,boolean refuser) {
+            String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler,String hypotheseId,boolean refuser,
+            List<ReconciliationScopes.LigneManuelle> lignes) {
         public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler) {
-            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false);
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false,null);
+        }
+        public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,
+                                     boolean annuler,String hypotheseId,boolean refuser) {
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,null);
         }
     }
     private record ArchiveReconciliation(String revision,String source,String historique,byte[] classeur,String journal) {}
@@ -344,7 +350,8 @@ public class ImportHistoriqueController {
         var details = SyntheseAvecHistorique.lireDetails(json,arbre,a.classeur());
         var proposition = ReconciliationScopes.proposer(arbre,details);
         var journal = SyntheseAvecHistorique.lireJournal(json,a.journal());
-        return new ApercuReconciliation(annee,a.revision(),a.source(),proposition,journal,ReconciliationScopes.active(journal));
+        return new ApercuReconciliation(annee,a.revision(),a.source(),proposition,journal,ReconciliationScopes.active(journal),
+            ReconciliationScopes.SECTEURS_MANUELS,ReconciliationScopes.saisieManuellePossible(proposition));
     }
 
     @GetMapping("/{annee}/reconciliation-scopes")
@@ -384,8 +391,15 @@ public class ImportHistoriqueController {
         } else {
             if (apercu.active() != null) return ResponseEntity.status(409).body("Une réconciliation est déjà active. Annulez-la avant une nouvelle décision.");
             if (!demande.confirmerAbsenceDoubleComptage()) return ResponseEntity.badRequest().body("Vérification de l'absence de double comptage obligatoire.");
+            boolean manuelle = demande.lignes()!=null && !demande.lignes().isEmpty();
+            if (manuelle && (demande.hypotheseId()!=null || demande.poste()!=null))
+                return ResponseEntity.badRequest().body("Choisissez une hypothèse calculée ou une répartition manuelle, pas les deux.");
             try {
-                decision = demande.hypotheseId()!=null ?
+                decision = manuelle ?
+                    ReconciliationScopes.activerManuelle(apercu.proposition(),
+                        SyntheseAvecHistorique.lireDetails(json,json.readTree(a.historique()),a.classeur()),
+                        demande.lignes(),demande.motif().strip(),utilisateur.getName(),date) :
+                    demande.hypotheseId()!=null ?
                     ReconciliationScopes.activer(apercu.proposition(),demande.hypotheseId(),demande.motif().strip(),utilisateur.getName(),date) :
                     ReconciliationScopes.activer(apercu.proposition(),demande.poste(),demande.motif().strip(),utilisateur.getName(),date);
             } catch (IllegalArgumentException e) { return ResponseEntity.status(422).body(e.getMessage()); }

@@ -135,4 +135,30 @@ class SyntheseEGESRegressionTest {
         assertFalse(resultat.getTotalParPoste().isCalculComplet());
         assertTrue(resultat.getTotalParPoste().getAvertissementsCalcul().stream().anyMatch(a1 -> a1.startsWith("École A")));
     }
+
+    @Test
+    void additionneLesScopesDeLaSourceActiveDansUneVueMixte() {
+        var a = new tcucl.back_tcucl.entity.Entite("École A", "EDUC_SUP"); a.setId(1L);
+        var b = new tcucl.back_tcucl.entity.Entite("École B", "EDUC_SUP"); b.setId(2L);
+        when(entites.getAllEntites()).thenReturn(java.util.List.of(a,b));
+        // A : recalcul depuis les formulaires (scopes calculés). B : bilan réconcilié par secteur, déchets ajustés.
+        var recalcul = new tcucl.back_tcucl.dto.SyntheseEGESResultatDto();
+        recalcul.setBilanHistorique(true); recalcul.setBilanCarboneTotalGlobal(30f);
+        recalcul.setDechet(10f); recalcul.setDeplacementProfessionnel(20f); recalcul.setBilanCarboneTotalScope(30f);
+        var ref = new tcucl.back_tcucl.dto.SyntheseEGESResultatDto();
+        ref.setDechet(5f); ref.setAchatProduitOuService(40f); ref.setBilanCarboneTotalScope(45f);
+        var mixte = new tcucl.back_tcucl.dto.SyntheseEGESResultatDto();
+        mixte.setBilanHistorique(true); mixte.setSourceBilan("RECONCILIE"); mixte.setBilanCarboneTotalGlobal(48f);
+        mixte.setReferenceHistorique(ref); mixte.setDechetScopeAjuste(8f); mixte.setTotalScopeAjuste(48f);
+        var resultat = service.consolider(2026, (id, annee) -> id == 1L ? recalcul : mixte).getTotalParPoste();
+        assertEquals("CONSOLIDE_MIXTE", resultat.getSourceBilan());
+        var scopes = resultat.getReferenceHistorique();
+        assertNotNull(scopes);
+        assertEquals(18f, scopes.getDechet());
+        assertEquals(40f, scopes.getAchatProduitOuService());
+        assertEquals(20f, scopes.getDeplacementProfessionnel());
+        assertEquals(78f, scopes.getBilanCarboneTotalScope());
+        assertNull(resultat.getDechet(), "les champs actifs du bilan mixte restent vides");
+        assertTrue(resultat.getLimitesBilan().stream().anyMatch(l -> l.startsWith("Scopes consolidés indicatifs")));
+    }
 }

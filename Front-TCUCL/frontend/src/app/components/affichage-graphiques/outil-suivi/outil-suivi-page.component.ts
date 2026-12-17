@@ -37,6 +37,7 @@ export class OutilSuiviPageComponent implements OnInit {
   referenceHistorique?: import('../../../services/synthese-eges.service').SyntheseEgesResult | null;
   libelleTotal=libelleTotalBilan;
   get bilanMixte(): boolean {return this.sourceBilan==='RECONCILIE'||this.sourceBilan==='CONSOLIDE_MIXTE';}
+  get consolideMixte(): boolean {return this.sourceBilan==='CONSOLIDE_MIXTE';}
   get scopeReference(): boolean {return this.bilanMixte && !!this.referenceHistorique && this.scopes.some(s => s.value !== null);}
   get ecartScopesReference(): number | null {
     return this.scopeReference && this.scopesTotal!=null ? this.total-this.scopesTotal : null;
@@ -1112,7 +1113,7 @@ export class OutilSuiviPageComponent implements OnInit {
       // Tableau 2 : Bilan réglementaire BEGES par Scope / Poste
       const scopeRows = this.bilanMixte && !this.scopeReference
         ? [["Ventilation historique indisponible", "—"]] : this.scopes.map(sc => [sc.label, fmt(sc.value)]);
-      scopeRows.push([this.bilanMixte?(this.scopesAjustes?'Total scopes historiques ajustés (indicatif)':'Total scopes historiques (référence)'):'Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
+      scopeRows.push([this.consolideMixte?'Total scopes consolidés (indicatif)':this.bilanMixte?(this.scopesAjustes?'Total scopes historiques ajustés (indicatif)':'Total scopes historiques (référence)'):'Bilan carbone total (Scopes)', fmt(this.scopesTotal)]);
       if(this.ecartScopesReference!=null) scopeRows.push(['Écart résiduel secteurs / ventilation affichée',fmt(this.ecartScopesReference)]);
       const evitee=(this.bilanMixte ? this.referenceHistorique : this.lastSyntheseResult)?.emissionEvitee;
       if (evitee != null) {
@@ -1122,7 +1123,7 @@ export class OutilSuiviPageComponent implements OnInit {
       const afterPostesY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 20 : 340;
       autoTable(doc, {
         startY: afterPostesY,
-        head: [[this.bilanMixte?(this.scopesAjustes?'Scopes historiques ajustés — indicatifs':'Scopes historiques de référence — distincts du bilan mixte'):'Poste réglementaire BEGES', 'Émissions (tCO2e)']],
+        head: [[this.consolideMixte?'Scopes consolidés — indicatifs, source active de chaque établissement':this.bilanMixte?(this.scopesAjustes?'Scopes historiques ajustés — indicatifs':'Scopes historiques de référence — distincts du bilan mixte'):'Poste réglementaire BEGES', 'Émissions (tCO2e)']],
         body: scopeRows,
         theme: 'grid',
         headStyles: { fillColor: [31, 78, 120], textColor: 255, fontSize: 9 },

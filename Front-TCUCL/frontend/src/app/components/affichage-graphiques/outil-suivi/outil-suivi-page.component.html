@@ -646,11 +646,12 @@
         </tbody>
       </table>
 
-      <h2 class="table-title" style="margin-top: 32px;">{{ bilanMixte ? (scopesAjustes ? "SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)" : "SCOPES HISTORIQUES DE RÉFÉRENCE") : "BILAN PAR SCOPE / POSTES" }}</h2>
-      <p *ngIf="bilanMixte">Ventilation historique distincte du bilan réglementaire. Seuls les ajustements justifiés sont appliqués. Le symbole — indique une donnée indisponible, et non zéro.</p>
+      <h2 class="table-title" style="margin-top: 32px;">{{ consolideMixte ? "SCOPES CONSOLIDÉS (INDICATIFS)" : bilanMixte ? (scopesAjustes ? "SCOPES HISTORIQUES AJUSTÉS (INDICATIFS)" : "SCOPES HISTORIQUES DE RÉFÉRENCE") : "BILAN PAR SCOPE / POSTES" }}</h2>
+      <p *ngIf="consolideMixte">Somme des ventilations par scope de la source active de chaque établissement (formulaires recalculés, classeur réconcilié, ou scopes historiques de référence d’un bilan réconcilié par secteur). Le symbole — indique une donnée indisponible, et non zéro.</p>
+      <p *ngIf="bilanMixte && !consolideMixte">Ventilation historique distincte du bilan réglementaire. Seuls les ajustements justifiés sont appliqués. Le symbole — indique une donnée indisponible, et non zéro.</p>
       <p *ngIf="ecartScopesReference !== null">Écart résiduel entre secteurs et ventilation affichée : <strong>{{ecartScopesReference | number:'1.0-3'}} tCO₂e</strong>.</p>
       <p *ngIf="scopesAjustes">Déchets avant ajustement : {{ referenceHistorique?.dechet | number:'1.0-3' }} tCO₂e. Les autres postes restent historiques.</p>
-      <details *ngIf="referenceHistorique?.avertissementsCalcul?.length"><summary>Limites de la référence historique</summary><ul><li *ngFor="let a of referenceHistorique?.avertissementsCalcul">{{a}}</li></ul></details>
+      <details *ngIf="!consolideMixte && referenceHistorique?.avertissementsCalcul?.length"><summary>Limites de la référence historique</summary><ul><li *ngFor="let a of referenceHistorique?.avertissementsCalcul">{{a}}</li></ul></details>
       <p *ngIf="bilanMixte && !scopeReference">Aucune ventilation historique disponible pour ce périmètre.</p>
       <table *ngIf="!bilanMixte || scopeReference" class="indicator-table">
         <thead>
@@ -665,7 +666,7 @@
             <td>{{ sc.value === null ? '—' : sc.value }}</td>
           </tr>
           <tr class="total">
-            <td>{{ bilanMixte ? (scopesAjustes ? "Total des scopes historiques ajustés (indicatif)" : "Total des scopes historiques (référence)") : (avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total") }}</td>
+            <td>{{ consolideMixte ? "Total des scopes consolidés (indicatif)" : bilanMixte ? (scopesAjustes ? "Total des scopes historiques ajustés (indicatif)" : "Total des scopes historiques (référence)") : (avertissementsCalcul.length ? "Sous-total provisoire" : "Bilan carbone total") }}</td>
             <td>{{ scopesTotal === null ? '—' : scopesTotal }}</td>
           </tr>
         </tbody>

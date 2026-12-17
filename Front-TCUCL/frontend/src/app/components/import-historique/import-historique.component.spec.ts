@@ -99,6 +99,36 @@ describe('ImportHistoriqueComponent — suppression', () => {
     req.flush({...proposition,revision:'rev-2',active:{action:'VALIDER',poste:'DEPLACEMENTS_PROFESSIONNELS'}});
     expect(component.reconciliation?.revision).toBe('rev-2');
   });
+  it('répartit à la main un écart de scopes sur plusieurs onglets, partiellement, et envoie les lignes', () => {
+    const r: any = { annee: 2024, revision: 'rev-1', source: 'RECALCUL', journal: [], active: null, saisieManuellePossible: true,
+      secteursManuels: [{ secteur: 'Energie', postes: [{ poste: 'COMBUSTION', libelle: 'Combustion', scope: 1 }, { poste: 'ELECTRICITE', libelle: 'Électricité', scope: 2 }] },
+        { secteur: 'Achats', postes: [{ poste: 'ACHATS', libelle: 'Achats', scope: 3 }] }],
+      proposition: { totalSecteurs: 1020, totalScopes: 1000, ecart: 20, eligible: false, message: 'Écart inexpliqué', hypotheses: [], diagnostics: [], limiteAtteinte: false } };
+    component.ouvrirReconciliation(2024, dialogue);
+    const endpoint = url + '/2024/reconciliation-scopes';
+    http.expectOne(endpoint).flush(r);
+    component.ajouterLigneManuelle(); component.ajouterLigneManuelle();
+    const [a, b] = component.lignesManuelles;
+    component.changerSecteurManuel(a, 'Energie'); a.montant = 12.5;
+    expect(a.poste).toBe('COMBUSTION');
+    a.poste = 'ELECTRICITE';
+    component.changerSecteurManuel(b, 'Achats'); b.montant = 30;
+    expect(component.repartitionValide).withContext('écart agrandi (reste -22,5)').toBeFalse();
+    b.montant = 4;
+    expect(component.repartitionValide).toBeTrue();
+    expect(component.resteManuel).toBeCloseTo(3.5, 6);
+    component.motifScope = 'Oublis retrouvés';
+    component.confirmerReconciliation(false, dialogue);
+    http.expectNone(r2 => r2.method === 'POST');
+    component.absenceDoubleComptage = true;
+    component.confirmerReconciliation(false, dialogue);
+    const req = http.expectOne(x => x.url === endpoint && x.method === 'POST');
+    expect(req.request.body).toEqual({ revision: 'rev-1', hypotheseId: null, motif: 'Oublis retrouvés', confirmerAbsenceDoubleComptage: true,
+      annuler: false, refuser: false, lignes: [{ secteur: 'Energie', poste: 'ELECTRICITE', montant: 12.5 }, { secteur: 'Achats', poste: 'ACHATS', montant: 4 }] });
+    req.flush('La somme saisie dépasse l’écart.', { status: 422, statusText: 'Unprocessable' });
+    expect(component.reconciliation).withContext('la saisie reste à corriger').toBeDefined();
+    expect(component.lignesManuelles.length).toBe(2);
+  });
   it('bloque le recalcul incomplet et valide uniquement les facteurs explicitement sélectionnés', () => {
     const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
       recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:['Manquant']},
