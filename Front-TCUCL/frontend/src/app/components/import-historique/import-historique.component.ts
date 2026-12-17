@@ -111,8 +111,20 @@ export class ImportHistoriqueComponent implements OnInit {
   get categoriesComplement(): string[] {
     return [...new Set(this.complement?.lignes.map(l=>l.poste) ?? [])];
   }
+  /** Lignes et inventaires du complément, calculés une fois par aperçu (et non à chaque rafraîchissement de l'écran). */
+  private cacheComplement?: { source: ApercuComplement; lignes: Map<string, LigneHistorique[]>; inventaires: Map<string, string[]> };
+  private get cache() {
+    const a = this.complement;
+    if (!a) return undefined;
+    if (this.cacheComplement?.source !== a) this.cacheComplement = { source: a, lignes: new Map(), inventaires: new Map() };
+    return this.cacheComplement;
+  }
   lignesComplement(categorie: string): LigneHistorique[] {
-    return this.complement?.lignes.filter(l=>l.poste===categorie) ?? [];
+    const cache = this.cache;
+    if (!cache) return [];
+    let lignes = cache.lignes.get(categorie);
+    if (!lignes) { lignes = this.complement!.lignes.filter(l => l.poste === categorie); cache.lignes.set(categorie, lignes); }
+    return lignes;
   }
   listeBloquee(categorie: string): boolean {
     const lignes=this.lignesComplement(categorie);
@@ -140,8 +152,17 @@ export class ImportHistoriqueComponent implements OnInit {
     return Array.from(groupes,([titre,messages])=>({titre,messages}));
   }
   inventaire(categorie: string): string[] {
-    const contenu=this.lignesComplement(categorie)[0]?.existants;
+    const cache = this.cache;
+    if (!cache) return [];
+    let lignes = cache.inventaires.get(categorie);
+    if (!lignes) { lignes = this.lireInventaire(categorie); cache.inventaires.set(categorie, lignes); }
+    return lignes;
+  }
+  private lireInventaire(categorie: string): string[] {
+    const contenu=this.lignesComplement(categorie).find(l=>l.existants)?.existants;
     if(!contenu)return [];
+    const pays=new Map<unknown,string>();
+    if(categorie==='VOYAGES') for(const x of this.lignesComplement(categorie)) if(!pays.has(x.valeurs?.[0])) pays.set(x.valeurs?.[0], x.description.split(' · ')[0]);
     return contenu.split('\n').map(l=>{
       try {
         const e=JSON.parse(l);
@@ -151,9 +172,8 @@ export class ImportHistoriqueComponent implements OnInit {
         if(categorie==='MOBILIER') return 'ID '+e.id+' · type '+e.valeur_enum_mobilier+' · '+e.quantite+' · '+e.date_ajout;
         if(categorie==='BATIMENTS') return 'ID '+e.id+' · '+e.nom_ou_adresse+' · '+e.date_construction+' · '+e.surface_enm2+' m²';
         if(categorie==='VOYAGES') {
-          const source=this.lignesComplement(categorie).find(x=>x.valeurs?.[0]===e.valeur_enum_mob_internationale_pays);
-          const pays=source?.description.split(' · ')[0] ?? ('Pays (code '+e.valeur_enum_mob_internationale_pays+')');
-          return 'ID '+e.id+' · '+pays+
+          const nomPays=pays.get(e.valeur_enum_mob_internationale_pays) ?? ('Pays (code '+e.valeur_enum_mob_internationale_pays+')');
+          return 'ID '+e.id+' · '+nomPays+
             ' · Pros : '+(e.pros_avion ?? 0)+' avion / '+(e.pros_train ?? 0)+' train'+
             ' · Stages : '+(e.stages_etudiants_avion ?? 0)+' avion / '+(e.stages_etudiants_train ?? 0)+' train'+
             ' · Semestres : '+(e.semestres_etudiants_avion ?? 0)+' avion / '+(e.semestres_etudiants_train ?? 0)+' train'+

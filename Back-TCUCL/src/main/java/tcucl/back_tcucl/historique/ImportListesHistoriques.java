@@ -91,9 +91,12 @@ final class ImportListesHistoriques {
         }
         return true;
     }
-    private static Proposition rapprocher(JdbcTemplate db,Cible c,long id,Proposition p,List<Proposition> source,List<Existant> existants){
+    /** Inventaire des lignes déjà en base, joint une seule fois par liste (première proposition) : la réponse reste linéaire. */
+    private static String inventaire(List<Existant> existants){
+        return existants.stream().map(Existant::contenu).collect(java.util.stream.Collectors.joining("\n"));
+    }
+    private static Proposition rapprocher(JdbcTemplate db,Cible c,long id,Proposition p,List<Proposition> source,List<Existant> existants,String inventaire){
         var matches=existants.stream().filter(e->memeIdentite(c,e.valeurs,p.valeurs)).toList();
-        String inventaire=existants.stream().map(Existant::contenu).collect(java.util.stream.Collectors.joining("\n"));
         long repetitions=source.stream().filter(x->memeIdentite(c,x.valeurs,p.valeurs)).count();
         String statut;
         // Patrimoine : un même bien peut exister sous un autre nom (saisie manuelle, import précédent).
@@ -152,7 +155,8 @@ final class ImportListesHistoriques {
             long parent=id==0?0:c.parent(db,id,lock);
             if(complement&&id!=0&&rapprochement(c)){
                 var existants=existants(db,c,parent,lock);
-                for(var l:lignes)resultat.add(rapprocher(db,c,entiteId,l,lignes,existants));
+                String inventaire=inventaire(existants);
+                for(int k=0;k<lignes.size();k++)resultat.add(rapprocher(db,c,entiteId,lignes.get(k),lignes,existants,k==0?inventaire:null));
                 continue;
             }
             boolean occupee=id!=0&&c.occupee(db,parent);
@@ -244,7 +248,7 @@ final class ImportListesHistoriques {
             if(complement&&rapprochement(c)){
                 long entite=db.queryForObject("select entite_id from annee where id=?",Long.class,anneeId);
                 var existants=existants(db,c,parent,true);
-                for(var l:lignes)if(rapprocher(db,c,entite,l,lignes,existants).listeOccupee())
+                for(var l:lignes)if(rapprocher(db,c,entite,l,lignes,existants,null).listeOccupee())
                     throw new IllegalStateException("Identité déjà présente ou ambiguë : "+l.source());
             }else if(c.occupee(db,parent)) throw new IllegalStateException("La liste "+c.name()+" a changé.");
             for(var l:lignes) {
