@@ -323,13 +323,17 @@ public class ImportHistoriqueController {
             boolean saisieManuellePossible) {}
     public record DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,
             String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler,String hypotheseId,boolean refuser,
-            List<ReconciliationScopes.LigneManuelle> lignes) {
+            List<ReconciliationScopes.LigneManuelle> lignes,boolean remplacer) {
         public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,boolean annuler) {
-            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false,null);
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,null,false,null,false);
         }
         public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,
                                      boolean annuler,String hypotheseId,boolean refuser) {
-            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,null);
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,null,false);
+        }
+        public DemandeReconciliation(String revision,ReconciliationScopes.Poste poste,String motif,boolean confirmerAbsenceDoubleComptage,
+                                     boolean annuler,String hypotheseId,boolean refuser,List<ReconciliationScopes.LigneManuelle> lignes) {
+            this(revision,poste,motif,confirmerAbsenceDoubleComptage,annuler,hypotheseId,refuser,lignes,false);
         }
     }
     private record ArchiveReconciliation(String revision,String source,String historique,byte[] classeur,String journal) {}
@@ -379,7 +383,10 @@ public class ImportHistoriqueController {
         var apercu = construireReconciliation(annee,a);
         String date = java.time.Instant.now().toString();
         ReconciliationScopes.Decision decision;
+        ReconciliationScopes.Decision remplacee = null;
         if (demande.annuler() && demande.refuser()) return ResponseEntity.badRequest().body("Décisions incompatibles.");
+        if (demande.remplacer() && (demande.annuler() || demande.refuser() || demande.lignes()==null || demande.lignes().isEmpty()))
+            return ResponseEntity.badRequest().body("Seule une répartition manuelle peut remplacer la correction active.");
         if (demande.refuser()) {
             if (apercu.active() != null) return ResponseEntity.status(409).body("Annulez la correction active avant de refuser.");
             try {
@@ -389,7 +396,8 @@ public class ImportHistoriqueController {
             if (apercu.active() == null) return ResponseEntity.status(409).body("Aucune réconciliation active.");
             decision = ReconciliationScopes.annuler(apercu.active(),demande.motif().strip(),utilisateur.getName(),date);
         } else {
-            if (apercu.active() != null) return ResponseEntity.status(409).body("Une réconciliation est déjà active. Annulez-la avant une nouvelle décision.");
+            if (apercu.active() != null && !demande.remplacer()) return ResponseEntity.status(409).body("Une réconciliation est déjà active. Annulez-la avant une nouvelle décision.");
+            if (apercu.active() == null && demande.remplacer()) return ResponseEntity.status(409).body("Aucune réconciliation active à remplacer. Relancez l'aperçu.");
             if (!demande.confirmerAbsenceDoubleComptage()) return ResponseEntity.badRequest().body("Vérification de l'absence de double comptage obligatoire.");
             boolean manuelle = demande.lignes()!=null && !demande.lignes().isEmpty();
             if (manuelle && (demande.hypotheseId()!=null || demande.poste()!=null))
@@ -403,13 +411,17 @@ public class ImportHistoriqueController {
                     ReconciliationScopes.activer(apercu.proposition(),demande.hypotheseId(),demande.motif().strip(),utilisateur.getName(),date) :
                     ReconciliationScopes.activer(apercu.proposition(),demande.poste(),demande.motif().strip(),utilisateur.getName(),date);
             } catch (IllegalArgumentException e) { return ResponseEntity.status(422).body(e.getMessage()); }
+            // Modifier une répartition : l'ancienne correction est annulée puis la nouvelle validée, dans le même journal.
+            if (demande.remplacer()) remplacee = ReconciliationScopes.annuler(apercu.active(),
+                "Remplacée par une nouvelle répartition : "+demande.motif().strip(),utilisateur.getName(),date);
         }
+        var decisions = remplacee == null ? List.of(decision) : List.of(remplacee,decision);
         // Uniquement le journal et la révision changent ; les totaux source et le fichier restent intacts.
         int n = db.update("""
             update bilan_historique
                set reconciliations_scopes = reconciliations_scopes || cast(? as jsonb), revision=gen_random_uuid()
              where entite_id=? and annee=? and revision::text=?
-            """,json.writeValueAsString(List.of(decision)),entiteId,annee,a.revision());
+            """,json.writeValueAsString(decisions),entiteId,annee,a.revision());
         if (n != 1) return ResponseEntity.status(409).body("Le bilan a changé. Relancez l'aperçu.");
         return ResponseEntity.ok(construireReconciliation(annee,archiveReconciliation(entiteId,annee,false).orElseThrow()));
     }

@@ -236,7 +236,8 @@
           </tbody>
         </table></div>
         <p class="notice" *ngIf="!r.active">{{r.proposition.message}}</p>
-        <p *ngIf="r.active">Correction active. Vous pouvez l’annuler sans effacer le journal.</p>
+        <p *ngIf="r.active">Correction active. Vous pouvez la modifier ou l’annuler sans effacer le journal.</p>
+        <button type="button" *ngIf="r.active && r.saisieManuellePossible && !modeRemplacement" [disabled]="occupe" (click)="modifierRepartition()">Modifier la répartition</button>
         <div class="table-wrap" *ngIf="r.active?.affectations?.length">
           <table class="comparison"><thead><tr><th>Secteur / poste</th><th>Scope</th><th>Avant</th><th>Après</th></tr></thead>
             <tbody><tr *ngFor="let a of r.active?.affectations"><td>{{a.secteur}} → {{a.libelle}}</td><td>{{a.scope}}</td>
@@ -264,8 +265,10 @@
             </tbody>
           </table><p>Écart restant : {{o.ecartRestant | number:'1.2-2':'fr'}} tCO₂e.</p></div>
         </ng-container>
-        <section class="repartition" *ngIf="!r.active && r.saisieManuellePossible">
-          <h3>{{r.proposition.eligible ? 'Ou répartir l’écart vous-même' : 'Répartir l’écart vous-même'}}</h3>
+        <section class="repartition" *ngIf="(!r.active || modeRemplacement) && r.saisieManuellePossible">
+          <h3>{{modeRemplacement ? 'Modifier la répartition' : r.proposition.eligible ? 'Ou répartir l’écart vous-même' : 'Répartir l’écart vous-même'}}</h3>
+          <p class="notice" *ngIf="modeRemplacement">Corrigez, retirez ou ajoutez des lignes. À l’enregistrement, la correction actuelle sera annulée et remplacée par celle-ci ; les deux restent dans le journal.
+            <button type="button" (click)="abandonnerModification()" [disabled]="occupe">Abandonner la modification</button></p>
           <p>Pour chaque oubli retrouvé dans le classeur, indiquez le montant (tCO₂e), l’onglet d’où il vient et le poste de scope où il manque. Ajoutez une ligne par oubli. Montant positif : émission présente dans les secteurs mais absente des scopes ; montant négatif : émission comptée dans les scopes mais dans aucun secteur. Une répartition partielle est possible : le reste de l’écart restera signalé.</p>
           <div class="table-wrap" *ngIf="lignesManuelles.length"><table class="comparison">
             <thead><tr><th>Montant (tCO₂e)</th><th>Onglet</th><th>Poste de scope</th><th></th></tr></thead>
@@ -285,7 +288,7 @@
           <p class="notice error" *ngIf="lignesManuelles.length && !repartitionValide" role="status">Complétez chaque ligne (montant non nul, onglet, poste). La répartition ne doit pas agrandir l’écart de {{r.proposition.ecart | number:'1.2-2':'fr'}} tCO₂e.</p>
           <p class="hint" *ngIf="resteManuel !== null && resteManuel < -0.005 && repartitionValide">Écart restant négatif : les scopes dépassent maintenant les secteurs. Une émission comptée dans les scopes manque peut-être dans le bilan par secteur (par exemple la flotte de véhicules) : saisissez-la en négatif sur son onglet pour l’indiquer.</p>
         </section>
-        <label class="choice" *ngIf="!r.active && (r.proposition.eligible || r.saisieManuellePossible)"><input type="checkbox" [(ngModel)]="absenceDoubleComptage" [disabled]="occupe">
+        <label class="choice" *ngIf="(!r.active && (r.proposition.eligible || r.saisieManuellePossible)) || modeRemplacement"><input type="checkbox" [(ngModel)]="absenceDoubleComptage" [disabled]="occupe">
           Je confirme avoir vérifié la classification, les montants et l’absence de double comptage.</label>
         <label>Motif obligatoire pour valider, refuser ou annuler
           <textarea [(ngModel)]="motifScope" maxlength="1000" rows="3" [disabled]="occupe"></textarea>
@@ -300,11 +303,11 @@
     </div>
     <footer class="modal-footer">
       <button type="button" [disabled]="occupe" (click)="dialogueScopes.close()">Fermer sans changement</button>
-      <button class="primary" type="button" *ngIf="reconciliation?.active" [disabled]="occupe || !motifScope.trim()" (click)="confirmerReconciliation(true,dialogueScopes)">Annuler la correction</button>
+      <button [class.primary]="!modeRemplacement" type="button" *ngIf="reconciliation?.active" [disabled]="occupe || !motifScope.trim()" (click)="confirmerReconciliation(true,dialogueScopes)">Annuler la correction</button>
       <button type="button" *ngIf="reconciliation && !reconciliation.active" [disabled]="occupe || !motifScope.trim()"
         (click)="confirmerReconciliation(false,dialogueScopes,true)">Refuser / conserver les données</button>
-      <button class="primary" type="button" *ngIf="(reconciliation?.proposition?.eligible || lignesManuelles.length) && !reconciliation?.active"
-        [disabled]="occupe || (lignesManuelles.length ? !repartitionValide : !optionScope) || !absenceDoubleComptage || !motifScope.trim()" (click)="confirmerReconciliation(false,dialogueScopes)">{{lignesManuelles.length ? 'Valider la répartition' : 'Valider la réconciliation'}}</button>
+      <button class="primary" type="button" *ngIf="(reconciliation?.proposition?.eligible || lignesManuelles.length) && (!reconciliation?.active || modeRemplacement)"
+        [disabled]="occupe || (lignesManuelles.length ? !repartitionValide : !optionScope) || !absenceDoubleComptage || !motifScope.trim()" (click)="confirmerReconciliation(false,dialogueScopes)">{{modeRemplacement ? 'Enregistrer la nouvelle répartition' : lignesManuelles.length ? 'Valider la répartition' : 'Valider la réconciliation'}}</button>
     </footer>
   </dialog>
   <dialog #dialogueRecalcul aria-labelledby="titre-recalcul" (cancel)="occupe && $event.preventDefault()">

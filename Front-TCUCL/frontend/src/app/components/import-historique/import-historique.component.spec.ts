@@ -129,6 +129,34 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.reconciliation).withContext('la saisie reste à corriger').toBeDefined();
     expect(component.lignesManuelles.length).toBe(2);
   });
+  it('modifie une répartition active : lignes reprises, corrigées, puis remplacement en une seule décision', () => {
+    const active = { action: 'VALIDER', poste: null, montant: 25, posteAvant: null, posteApres: null, totalAvant: 1000, totalApres: 1025,
+      motif: 'm', auteur: 'a', date: 'd', hypotheseId: 'MANUELLE-1', affectations: [
+        { secteur: 'Energie', poste: 'ACHATS', libelle: 'Achats', scope: 3, avant: 50, apres: 59, delta: 9, justification: '' },
+        { secteur: 'Autres déplacements France', poste: 'ELECTRICITE', libelle: 'Électricité', scope: 2, avant: 100, apres: 116, delta: 16, justification: '' }] };
+    const r: any = { annee: 2024, revision: 'rev-1', source: 'RECONCILIE', journal: [active], active, saisieManuellePossible: true,
+      secteursManuels: [{ secteur: 'Energie', postes: [{ poste: 'COMBUSTION', libelle: 'Combustion', scope: 1 }, { poste: 'ACHATS', libelle: 'Achats', scope: 3 }] },
+        { secteur: 'Autres déplacements France', postes: [{ poste: 'DEPLACEMENTS_PROFESSIONNELS', libelle: 'Dépl.', scope: 3 }, { poste: 'ELECTRICITE', libelle: 'Élec.', scope: 2 }] },
+        { secteur: 'Autres immobilisations', postes: [{ poste: 'IMMOBILISATIONS', libelle: 'Immobilisations', scope: 3 }] }],
+      proposition: { totalSecteurs: 1020, totalScopes: 1000, ecart: 20, eligible: false, message: '', hypotheses: [], diagnostics: [], limiteAtteinte: false } };
+    component.ouvrirReconciliation(2024, dialogue);
+    const endpoint = url + '/2024/reconciliation-scopes';
+    http.expectOne(endpoint).flush(r);
+    component.modifierRepartition();
+    expect(component.modeRemplacement).toBeTrue();
+    expect(component.lignesManuelles).toEqual([{ montant: 9, secteur: 'Energie', poste: 'ACHATS' },
+      { montant: 16, secteur: 'Autres déplacements France', poste: 'ELECTRICITE' }]);
+    component.changerSecteurManuel(component.lignesManuelles[1], 'Autres immobilisations');
+    expect(component.lignesManuelles[1].poste).toBe('IMMOBILISATIONS');
+    component.motifScope = 'Mauvais poste corrigé'; component.absenceDoubleComptage = true;
+    component.confirmerReconciliation(false, dialogue);
+    const req = http.expectOne(x => x.url === endpoint && x.method === 'POST');
+    expect(req.request.body.remplacer).toBeTrue();
+    expect(req.request.body.lignes).toEqual([{ secteur: 'Energie', poste: 'ACHATS', montant: 9 }, { secteur: 'Autres immobilisations', poste: 'IMMOBILISATIONS', montant: 16 }]);
+    req.flush({ ...r, revision: 'rev-2' });
+    expect(component.modeRemplacement).toBeFalse();
+    expect(component.lignesManuelles.length).toBe(0);
+  });
   it('bloque le recalcul incomplet et valide uniquement les facteurs explicitement sélectionnés', () => {
     const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
       recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:['Manquant']},

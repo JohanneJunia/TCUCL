@@ -275,6 +275,22 @@ export class ImportHistoriqueComponent implements OnInit {
   motifScope = '';
   absenceDoubleComptage = false;
   lignesManuelles: LigneManuelle[] = [];
+  /** Vrai pendant la modification d'une correction déjà active : la nouvelle répartition la remplacera. */
+  modeRemplacement = false;
+
+  /** Rouvre les lignes de la correction active pour les corriger ou en ajouter. */
+  modifierRepartition() {
+    const r = this.reconciliation;
+    if (!r?.active || !r.saisieManuellePossible) return;
+    const connus = new Set((r.secteursManuels ?? []).map(x => x.secteur));
+    this.lignesManuelles = (r.active.affectations ?? []).map(a => ({
+      montant: a.delta, secteur: connus.has(a.secteur) ? a.secteur : '',
+      poste: connus.has(a.secteur) && this.postesManuels(a.secteur).some(p => p.poste === a.poste) ? a.poste : ''
+    }));
+    if (!this.lignesManuelles.length) this.ajouterLigneManuelle();
+    this.modeRemplacement = true; this.absenceDoubleComptage = false; this.hypotheseScope = '';
+  }
+  abandonnerModification() { this.modeRemplacement = false; this.lignesManuelles = []; }
 
   /** Répartition manuelle de l'écart : on peut ajouter autant de lignes que d'oublis retrouvés (20 au plus). */
   ajouterLigneManuelle() {
@@ -346,6 +362,7 @@ export class ImportHistoriqueComponent implements OnInit {
     this.motifScope = '';
     this.absenceDoubleComptage = false;
     this.lignesManuelles = [];
+    this.modeRemplacement = false;
     dialogue.showModal();
     this.occupe = true;
     this.http.get<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + annee + '/reconciliation-scopes',
@@ -361,19 +378,22 @@ export class ImportHistoriqueComponent implements OnInit {
   confirmerReconciliation(annuler: boolean, dialogue: HTMLDialogElement, refuser = false) {
     const r = this.reconciliation, cible = this.cibleReconciliation;
     const manuelle = !annuler && !refuser && this.lignesManuelles.length > 0;
+    const remplacer = manuelle && this.modeRemplacement && !!r?.active;
     if (this.occupe || !r || !cible || cible.entiteId !== this.entiteId || cible.annee !== r.annee ||
         !this.motifScope.trim() || (annuler ? !r.active : refuser ? !!r.active :
-          !!r.active || !this.absenceDoubleComptage || (manuelle ? !this.repartitionValide : !this.optionScope))) return;
+          (!!r.active && !remplacer) || !this.absenceDoubleComptage || (manuelle ? !this.repartitionValide : !this.optionScope))) return;
     this.occupe = true;
     this.erreurReconciliation = '';
     this.http.post<ApercuReconciliation>(ApiEndpoints.historiques(cible.entiteId) + '/' + cible.annee + '/reconciliation-scopes',
       { revision: r.revision, hypotheseId: annuler || manuelle ? null : this.hypotheseScope || null, motif: this.motifScope.trim(),
         confirmerAbsenceDoubleComptage: this.absenceDoubleComptage, annuler, refuser,
-        ...(manuelle ? { lignes: this.lignesManuelles.map(l => ({ secteur: l.secteur, poste: l.poste, montant: l.montant })) } : {}) },
+        ...(manuelle ? { lignes: this.lignesManuelles.map(l => ({ secteur: l.secteur, poste: l.poste, montant: l.montant })) } : {}),
+        ...(remplacer ? { remplacer: true } : {}) },
       {headers: this.headers}).pipe(finalize(() => this.occupe = false)).subscribe({
         next: a => {
           this.reconciliation = a; this.motifScope = ''; this.absenceDoubleComptage = false; this.hypotheseScope = ''; this.lignesManuelles = [];
-          this.message = refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
+          this.modeRemplacement = false;
+          this.message = remplacer ? 'Répartition modifiée : l’ancienne correction est annulée et la nouvelle appliquée (journal conservé).' : refuser ? 'Refus enregistré. Les valeurs du classeur sont conservées.' : annuler ? 'Réconciliation annulée. Les scopes historiques d’origine sont à nouveau utilisés.' :
             'Réconciliation enregistrée. Le classeur original reste inchangé.';
           this.bilanModifie.emit();
         },
