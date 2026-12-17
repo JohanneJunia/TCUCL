@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Conversion d'un classeur fictif de l'ancien modèle (version 1.2) vers la structure actuelle. */
+/** Règles de méthode de l'ancien modèle (version 1.2), sur des données fictives. */
 class AncienModeleV12Test {
     private static final Map<String,Map<String,Object>> ANCIEN=new LinkedHashMap<>();
     private static void put(String feuille,Object... kv){
@@ -62,27 +62,15 @@ class AncienModeleV12Test {
         assertFalse(AncienModeleV12.reconnu(Set.of("ACCUEIL","AUTRE MOB FR","MOB INTERNATIO")));
     }
 
-    @Test void deplacerLesCellulesSelonLesZonesVerifiees(){
-        var alertes=new ArrayList<String>();var erreurs=new ArrayList<String>();
-        var postes=AncienModeleV12.convertir(classeur(),accueil(),alertes,erreurs);
-        assertEquals(List.of(),erreurs);
-        var e=feuille(postes,"ENERGIE");
-        assertEquals(new BigDecimal("1200"),e.get("D12"));
-        assertEquals(new BigDecimal("50"),e.get("G12"));
-        assertEquals("Consommation de Gaz",e.get("A7"),"libellé équivalent : celui du modèle courant");
-        var m=feuille(postes,"MOBILITE DOM-TRAV");
-        assertEquals(new BigDecimal("1000"),m.get("B9"));
-        var bat=feuille(postes,"BATIMENTS");
-        assertEquals("Bâtiment fictif",bat.get("A8"));
-        assertEquals(new BigDecimal("1000"),bat.get("H8"));
-        assertEquals("Béton",bat.get("J8"));
-        assertNull(bat.get("E9"),"aucune donnée d'un classeur rempli ne vient du gabarit");
-        assertNull(bat.get("B25"),"entretiens absents de l'ancien modèle");
-        assertEquals("Total - poste bâtiment",bat.get("A19"));
-        assertEquals(new BigDecimal("5000"),feuille(postes,"AUTO").get("E7"));
-        assertEquals(new BigDecimal("10"),feuille(postes,"NUMERIQUE").get("C47"));
-        assertEquals("Non",feuille(postes,"AUTRES IMMOB").get("D7"));
-        assertTrue(alertes.stream().anyMatch(a->a.contains("AUTRES IMMOB!D7")));
+    @Test void ancienPhotovoltaiqueSansReponseLuNon(){
+        var alertes=new ArrayList<String>();
+        var cellules=List.of(new LecteurBilan.Cellule("A7","Panneaux",false),new LecteurBilan.Cellule("B7",new BigDecimal("100"),false),
+            new LecteurBilan.Cellule("C7",new BigDecimal("25"),false),new LecteurBilan.Cellule("A8","Onduleurs",false));
+        var m=new HashMap<String,Object>();
+        AncienModeleV12.autresImmobilisations(cellules,alertes).forEach(c->m.put(c.adresse(),c.valeur()));
+        assertEquals("Non",m.get("D7"));
+        assertNull(m.get("D8"),"ligne sans saisie : rien d'ajouté");
+        assertTrue(alertes.stream().anyMatch(x->x.contains("AUTRES IMMOB!D7")));
     }
 
     @Test void repartirLesAutresDeplacements(){
@@ -102,22 +90,6 @@ class AncienModeleV12Test {
         assertEquals(0,new BigDecimal("0.3").compareTo((BigDecimal)acc.get(LecteurBilan.cle("Autres déplacements France"))));
         assertEquals(0,new BigDecimal("0.7").compareTo((BigDecimal)acc.get(LecteurBilan.cle("Déplacements internationaux"))));
         assertFalse(acc.containsKey(LecteurBilan.cle("Déplacements professionnels, stages et césures")));
-    }
-
-    @Test void refuserUneStructureNonReconnueOuTropLongue(){
-        var c=classeur();
-        var energie=new ArrayList<>(c.get("ENERGIE"));
-        energie.removeIf(x->x.adresse().equals("A10"));
-        energie.add(new LecteurBilan.Cellule("A10","Autre chose",false));
-        c.put("ENERGIE",energie);
-        var bat=new ArrayList<>(c.get("BATIMENTS"));
-        bat.add(new LecteurBilan.Cellule("B18","Bâtiment 12",false));
-        c.put("BATIMENTS",bat);
-        var erreurs=new ArrayList<String>();
-        var postes=AncienModeleV12.convertir(c,accueil(),new ArrayList<>(),erreurs);
-        assertTrue(erreurs.stream().anyMatch(e->e.contains("onglet ENERGIE : structure non reconnue (A10)")));
-        assertTrue(postes.stream().noneMatch(p->p.nom().equals("ENERGIE")));
-        assertTrue(erreurs.stream().anyMatch(e->e.contains("BATIMENTS!B18")&&e.contains("capacité")));
     }
 
     @Test void repartirLesFacteursDeMobilite(){

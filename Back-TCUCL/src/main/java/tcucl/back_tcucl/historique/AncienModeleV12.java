@@ -1,96 +1,20 @@
 package tcucl.back_tcucl.historique;
 
-import java.io.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
  * Classeur de l'ancien modèle (version 1.2, utilisé jusqu'aux bilans 2023-2024) : un onglet « AUTRES DEPLACEMENTS »
- * au lieu de « AUTRE MOB FR » et « MOB INTERNATIO », des colonnes et des lignes placées autrement.
+ * au lieu de « AUTRE MOB FR » et « MOB INTERNATIO ».
  *
- * <p>La conversion ne calcule rien : elle recopie chaque cellule de l'ancien classeur à l'adresse correspondante du
- * modèle courant, d'après des zones vérifiées par leurs libellés. Une feuille dont un libellé de contrôle diffère
- * n'est pas convertie (erreur bloquante), plutôt que d'être lue à de mauvaises adresses. Les libellés du modèle
- * courant (fichier {@code modele-courant.tsv}) complètent les cellules absentes de l'ancien modèle.</p>
+ * <p>Ne contient que les différences de méthode, qu'un recalage par libellés ne peut pas traiter : déplacements en
+ * km convertis par pays, secteur unique de l'accueil réparti, photovoltaïque sans réponse, catégories de facteurs.
+ * La mise en page des autres onglets est recalée par {@link AlignementModele}.</p>
  */
 final class AncienModeleV12 {
     private AncienModeleV12() {}
     static final String MARQUEUR = "Ancien modèle (version 1.2)";
-    /** Lignes {@code de..a} de l'ancien onglet recopiées à partir de la ligne {@code vers}, colonnes « ancienne>nouvelle ». */
-    private record Zone(int de, int a, int vers, String colonnes, int entetes) {
-        Zone(int de,int a,int vers,String colonnes){this(de,a,vers,colonnes,0);}
-    }
-    /** {@code zones} vide : onglet identique dans les deux modèles, recopié tel quel. */
-    private record Feuille(String ancienne, List<Zone> zones, Map<String,String> controles) {}
-
-    private static final Map<String,Feuille> FEUILLES = new LinkedHashMap<>();
-    static {
-        FEUILLES.put("ENERGIE", new Feuille("ENERGIE", List.of(
-                new Zone(4,11,6,"A>A,B>B,C>C,D>D,E>E,F>G,G>H,H>I,I>J,J>K,K>L,N>O",1),
-                new Zone(13,14,15,"A>A,B>B,C>C,D>D",2)),
-            Map.of("A9","Consommation Electricité pour le chauffage","A10","Consommation Electricité spécifique",
-                   "A11","Consommation d'eau","D4","En MWh PCS","E4","En m3","H4","Emissions GES (TCO2e)","A13","Total - poste fluides")));
-        FEUILLES.put("EMISSIONS FUGITIVES", new Feuille("EMISSIONS FUGITIVES", List.of(
-                new Zone(4,24,6,"A>A,B>B,C>C,D>D,E>E,F>F,G>G,H>H,I>I,J>J,K>K,L>L",1),
-                new Zone(46,47,28,"A>A,B>B,C>C,D>D,E>E",2)),
-            Map.of("B4","Description machine","C4","Type de fluide","E4","Quantité fluides (en kg)","F4","Taux de fuite connu ?",
-                   "H4","Type de machine","A46","Total - poste énergie")));
-        FEUILLES.put("MOBILITE DOM-TRAV", new Feuille("MOBILITE DOM-TRAV", List.of(
-                new Zone(6,9,7,"A>A,B>B,C>C,D>D,E>E,F>H,G>I,H>J",2),
-                new Zone(10,17,12,"A>A,B>B,C>C,D>D,E>E,F>H,G>I,H>J"),
-                new Zone(19,22,21,"A>A,B>B,C>C,D>D,F>H")),
-            Map.of("B7","Nb km salariés","C7","Nb km étudiants","A8","Voiture thermique","A9","Voiture électrique",
-                   "A10","Moto","A17","Marche à pied","A19","Total - poste mobilité France")));
-        FEUILLES.put("BATIMENTS", new Feuille("BATIMENTS", List.of(
-                new Zone(6,16,7,"B>A,C>B,D>E,E>F,F>G,G>H,H>J,I>L,J>M,N>Q",1),
-                new Zone(23,23,19,"A>A,C>C,D>D",1),
-                new Zone(0,11,25,""),
-                new Zone(31,59,44,"A>A,B>B,C>C,D>D,E>E,F>F,G>G,I>L,K>N,L>O,M>P",1),
-                new Zone(61,62,74,"A>A,B>B,C>C,D>D",2)),
-            Map.of("B6","Nom /adresse","C6","Date construction","D6","ACV bâtiment réalisée ?","G6","Surface en m²",
-                   "H6","Type de structure","B31","Nombre","A32","Armoire","A59","Autre mobilier en Tonnes","A23","Total - poste bâtiment")));
-        FEUILLES.put("PARKINGS", new Feuille("PARKINGS", List.of(),
-            Map.of("B6","Nom /adresse","C6","Date construction","H6","Type de structure","A23","Total - poste bâtiment")));
-        FEUILLES.put("AUTO", new Feuille("AUTO", List.of(new Zone(7,21,7,"A>A,B>B,C>C,D>D,H>E"),new Zone(23,23,23,"A>A,C>C,D>D",1)),
-            Map.of("B6","Modèle / immatriculation","C6","Type véhicule","D6","Nombre de véhicules identiques",
-                   "H6","Nombre de kilomètres PAR VOITURE (km/an)")));
-        FEUILLES.put("NUMERIQUE", new Feuille("NUMERIQUE", List.of(
-                new Zone(8,28,8,"A>A,B>B,C>C,D>D,E>E,F>F,G>G,H>H,I>I",1),
-                new Zone(30,31,47,"A>A,B>B,C>C,D>D",2)),
-            Map.of("B8","Nombre","C8","Durée d'amortissement","A9","Ecran","A28","Autre numérique en €")));
-        FEUILLES.put("AUTRES IMMOB", new Feuille("AUTRES IMMOB", List.of(),
-            Map.of("D5","Emissions GES connues ?","A11","Total - poste photovoltaïque","A20","Groupes électrogènes")));
-        FEUILLES.put("ACHATS", new Feuille("ACHATS", List.of(
-                new Zone(4,12,4,"A>A,B>B,C>C,D>D,E>E,F>F,G>G,H>H,I>I",1),
-                new Zone(13,14,20,"A>A,B>B,C>C,D>D,F>F",2),
-                new Zone(17,32,24,"A>A,B>B,C>C,D>D,E>E,G>G,H>H",1),
-                new Zone(36,36,42,"A>A",1),
-                new Zone(37,71,46,"A>A,B>B,C>C,D>D,E>E")),
-            Map.of("B4","Nombre","C4","Quantité en Tonnes","D4","Quantité en €","A5","Papier (en nb ramettes de 500 feuilles A4 ou en tonnes)",
-                   "A12","Produits pharmaceutiques","A13","Total - poste achats","A17","POSTE ACHATS - TEXTILE","A36","POSTE RESTAURATION",
-                   "A71","Total - poste restauration")));
-        FEUILLES.put("DECHETS", new Feuille("DECHETS", List.of(),
-            Map.of("A5","Ordures ménagères","B4","Quantité (Tonnes)","A11","Total - poste bâtiment")));
-    }
-
-    private static Map<String,Map<String,Object>> gabarit;
-    /** Libellés du modèle courant et quelques constantes (distances par pays, marquées « n »). */
-    private static synchronized Map<String,Map<String,Object>> gabarit() {
-        if(gabarit!=null) return gabarit;
-        var out=new HashMap<String,Map<String,Object>>();
-        try(var in=AncienModeleV12.class.getResourceAsStream("/historique/modele-courant.tsv")) {
-            if(in==null) throw new IllegalStateException("Gabarit du modèle courant absent.");
-            for(String l:new String(in.readAllBytes(),StandardCharsets.UTF_8).split("\n")) {
-                String[] p=l.split("\t",4);
-                if(p.length<3) continue;
-                Object v=p.length==4&&p[3].strip().equals("n")?new BigDecimal(p[2].strip()):p[2].strip();
-                out.computeIfAbsent(p[0],k->new LinkedHashMap<>()).put(p[1],v);
-            }
-        } catch(IOException e) { throw new UncheckedIOException(e); }
-        return gabarit=out;
-    }
 
     static boolean reconnu(Set<String> feuilles) {
         return feuilles.contains("AUTRES DEPLACEMENTS")&&!feuilles.contains("AUTRE MOB FR")&&!feuilles.contains("MOB INTERNATIO");
@@ -107,64 +31,25 @@ final class AncienModeleV12 {
     private static String normal(String s){return LecteurBilan.cle(s.replaceAll("\\(.*?\\)","")).replaceAll("[^A-Z0-9]","");}
 
     /**
-     * Convertit les onglets de l'ancien classeur. {@code anciens} : cellules par onglet (noms normalisés).
-     * Renvoie les onglets au format courant, ou une liste vide si la structure n'est pas reconnue.
+     * Convertit l'onglet AUTRES DEPLACEMENTS en AUTRE MOB FR et MOB INTERNATIO (changement de méthode : distances
+     * en km, avion par pays) et répartit le secteur de l'ancien accueil. Les autres onglets de l'ancien modèle sont
+     * recalés par {@link AlignementModele}, d'après leurs libellés.
      */
     static List<LecteurBilan.Poste> convertir(Map<String,List<LecteurBilan.Cellule>> anciens,Map<String,Object> accueil,
                                              List<String> alertes,List<String> erreurs) {
         var out=new ArrayList<LecteurBilan.Poste>();
-        for(var e:FEUILLES.entrySet()) {
-            var f=e.getValue();
-            var cellules=index(anciens.get(f.ancienne()));
-            if(cellules==null){erreurs.add(MARQUEUR+" — onglet absent : "+f.ancienne());continue;}
-            var faux=f.controles().entrySet().stream().filter(c->!texte(valeur(cellules,c.getKey()),c.getValue())).map(Map.Entry::getKey).sorted().toList();
-            if(!faux.isEmpty()){erreurs.add(MARQUEUR+" — onglet "+f.ancienne()+" : structure non reconnue ("+String.join(", ",faux)+") ; onglet non converti.");continue;}
-            if(f.zones().isEmpty()){
-                var copie=new ArrayList<>(anciens.get(f.ancienne()));
-                if(e.getKey().equals("AUTRES IMMOB")) photovoltaique(cellules,copie,alertes);
-                out.add(new LecteurBilan.Poste(e.getKey(),copie));
-                continue;
-            }
-            var nouvelles=new LinkedHashMap<String,LecteurBilan.Cellule>();
-            gabarit().getOrDefault(e.getKey(),Map.of()).forEach((a,t)->nouvelles.put(a,new LecteurBilan.Cellule(a,t,false)));
-            // Lignes de données : le gabarit (issu de classeurs remplis) n'y apporte que le libellé équivalent à l'ancien.
-            for(var z:f.zones()) {
-                var source=new HashMap<String,String>();
-                if(!z.colonnes().isEmpty()) for(String paire:z.colonnes().split(",")){String[] p=paire.split(">");source.put(p[1],p[0]);}
-                int fin=z.vers()+z.a()-z.de();
-                nouvelles.keySet().removeIf(a->{
-                    int r=ligne(a);String c=col(a);
-                    if(r<z.vers()+z.entetes()||r>fin||c.length()>1) return false;
-                    String sc=source.get(c);
-                    Object ancien=sc==null?null:valeur(cellules,sc+(r-z.vers()+z.de()));
-                    return !(ancien instanceof String t&&nouvelles.get(a).valeur() instanceof String g&&normal(t).equals(normal(g)));
-                });
-            }
-            var couvertes=new HashSet<String>();
-            for(var z:f.zones()) for(String paire:z.colonnes().isEmpty()?new String[0]:z.colonnes().split(",")) {
-                String[] p=paire.split(">");
-                for(int r=z.de();r<=z.a();r++) {
-                    var c=cellules.get(p[0]+r);
-                    couvertes.add(p[0]+r);
-                    if(c==null) continue;
-                    String cible=p[1]+(z.vers()+r-z.de());
-                    // Libellé équivalent (« Consommation de Gaz (DJU) ») : le libellé du modèle courant est conservé.
-                    var actuel=nouvelles.get(cible);
-                    if(actuel!=null&&actuel.valeur() instanceof String t&&c.valeur() instanceof String s&&normal(s).equals(normal(t))) continue;
-                    // En-têtes (vérifiés par les contrôles ci-dessus) : libellé du modèle courant.
-                    if(r<z.de()+z.entetes()&&actuel!=null&&actuel.valeur() instanceof String) continue;
-                    nouvelles.put(cible,new LecteurBilan.Cellule(cible,c.valeur(),c.formule(),c.format()));
-                }
-            }
-            depassement(e.getKey(),cellules,f,erreurs);
-            out.add(new LecteurBilan.Poste(e.getKey(),List.copyOf(nouvelles.values())));
-        }
         var deplacements=index(anciens.get("AUTRES DEPLACEMENTS"));
         if(deplacements!=null) deplacements(deplacements,accueil,out,alertes,erreurs);
-        if(anciens.containsKey("FACTEURS EMISSION")) out.add(new LecteurBilan.Poste("FACTEURS EMISSION",anciens.get("FACTEURS EMISSION")));
-        alertes.add(0,MARQUEUR+" : classeur antérieur au modèle 2024, converti onglet par onglet vers la structure actuelle. "
+        alertes.add(0,MARQUEUR+" : classeur antérieur au modèle 2024, recalé onglet par onglet sur la structure actuelle d'après ses libellés. "
             +"Les données absentes de l'ancien modèle (rénovations, entretiens, réseaux numériques…) restent à compléter.");
         return out;
+    }
+
+    /** Onglet AUTRES IMMOB recalé : règle de l'ancien photovoltaïque. */
+    static List<LecteurBilan.Cellule> autresImmobilisations(List<LecteurBilan.Cellule> cellules,List<String> alertes) {
+        var copie=new ArrayList<>(cellules);
+        photovoltaique(index(cellules),copie,alertes);
+        return copie;
     }
 
     /**
@@ -181,22 +66,6 @@ final class AncienModeleV12 {
             copie.removeIf(c->c.adresse().equals(a));
             copie.add(new LecteurBilan.Cellule(a,"Non",false));
             alertes.add(MARQUEUR+" — AUTRES IMMOB!"+a+" : « Emissions GES connues ? » vide, lu « Non » comme dans la formule de l'ancien classeur.");
-        }
-    }
-
-    /** Lignes d'un tableau au-delà de la capacité du modèle courant : erreur plutôt que perte silencieuse. */
-    private static void depassement(String nom,Map<String,LecteurBilan.Cellule> cellules,Feuille f,List<String> erreurs) {
-        int[][] tableaux=switch(nom){
-            case "EMISSIONS FUGITIVES"->new int[][]{{25,44}};
-            case "BATIMENTS"->new int[][]{{17,21}};
-            default->new int[0][];
-        };
-        for(int[] t:tableaux) for(int r=t[0];r<=t[1];r++) for(String c:List.of("B","C","D","E")) {
-            var x=cellules.get(c+r);
-            if(x!=null&&x.valeur()!=null&&!(x.valeur() instanceof BigDecimal n&&n.signum()==0)&&!x.formule()) {
-                erreurs.add(MARQUEUR+" — "+f.ancienne()+"!"+c+r+" : ligne au-delà de la capacité du modèle actuel ; à saisir à la main.");
-                return;
-            }
         }
     }
 
@@ -250,7 +119,7 @@ final class AncienModeleV12 {
         }
         // AUTRE MOB FR : distances salariés (professionnel) et étudiants (stages + études), en km A/R.
         var fr=new LinkedHashMap<String,LecteurBilan.Cellule>();
-        gabarit().getOrDefault("AUTRE MOB FR",Map.of()).forEach((a,t)->fr.put(a,new LecteurBilan.Cellule(a,t,false)));
+        AlignementModele.gabarit().getOrDefault("AUTRE MOB FR",Map.of()).forEach((a,t)->fr.put(a,new LecteurBilan.Cellule(a,t,false)));
         BigDecimal totalFrance=BigDecimal.ZERO;
         for(int[] l:FRANCE) {
             int o=l[0],n=l[1];
@@ -268,7 +137,7 @@ final class AncienModeleV12 {
         out.add(new LecteurBilan.Poste("AUTRE MOB FR",List.copyOf(fr.values())));
         // MOB INTERNATIO : départs en avion par pays (professionnel, stages, études).
         var mi=new LinkedHashMap<String,LecteurBilan.Cellule>();
-        var g=gabarit().getOrDefault("MOB INTERNATIO",Map.of());
+        var g=AlignementModele.gabarit().getOrDefault("MOB INTERNATIO",Map.of());
         g.forEach((a,t)->mi.put(a,new LecteurBilan.Cellule(a,t,false)));
         String[][] entetes={{"I6","Distance moyenne aller simple vol oiseau"},{"J6","EGES moyen avion"},{"K6","EGES moyen avion trainées"},
             {"L6","EGES moyen train nombre"},{"M6","EGES moyen train distance"},{"N6","EGES total"},{"O6","EGES total avec trainées de condensation"}};

@@ -16,10 +16,23 @@ public class LecteurBilan {
     public record Bilan(int annee, int salaries, int etudiants, String nomSource,
                         Map<String,BigDecimal> secteurs, BigDecimal total,
                         List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs,
-                        DetailsSyntheseHistorique details) {
+                        DetailsSyntheseHistorique details, List<AlignementModele.RapportOnglet> correspondances) {
+        public Bilan {
+            correspondances = correspondances == null ? List.of() : List.copyOf(correspondances);
+        }
+        public Bilan(int annee, int salaries, int etudiants, String nomSource, Map<String,BigDecimal> secteurs, BigDecimal total,
+                     List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs,
+                     DetailsSyntheseHistorique details) {
+            this(annee,salaries,etudiants,nomSource,secteurs,total,postes,facteurs,avertissements,erreurs,details,List.of());
+        }
         public Bilan(int annee, int salaries, int etudiants, String nomSource, Map<String,BigDecimal> secteurs, BigDecimal total,
                      List<Poste> postes, List<LigneFacteur> facteurs, List<String> avertissements, List<String> erreurs) {
-            this(annee,salaries,etudiants,nomSource,secteurs,total,postes,facteurs,avertissements,erreurs,null);
+            this(annee,salaries,etudiants,nomSource,secteurs,total,postes,facteurs,avertissements,erreurs,null,List.of());
+        }
+        /** Au moins un onglet recalé, renommé ou lu avec un libellé approché : correspondances à vérifier avant import. */
+        @com.fasterxml.jackson.annotation.JsonProperty("correspondancesAVerifier")
+        public boolean correspondancesAVerifier() {
+            return correspondances.stream().anyMatch(AlignementModele.RapportOnglet::aVerifier);
         }
     }
 
@@ -204,11 +217,32 @@ public class LecteurBilan {
         }
     }
 
-    public Bilan lire(byte[] contenu) throws IOException {
+    /** Cellules non vides d'un onglet (valeur, formule ou non, format). */
+    static List<Cellule> cellules(Sheet s,String nom,List<String> alertes) {
+        var cells=new ArrayList<Cellule>();
+        for(Row r:s) for(Cell c:r) {
+            try {
+                Object v=valeur(c);
+                if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA,c.getCellStyle().getDataFormatString()));
+            } catch(IllegalArgumentException ex) {
+                alertes.add(nom+"!"+c.getAddress()+" : "+ex.getMessage());
+            }
+        }
+        return cells;
+    }
+
+    public Bilan lire(byte[] contenu) throws IOException { return lire(contenu,List.of()); }
+
+    /**
+     * @param correspondances libellés acceptés en plus du dictionnaire du modèle (choix de l'utilisateur pour son
+     *                        établissement) : « tel libellé du classeur correspond à telle ligne du modèle ».
+     */
+    public Bilan lire(byte[] contenu,List<AlignementModele.Libelle> correspondances) throws IOException {
         var erreurs=new ArrayList<String>(); var alertes=new ArrayList<String>();
         var facteurs=new ArrayList<LigneFacteur>();
         var postes=new ArrayList<Poste>(); var accueil=new HashMap<String,Object>();
         var vus=new HashSet<String>();
+        var brut=new LinkedHashMap<String,List<Cellule>>(); var noms=new HashMap<String,String>();
         try (var w=new XSSFWorkbook(new ByteArrayInputStream(contenu))) {
             for (Sheet s:w) {
                 String nom=cle(s.getSheetName());
@@ -231,41 +265,37 @@ public class LecteurBilan {
                             } catch(IllegalArgumentException ex) { alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : "+ex.getMessage()); }
                         }
                     }
-                } else if(POSTES.contains(nom) || nom.equals("AUTRES DEPLACEMENTS")) {
-                    if(nom.equals("FACTEURS EMISSION")) lireFacteurs(s,facteurs,alertes);
-                    var cells=new ArrayList<Cellule>();
-                    for(Row r:s) for(Cell c:r) {
-                        try {
-                            Object v=valeur(c);
-                            if(v!=null && !"".equals(v)) cells.add(new Cellule(c.getAddress().formatAsString(),v,c.getCellType()==CellType.FORMULA,c.getCellStyle().getDataFormatString()));
-                        } catch(IllegalArgumentException ex) {
-                            alertes.add(nom+"!"+c.getAddress()+" : "+ex.getMessage());
-                        }
-                    }
+                } else if(nom.equals("FACTEURS EMISSION")) {
+                    lireFacteurs(s,facteurs,alertes);
+                    var cells=cellules(s,nom,alertes);
                     if(cells.isEmpty()) erreurs.add("Feuille vide : "+nom);
                     postes.add(new Poste(nom,cells));
                 } else if(!Set.of("TRAJECTOIRE","PILOTAGE","SUIVI").contains(nom)) {
-                    alertes.add("Feuille supplémentaire conservée dans le classeur source : "+s.getSheetName());
+                    brut.put(nom,cellules(s,nom,alertes)); noms.put(nom,s.getSheetName());
                 }
             }
         }
-        if(AncienModeleV12.reconnu(vus)) {
-            // Ancien modèle : erreurs de lecture des onglets d'origine conservées, onglets convertis à la place.
-            var anciens=new HashMap<String,List<Cellule>>();
-            postes.forEach(p->anciens.put(p.nom(),p.cellules()));
-            erreurs.removeIf(e->e.startsWith("Feuille vide : "));
-            postes.clear();
-            postes.addAll(AncienModeleV12.convertir(anciens,accueil,alertes,erreurs));
+        // Onglets d'activité : recalés sur le modèle courant d'après leurs libellés (voir AlignementModele).
+        boolean ancien=AncienModeleV12.reconnu(brut.keySet());
+        var fournis=new HashSet<String>();
+        if(ancien) {
+            for(var p:AncienModeleV12.convertir(brut,accueil,alertes,erreurs)) { postes.add(p); fournis.add(p.nom()); }
             facteurs.replaceAll(AncienModeleV12::facteur);
-            var convertis=new HashSet<String>();
-            postes.forEach(p->convertis.add(p.nom()));
-            for(String p:POSTES) if(!convertis.contains(p)&&erreurs.stream().noneMatch(e->e.contains("onglet "+p)))
-                erreurs.add("Feuille manquante : "+p);
-            // Onglet d'origine conservé pour le diagnostic des écarts (trains vers l'étranger en km).
-            if(anciens.containsKey("AUTRES DEPLACEMENTS")) postes.add(new Poste("AUTRES DEPLACEMENTS",anciens.get("AUTRES DEPLACEMENTS")));
-        } else
-        for(String p:POSTES) if(!vus.contains(p)) erreurs.add("Feuille manquante : "+p);
-        if(!AncienModeleV12.reconnu(vus)) postes.removeIf(p->p.nom().equals("AUTRES DEPLACEMENTS"));
+        }
+        var attendus=POSTES.stream().filter(p->!p.equals("FACTEURS EMISSION")).toList();
+        var alignement=AlignementModele.aligner(brut,attendus,fournis,correspondances,erreurs);
+        for(var p:alignement.postes()) {
+            var cells=ancien&&p.nom().equals("AUTRES IMMOB")?AncienModeleV12.autresImmobilisations(p.cellules(),alertes):p.cellules();
+            if(cells.isEmpty()) erreurs.add("Feuille vide : "+p.nom());
+            postes.add(new Poste(p.nom(),cells));
+        }
+        for(var r:alignement.rapport()) if(r.statut().equals("ABSENT")) erreurs.add("Feuille manquante : "+r.onglet());
+        if(!vus.contains("FACTEURS EMISSION")) erreurs.add("Feuille manquante : FACTEURS EMISSION");
+        for(var nom:brut.keySet())
+            if(!alignement.sourcesUtilisees().contains(nom)&&!(ancien&&nom.equals("AUTRES DEPLACEMENTS")))
+                alertes.add("Feuille supplémentaire conservée dans le classeur source : "+noms.get(nom));
+        // Onglet d'origine conservé pour le diagnostic des écarts (trains vers l'étranger en km).
+        if(ancien) postes.add(new Poste("AUTRES DEPLACEMENTS",brut.get("AUTRES DEPLACEMENTS")));
         int annee=annee(accueil.get(cle("Année")),alertes,erreurs);
         int salaries=effectif(accueil,"Nombre de salariés","SALARI",alertes,erreurs);
         int etudiants=effectif(accueil,"Nombre d'étudiants","ETUDIANT",alertes,erreurs);
@@ -282,6 +312,6 @@ public class LecteurBilan {
         var details = DetailsSyntheseHistorique.lire(contenu,total);
         alertes.addAll(details.avertissements());
         return new Bilan(annee,salaries,etudiants,String.valueOf(accueil.getOrDefault(cle("Nom établissement"),"")),
-            secteurs,total,postes,facteurs,alertes,erreurs,details);
+            secteurs,total,postes,facteurs,alertes,erreurs,details,alignement.rapport());
     }
 }

@@ -197,12 +197,39 @@ AUTRE MOB FR	A26	Intensité carbone moyen
 AUTRE MOB FR	E26	gCO2e/km parcourus
 MOB INTERNATIO	A2	ACCUEIL
 MOB INTERNATIO	C2	MOBILITE INTERNATIONALE
+MOB INTERNATIO	AI2	SUIVANT
 MOB INTERNATIO	B4	Aide à la saisie =>
 MOB INTERNATIO	C4	?
 MOB INTERNATIO	E4	Si vous avez de nombreux trajets faits en voiture vers l'étranger, merci de l'indiquer à Grégoire svp,
 MOB INTERNATIO	C6	PROS
 MOB INTERNATIO	E6	STAGES ETUDIANTS
 MOB INTERNATIO	G6	SEMESTRES ETUDIANTS
+MOB INTERNATIO	I6	Distance moyenne aller simple vol oiseau
+MOB INTERNATIO	J6	EGES moyen avion
+MOB INTERNATIO	K6	EGES moyen avion trainées
+MOB INTERNATIO	L6	EGES moyen train nombre
+MOB INTERNATIO	M6	EGES moyen train distance
+MOB INTERNATIO	N6	EGES total
+MOB INTERNATIO	O6	EGES total avec trainées de condensation
+MOB INTERNATIO	P6	EGES pros
+MOB INTERNATIO	Q6	EGES stages
+MOB INTERNATIO	R6	EGES semestre
+MOB INTERNATIO	S6	EGES pros avion
+MOB INTERNATIO	T6	EGES pros train
+MOB INTERNATIO	U6	EGES stages  avion
+MOB INTERNATIO	V6	EGES stages train
+MOB INTERNATIO	W6	EGES semestre avion
+MOB INTERNATIO	X6	EGES semestre train
+MOB INTERNATIO	Y6	Distance totale
+MOB INTERNATIO	Z6	Distance pross
+MOB INTERNATIO	AA6	Distance stages
+MOB INTERNATIO	AB6	Distance semestre
+MOB INTERNATIO	AC6	Distance pros avion
+MOB INTERNATIO	AD6	Distance pros train
+MOB INTERNATIO	AE6	Distance stages avion
+MOB INTERNATIO	AF6	Distance stages train
+MOB INTERNATIO	AG6	Distance semestre avion
+MOB INTERNATIO	AH6	Distance pross train
 MOB INTERNATIO	C7	Avion
 MOB INTERNATIO	D7	Train
 MOB INTERNATIO	E7	Avion
@@ -331,6 +358,7 @@ MOB INTERNATIO	E128	PROS
 MOB INTERNATIO	F128	STAGES
 MOB INTERNATIO	G128	SEMESTRES
 MOB INTERNATIO	C129	Europe train
+MOB INTERNATIO	H129	TCO2e avec trainées de condensation
 MOB INTERNATIO	C130	Europe avion
 MOB INTERNATIO	C131	Europe
 MOB INTERNATIO	C132	Hors Europe
@@ -354,11 +382,22 @@ MOB INTERNATIO	G146	Semestre étudiants
 MOB INTERNATIO	C147	Proportion de départs
 MOB INTERNATIO	C148	Part Europe vs non Europe
 MOB INTERNATIO	C149	Disance moyenne hors Europe
+MOB INTERNATIO	H149	km / aller simple
 MOB INTERNATIO	C150	Part train en Europe
 MOB INTERNATIO	C151	Distance moyenne Europe avion
+MOB INTERNATIO	H151	km/ aller simple
 MOB INTERNATIO	C152	Distance moyenne Europe train
+MOB INTERNATIO	H152	km/ aller simple
 MOB INTERNATIO	C153	Intensité carbone des déplacemeents
+MOB INTERNATIO	H153	gCO2e/km
 MOB INTERNATIO	C154	Intensité carbone des déplacemeents
+MOB INTERNATIO	H154	kgCO2e/départ
+MOB INTERNATIO	AG180	Ditance moyenne Europe voiture
+MOB INTERNATIO	AG181	Distance moyenne hors Europe
+MOB INTERNATIO	AG182	EGES moyen train
+MOB INTERNATIO	AG183	EGES moyen avion Europe
+MOB INTERNATIO	AG184	EGES moyen voitur Eurrope
+MOB INTERNATIO	AG187	EGES Moyen tavion hors Europe
 BATIMENTS	A2	ACCUEIL
 BATIMENTS	C2	POSTE IMMOBILISATIONS - BATIMENTS - IMMOBILIER
 BATIMENTS	J2	SUIVANT
@@ -716,7 +755,6 @@ AUTRES IMMOB	F5	Emissions GES  (TCO2e/an)
 AUTRES IMMOB	H5	Facteur d'émissions (kgCO2e/kW)
 AUTRES IMMOB	I5	Source
 AUTRES IMMOB	A6	Installation complète
-AUTRES IMMOB	D6	Non
 AUTRES IMMOB	A7	Panneaux
 AUTRES IMMOB	A8	Onduleurs
 AUTRES IMMOB	I8	Base INIES Données par défaut onduleur 20kW 15 ans de durée de vie
@@ -770,6 +808,76 @@ ACHATS	A9	Petites fournitures
 ACHATS	A10	Nb feuilles imprimées en jet d'encre
 ACHATS	A11	Nb feuilles imprimées en toner
 ACHATS	A12	Produits pharmaceutiques
+ACHATS	A13	Total - poste achats
+ACHATS	F13	Tonnes CO2e
+ACHATS	C14	Incertitude
+ACHATS	F14	Tonnes de CO2e
+ACHATS	A17	POSTE ACHATS - TEXTILE
+ACHATS	B19	Nombre
+ACHATS	C19	Emissions GES  (TCO2e/an)
+ACHATS	D19	Source
+ACHATS	E19	Facteur d'émissions (kgCO2e/produit)
+ACHATS	G19	Incertitude
+ACHATS	H19	Incertitude
+ACHATS	A20	Chemise
+ACHATS	D20	Base carbone ADEME
+ACHATS	A21	Polaire
+ACHATS	A22	Pull acrylique
+ACHATS	A23	Pull coton
+ACHATS	A24	T-shirt polyester
+ACHATS	A25	Jean
+ACHATS	A26	Sweat
+ACHATS	A27	Veste / Anorak
+ACHATS	A28	Manteau
+ACHATS	A29	Chaussure
+ACHATS	A31	Total - poste textile
+ACHATS	C31	Tonnes CO2e
+ACHATS	A32	Incertitude
+ACHATS	C32	Tonnes de CO2e
+ACHATS	A35	POSTE RESTAURATION
+ACHATS	A37	Aide à la saisie =>
+ACHATS	B37	?
+ACHATS	A39	Méthode rapide
+ACHATS	B40	Nombre
+ACHATS	C40	Emissions GES  (TCO2e/an)
+ACHATS	E40	Facteur d'émissions (kgCO2e/personne.an)
+ACHATS	A41	Méthode rapide = nombre de personnes servies - régime classique
+ACHATS	A42	Méthode rapide = nombre de personnes servies - régime flexitarien
+ACHATS	A43	Méthode intermédiaire
+ACHATS	B44	Nombre de repas
+ACHATS	C44	Emissions GES  (TCO2e/an)
+ACHATS	E44	Facteur d'émissions (kgCO2e/repas)
+ACHATS	A45	Nombre de repas servis - dominante animale boeuf
+ACHATS	A46	Nombre de repas servis - dominante animale poulet
+ACHATS	A47	Nombre de repas servis - dominante végétale boeuf
+ACHATS	A48	Nombre de repas servis - dominante végétale poulet
+ACHATS	A49	Nombre de repas servis - dominante classique bœuf
+ACHATS	A50	Nombre de repas servis - dominante classique poulet
+ACHATS	A51	Nombre de repas servis - repas moyen
+ACHATS	A52	Nombre de repas servis - repas végétarien
+ACHATS	A53	Méthode détaillée (il est possible d'aller plus loin encore en faisant le détail par produit et non par famille)
+ACHATS	B54	Poids en tonnes
+ACHATS	C54	Emissions GES  (TCO2e/an)
+ACHATS	E54	Facteur d'émissions (kgCO2e/kg)
+ACHATS	A55	Bœuf/agneau / mouton
+ACHATS	A56	Poulet
+ACHATS	A57	Café
+ACHATS	A58	Chocolat
+ACHATS	A59	Beurre
+ACHATS	A60	Viandes - moyenne
+ACHATS	A61	Produits sucrés - moyenne
+ACHATS	A62	Poissons - moyenne
+ACHATS	A63	Fromages - moyenne
+ACHATS	A64	Oléagineux - moyenne
+ACHATS	A65	Matières grasses - moyenne
+ACHATS	A66	Boissons - moyenne
+ACHATS	A67	Œufs
+ACHATS	A68	Céréales - moyenne
+ACHATS	A69	Légumes - moyenne
+ACHATS	A70	Fruits - moyenne
+ACHATS	A71	Légumineuse - moyenne
+ACHATS	A73	Total - poste restauration
+ACHATS	C73	Tonnes CO2e
 DECHETS	A1	ACCUEIL
 DECHETS	B1	POSTE - DECHETS
 DECHETS	B4	Quantité (Tonnes)
@@ -782,7 +890,6 @@ DECHETS	H4	Incertitude
 DECHETS	I4	Incertitude
 DECHETS	J4	Source
 DECHETS	A5	Ordures ménagères
-DECHETS	C5	Incinération
 DECHETS	J5	Base carbone ADEME
 DECHETS	U5	Recyclage
 DECHETS	V5	Incinération
