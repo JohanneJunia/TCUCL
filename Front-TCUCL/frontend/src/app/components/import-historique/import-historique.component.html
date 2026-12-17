@@ -11,7 +11,7 @@
       <h3>Importer un bilan</h3>
       <div class="import-controls">
         <label *ngIf="superAdmin">Établissement
-          <select [(ngModel)]="entiteId" (ngModelChange)="changerEntite()">
+          <select [ngModel]="entiteId" (ngModelChange)="choisirEntite($event)">
             <option [ngValue]="0">Choisir un établissement</option>
             <option *ngFor="let e of entites" [ngValue]="e.id">{{e.nom}}</option>
           </select>

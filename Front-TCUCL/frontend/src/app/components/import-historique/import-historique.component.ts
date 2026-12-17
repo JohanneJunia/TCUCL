@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { CommonModule, registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { FormsModule } from '@angular/forms';
@@ -76,10 +76,13 @@ interface Apercu { facteursVerifies?: FacteurArchive[]; facteursClasseur?: Facte
   styleUrls: ['./import-historique.component.scss'],
   templateUrl: './import-historique.component.html'
 })
-export class ImportHistoriqueComponent implements OnInit {
+export class ImportHistoriqueComponent implements OnInit, OnChanges {
   @Input() entiteId = 0;
   @Input() superAdmin = false;
   @Output() bilanModifie = new EventEmitter<void>();
+  /** Établissement choisi dans ce panneau : le tableau de bord le suit (liaison [(entiteId)]). */
+  @Output() entiteIdChange = new EventEmitter<number>();
+  @ViewChild('source') private champFichier?: ElementRef<HTMLInputElement>;
   comparaison?: ComparaisonSynthese;
   facteursSelectionnes = new Set<string>();
   motifFacteurs = '';
@@ -504,12 +507,36 @@ export class ImportHistoriqueComponent implements OnInit {
     }
     this.changerEntite();
   }
+  /** Le tableau de bord change d'établissement : la liste des bilans doit suivre, sans attendre un aller-retour. */
+  ngOnChanges(changes: SimpleChanges) {
+    const c = changes['entiteId'];
+    if (c && !c.firstChange && c.previousValue !== c.currentValue) this.changerEntite();
+  }
+  /** Choix dans le panneau (super admin) : recharger et prévenir le tableau de bord. */
+  choisirEntite(id: number) {
+    this.entiteId = id;
+    this.changerEntite();
+    this.entiteIdChange.emit(id);
+  }
   changerEntite() {
-    this.annees=[]; this.reinitialiser();
+    this.annees=[]; this.reinitialiser(); this.viderFichier();
     if (!this.entiteId) return;
+    const entite = this.entiteId;
     this.occupe=true;
     this.http.get<number[]>(this.url,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
-      .subscribe({next: a => this.annees=a, error: e=>this.erreur(e)});
+      // Une réponse arrivée après un autre changement d'établissement est ignorée.
+      .subscribe({next: a => { if (this.entiteId === entite) this.annees=a; }, error: e=>this.erreur(e)});
+  }
+  /** Liste relue depuis le serveur (après un import ou une suppression). */
+  rafraichirAnnees() {
+    const entite = this.entiteId;
+    if (!entite) return;
+    this.http.get<number[]>(this.url,{headers:this.headers})
+      .subscribe({next: a => { if (this.entiteId === entite) this.annees=a; }, error: () => {}});
+  }
+  private viderFichier() {
+    this.fichier = undefined;
+    if (this.champFichier?.nativeElement) this.champFichier.nativeElement.value = '';
   }
   reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; this.lectureVerifiee=false; }
   choisir(input: HTMLInputElement) { this.reinitialiser(); this.correspondances.clear(); this.fichier=input.files?.[0]; }
@@ -564,7 +591,8 @@ export class ImportHistoriqueComponent implements OnInit {
     this.occupe=true;
     this.http.post<{annee:number}>(this.url+'/confirmer',body,{headers:this.headers})
       .pipe(finalize(()=>{ this.occupe=false; if (ouvrir && nouvelAn != null && dialogue && this.entiteId === entiteImport) this.ouvrirReconciliation(nouvelAn,dialogue); })).subscribe({
-        next:r=>{ nouvelAn=r.annee; this.annees=[r.annee,...this.annees]; this.apercu=undefined; this.comparerApresImport(entiteImport,r.annee); this.bilanModifie.emit(); },
+        next:r=>{ nouvelAn=r.annee; if (this.entiteId === entiteImport) { this.annees=[r.annee,...this.annees.filter(a=>a!==r.annee)]; this.rafraichirAnnees(); }
+          this.apercu=undefined; this.viderFichier(); this.comparerApresImport(entiteImport,r.annee); this.bilanModifie.emit(); },
         error:e=>{ if(e.status===409) this.apercu=undefined; this.erreur(e); }
       });
   }

@@ -242,4 +242,5 @@
 </div>
 
 <app-import-historique *ngIf="isAdmin() || isSuperAdmin()"
-  [entiteId]="entiteId" [superAdmin]="isSuperAdmin()" (bilanModifie)="rafraichirBilansHistoriques()"></app-import-historique>
+  [entiteId]="entiteId" [superAdmin]="isSuperAdmin()" (entiteIdChange)="onSuperAdminSaisieEntiteChange($event)"
+  (bilanModifie)="rafraichirBilansHistoriques()"></app-import-historique>

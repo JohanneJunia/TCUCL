@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -157,6 +158,23 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.modeRemplacement).toBeFalse();
     expect(component.lignesManuelles.length).toBe(0);
   });
+  it('recharge la liste quand le tableau de bord change d’établissement et ignore une réponse périmée', () => {
+    component.entiteId = 3;
+    component.ngOnChanges({ entiteId: new SimpleChange(2, 3, false) });
+    const ancienne = http.expectOne(ApiEndpoints.historiques(3));
+    component.entiteId = 4;
+    component.ngOnChanges({ entiteId: new SimpleChange(3, 4, false) });
+    http.expectOne(ApiEndpoints.historiques(4)).flush([2024]);
+    ancienne.flush([2019, 2020]);
+    expect(component.annees).toEqual([2024]);
+  });
+  it('prévient le tableau de bord quand le super admin choisit un autre établissement dans le panneau', () => {
+    const suivi = spyOn(component.entiteIdChange, 'emit');
+    component.choisirEntite(5);
+    http.expectOne(ApiEndpoints.historiques(5)).flush([]);
+    expect(suivi).toHaveBeenCalledWith(5);
+    expect(component.annees).toEqual([]);
+  });
   it('bloque le recalcul incomplet et valide uniquement les facteurs explicitement sélectionnés', () => {
     const c = {annee:2025,revision:'r1',source:'ARCHIVE',archive:{bilanCarboneTotalGlobal:100,avertissementsCalcul:[]},
       recalcul:{bilanCarboneTotalGlobal:10,avertissementsCalcul:['Manquant']},
@@ -255,6 +273,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.has('prioriteClasseur')).toBeFalse();
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:true}});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
     expect(component.message).toContain('enregistré');
   });
   it('envoie une seule confirmation pour les quantités simples et les facteurs contrôlés', () => {
@@ -275,6 +294,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.get('prioriteClasseur')).toBe('true');
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({}, {status:500,statusText:'Erreur'});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
     expect(component.message).toContain('enregistré');
   });
   it('envoie les facteurs lus dans le classeur et résume la reprise en trois catégories', () => {
@@ -296,6 +316,7 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(req.request.body.get('prioriteClasseur')).toBe('true');
     req.flush({annee:2024});
     http.expectOne(url+'/2024/recalcul').flush({rapport:{activationPossible:false}});
+    http.expectOne(url).flush([2024]); // liste relue après l'import
   });
   it('présélectionne les groupes vides signalés par le back, sans toucher aux saisies existantes', () => {
     component.fichier = new File(['test'], 'test.xlsx');
