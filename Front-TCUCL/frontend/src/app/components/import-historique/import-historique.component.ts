@@ -112,7 +112,7 @@ export class ImportHistoriqueComponent implements OnInit {
     return [...new Set(this.complement?.lignes.map(l=>l.poste) ?? [])];
   }
   /** Lignes et inventaires du complément, calculés une fois par aperçu (et non à chaque rafraîchissement de l'écran). */
-  private cacheComplement?: { source: ApercuComplement; lignes: Map<string, LigneHistorique[]>; inventaires: Map<string, string[]> };
+  private cacheComplement?: { source: ApercuComplement; lignes: Map<string, LigneHistorique[]>; inventaires: Map<string, string[]>; diagnostics?: {titre: string; messages: string[]}[] };
   private get cache() {
     const a = this.complement;
     if (!a) return undefined;
@@ -142,9 +142,18 @@ export class ImportHistoriqueComponent implements OnInit {
     return v==null?'—':typeof v==='number'?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:6}).format(v):typeof v==='boolean'?(v?'Oui':'Non'):String(v);
   }
   libelleDifference(champ: string): string {return champ.replace(/_/g,' ');}
+  /**
+   * Groupes calculés une fois par aperçu : un nouveau tableau d'objets à chaque rafraîchissement fait recréer la liste
+   * par *ngFor, ce qui relance le rafraîchissement en boucle et bloque l'onglet du navigateur.
+   */
   get diagnosticsComplement(): {titre: string; messages: string[]}[] {
+    const cache = this.cache;
+    if (!cache) return [];
+    return cache.diagnostics ??= this.grouperDiagnostics(cache.source.avertissements ?? []);
+  }
+  private grouperDiagnostics(avertissements: string[]): {titre: string; messages: string[]}[] {
     const groupes=new Map<string,string[]>();
-    for(const m of this.complement?.avertissements ?? []){
+    for(const m of avertissements){
       const titre=m.includes('erreur Excel')?'Erreurs Excel':m.includes('non transfér')||m.includes('non import')||m.includes('conservée dans le classeur')?'Données à compléter ou non transférées':'Informations et vérifications';
       if(!groupes.has(titre))groupes.set(titre,[]);
       groupes.get(titre)!.push(m);

@@ -155,6 +155,16 @@ describe('ImportHistoriqueComponent — suppression', () => {
     expect(component.listeBloquee('ENTRETIENS')).toBeTrue();
     expect(component.statutLigne(component.complement.lignes[0])).toContain('Déjà présent');
   });
+  it('garde les mêmes groupes de diagnostics entre deux rafraîchissements (sinon la liste se recrée en boucle)', () => {
+    component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],lignes:[],
+      avertissements:['AUTO!B7 : erreur Excel #REF!','BATIMENTS!B45 : ligne conservée dans le classeur.','Information']};
+    const groupes=component.diagnosticsComplement;
+    expect(component.diagnosticsComplement).toBe(groupes);
+    expect(groupes.map(g=>g.titre)).toEqual(['Erreurs Excel','Données à compléter ou non transférées','Informations et vérifications']);
+    component.complement={...component.complement,avertissements:['Autre']};
+    expect(component.diagnosticsComplement).not.toBe(groupes);
+    expect(component.diagnosticsComplement[0].messages).toEqual(['Autre']);
+  });
   it('distingue identités existantes, conflits et ajouts dans les véhicules et machines', () => {
     component.complement={revision:'r1',empreinte:'e1',groupes:[],nomsManquants:[],
       avertissements:['AUTO!B7 : erreur Excel #REF!','BATIMENTS!B45 : ligne conservée dans le classeur.'],
