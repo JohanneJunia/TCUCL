@@ -63,6 +63,54 @@ public class LecteurBilan {
             return n;
         } catch(RuntimeException e) { erreurs.add("ACCUEIL — "+champ+" : entier positif ou nul attendu."); return 0; }
     }
+    private static final java.util.regex.Pattern PAIRE_ANNEES=java.util.regex.Pattern.compile("(?<!\\d)(\\d{4})\\s*[-/–]\\s*(\\d{4})(?!\\d)");
+    private static final java.util.regex.Pattern ANNEE=java.util.regex.Pattern.compile("(?<!\\d)(\\d{4})(?!\\d)");
+    /**
+     * Année du bilan. La plateforme numérote l'année universitaire par son année de fin (2025 = 2024-2025).
+     * Les classeurs l'écrivent parfois en texte : « 2024-2025 » ou « 2024 (données 2023/2024) ».
+     */
+    static int annee(Object v,List<String> alertes,List<String> erreurs) {
+        if(v instanceof BigDecimal n) {
+            try { int a=n.intValueExact(); if(a>=1900&&a<=9999) return a; } catch(ArithmeticException ignored) { }
+            erreurs.add("ACCUEIL — année hors limites."); return 0;
+        }
+        String t=v==null?"":String.valueOf(v).strip();
+        var annees=new TreeSet<Integer>();
+        var paire=PAIRE_ANNEES.matcher(t);
+        while(paire.find()) {
+            int debut=Integer.parseInt(paire.group(1)), fin=Integer.parseInt(paire.group(2));
+            if(fin!=debut+1) { erreurs.add("ACCUEIL — année « "+t+" » : années universitaires non consécutives."); return 0; }
+            annees.add(fin);
+        }
+        String reste=PAIRE_ANNEES.matcher(t).replaceAll(" ");
+        var seule=ANNEE.matcher(reste);
+        while(seule.find()) annees.add(Integer.parseInt(seule.group(1)));
+        if(annees.size()!=1 || annees.first()<1900 || annees.first()>9999) {
+            erreurs.add(t.isEmpty()?"ACCUEIL — année absente."
+                :"ACCUEIL — année « "+t+" » illisible ou ambiguë : indiquer l'année de fin de l'année universitaire (ex. 2025 pour 2024-2025).");
+            return 0;
+        }
+        int a=annees.first();
+        alertes.add("ACCUEIL — année lue « "+t+" » : bilan rattaché à l'année universitaire "+(a-1)+"-"+a+" (à vérifier).");
+        return a;
+    }
+    /** Effectif saisi dans sa propre ligne, ou, dans les anciens modèles, dans une phrase (« 120 salariés - 1500 étudiants »). */
+    static int effectif(Map<String,Object> accueil,String champ,String motCle,List<String> alertes,List<String> erreurs) {
+        if(accueil.containsKey(cle(champ))) return entier(accueil,champ,erreurs);
+        var motif=java.util.regex.Pattern.compile("(\\d[\\d \u00a0\u202f.]*)\\s*"+motCle);
+        Integer trouve=null; String libelle=null;
+        for(var e:accueil.entrySet()) {
+            if(!(e.getValue() instanceof String s)) continue;
+            var m=motif.matcher(cle(s));
+            if(!m.find()) continue;
+            int n=Integer.parseInt(m.group(1).replaceAll("[^0-9]",""));
+            if(trouve!=null && trouve!=n) { erreurs.add("ACCUEIL — "+champ+" : plusieurs valeurs différentes dans le texte."); return 0; }
+            trouve=n; libelle=s;
+        }
+        if(trouve==null) { erreurs.add("ACCUEIL — "+champ+" : entier positif ou nul attendu."); return 0; }
+        alertes.add("ACCUEIL — "+champ+" lu dans le texte « "+libelle+" » : "+trouve+" (à vérifier).");
+        return trouve;
+    }
     /** Catégories connues de l'application, indexées par libellé normalisé. */
     private static final Map<String,String> CATEGORIES=categories();
     private static Map<String,String> categories() {
@@ -183,7 +231,7 @@ public class LecteurBilan {
                             } catch(IllegalArgumentException ex) { alertes.add("ACCUEIL!C"+(r.getRowNum()+1)+" : "+ex.getMessage()); }
                         }
                     }
-                } else if(POSTES.contains(nom)) {
+                } else if(POSTES.contains(nom) || nom.equals("AUTRES DEPLACEMENTS")) {
                     if(nom.equals("FACTEURS EMISSION")) lireFacteurs(s,facteurs,alertes);
                     var cells=new ArrayList<Cellule>();
                     for(Row r:s) for(Cell c:r) {
@@ -201,11 +249,26 @@ public class LecteurBilan {
                 }
             }
         }
+        if(AncienModeleV12.reconnu(vus)) {
+            // Ancien modèle : erreurs de lecture des onglets d'origine conservées, onglets convertis à la place.
+            var anciens=new HashMap<String,List<Cellule>>();
+            postes.forEach(p->anciens.put(p.nom(),p.cellules()));
+            erreurs.removeIf(e->e.startsWith("Feuille vide : "));
+            postes.clear();
+            postes.addAll(AncienModeleV12.convertir(anciens,accueil,alertes,erreurs));
+            facteurs.replaceAll(AncienModeleV12::facteur);
+            var convertis=new HashSet<String>();
+            postes.forEach(p->convertis.add(p.nom()));
+            for(String p:POSTES) if(!convertis.contains(p)&&erreurs.stream().noneMatch(e->e.contains("onglet "+p)))
+                erreurs.add("Feuille manquante : "+p);
+            // Onglet d'origine conservé pour le diagnostic des écarts (trains vers l'étranger en km).
+            if(anciens.containsKey("AUTRES DEPLACEMENTS")) postes.add(new Poste("AUTRES DEPLACEMENTS",anciens.get("AUTRES DEPLACEMENTS")));
+        } else
         for(String p:POSTES) if(!vus.contains(p)) erreurs.add("Feuille manquante : "+p);
-        int annee=entier(accueil,"Année",erreurs);
-        if(annee<1900 || annee>9999) erreurs.add("ACCUEIL — année hors limites.");
-        int salaries=entier(accueil,"Nombre de salariés",erreurs);
-        int etudiants=entier(accueil,"Nombre d'étudiants",erreurs);
+        if(!AncienModeleV12.reconnu(vus)) postes.removeIf(p->p.nom().equals("AUTRES DEPLACEMENTS"));
+        int annee=annee(accueil.get(cle("Année")),alertes,erreurs);
+        int salaries=effectif(accueil,"Nombre de salariés","SALARI",alertes,erreurs);
+        int etudiants=effectif(accueil,"Nombre d'étudiants","ETUDIANT",alertes,erreurs);
         var secteurs=new LinkedHashMap<String,BigDecimal>(); BigDecimal total=null;
         for(String k:SECTEURS) {
             try { secteurs.put(k,nombre(accueil.get(cle(k)))); }

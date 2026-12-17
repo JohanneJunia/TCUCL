@@ -13,6 +13,10 @@ final class DiagnosticEcartsHistorique {
         if(b==null)return out;
         fugitives(b,anomalies,out);
         achats(b,anomalies,out);
+        batiments(b,anomalies,out);
+        destinationsInconnues(b,anomalies,out);
+        dechets(b,anomalies,out);
+        ancienModele(b,anomalies,out);
         return List.copyOf(out);
     }
     private static Map<String,Object> cellules(LecteurBilan.Bilan b,String feuille){
@@ -22,6 +26,11 @@ final class DiagnosticEcartsHistorique {
     }
     private static BigDecimal n(Map<String,Object> m,String k){
         return m.get(k) instanceof BigDecimal v && Double.isFinite(v.doubleValue())?v:null;
+    }
+    private static int anneeDe(Object o){
+        if(o instanceof BigDecimal a)return a.intValue();
+        if(o instanceof String t&&t.matches("\\d{4}-.*"))return Integer.parseInt(t.substring(0,4));
+        return Integer.MIN_VALUE;
     }
     private static boolean positif(BigDecimal v){return v!=null&&v.signum()>=0;}
     private static boolean proche(BigDecimal a,BigDecimal b){return a!=null&&b!=null&&a.subtract(b).abs().compareTo(TOL)<=0;}
@@ -57,6 +66,14 @@ final class DiagnosticEcartsHistorique {
             if(!positif(q)||!positif(j))continue;
             boolean connu=FormatHistorique.texte(f.get("F"+r),"Oui"),inconnu=FormatHistorique.texte(f.get("F"+r),"Non");
             BigDecimal taux=n(f,(connu?"G":"I")+r);
+            BigDecimal theorique=n(f,"I"+r);
+            // Ligne rejetée par l'import (« Oui » sans taux réel) : elle ne figure pas dans le recalcul.
+            if(connu&&f.get("G"+r)==null&&positif(theorique)&&proche(j,q.multiply(theorique))&&k!=null&&k.signum()>0){
+                String msg="EMISSIONS FUGITIVES!G"+r+" : taux de fuite réel absent alors que « Oui » est indiqué ; le classeur applique le taux théorique ("
+                    +fmt(k)+" tCO₂e), la ligne n'est pas reprise par l'import.";
+                anomalies.add(msg);out.add(new Contribution(secteur,"EMISSIONS FUGITIVES!B"+r,msg,k.negate()));
+                continue;
+            }
             if(!connu&&!inconnu||!positif(taux)||taux.compareTo(BigDecimal.ONE)>0)continue;
             // Ne pas inférer un taux réel à partir d'un nombre sans format pourcentage.
             String adr="G"+r;
@@ -107,6 +124,159 @@ final class DiagnosticEcartsHistorique {
         anomalies.add(msg);
         if(incertLisible&&proche(total.subtract(detail),incert))
             out.add(new Contribution("Achats",source,msg+" L'écart correspond exactement aux colonnes d'incertitude.",detail.subtract(total)));
+    }
+    /**
+     * Le total bâtiments du classeur vaut (somme des émissions réelles)/50 + somme des émissions par surface,
+     * ligne par ligne et quelle que soit la réponse « ACV réalisée ? ». La plateforme compte l'un ou l'autre :
+     * les émissions réelles si une ACV est déclarée, sinon le calcul par surface. Seuls les bâtiments repris
+     * par l'import sont expliqués ici.
+     */
+    private static void batiments(LecteurBilan.Bilan b,List<String> anomalies,List<Contribution> out){
+        var v=cellules(b,"BATIMENTS");
+        if(!FormatHistorique.texte(v.get("F7"),"Emissions de GES réelles (TCO2e)")||!FormatHistorique.texte(v.get("M7"),"Emissions GES (TCO2e/an)")
+            ||!FormatHistorique.texte(v.get("L7"),"Facteur d'émissions (kgCO2e/m²)")||!FormatHistorique.texte(v.get("A19"),"Total - poste bâtiment"))return;
+        var poste=b.postes().stream().filter(p->p.nom().equals("BATIMENTS")).findFirst();
+        if(poste.isEmpty())return;
+        // Copie : la lecture du patrimoine ajoute ses propres avertissements, déjà présents dans le bilan.
+        var copie=new LecteurBilan.Bilan(b.annee(),b.salaries(),b.etudiants(),b.nomSource(),b.secteurs(),b.total(),b.postes(),
+            b.facteurs(),new ArrayList<>(),new ArrayList<>(),b.details());
+        var retenus=new HashSet<String>();
+        ImportPatrimoine.lire(poste.get(),v,copie).stream().filter(x->x.poste().equals("BATIMENTS")).forEach(x->retenus.add(x.source()));
+        String secteur="Bâtiments, mobilier et parkings";
+        BigDecimal cinquante=BigDecimal.valueOf(50);
+        for(int r=8;r<=17;r++){
+            if(!retenus.contains("BATIMENTS!A"+r))continue;
+            BigDecimal f=n(v,"F"+r),m=n(v,"M"+r),l=n(v,"L"+r),h=n(v,"H"+r);
+            boolean acv=FormatHistorique.texte(v.get("E"+r),"Oui");
+            if(!acv&&f!=null&&f.signum()>0){
+                BigDecimal part=f.divide(cinquante,10,java.math.RoundingMode.HALF_UP);
+                String msg="BATIMENTS!F"+r+" : émissions réelles "+fmt(f)+" tCO₂e comptées par le classeur ("+fmt(part)+" tCO₂e/an) sans ACV déclarée, en plus du calcul par surface ; la plateforme ne les ajoute pas.";
+                anomalies.add(msg);out.add(new Contribution(secteur,"BATIMENTS!F"+r,msg,part.negate()));
+            }
+            if(acv&&f!=null&&f.signum()>0&&AncienModeleV12.converti(b)){
+                BigDecimal variation=f.divide(cinquante,10,java.math.RoundingMode.HALF_UP).subtract(f);
+                String msg=AncienModeleV12.MARQUEUR+" — BATIMENTS!F"+r+" : ACV comptée en entier par l'ancien classeur ("+fmt(f)
+                    +" tCO₂e) ; la plateforme l'amortit sur 50 ans ("+fmt(f.divide(cinquante,10,java.math.RoundingMode.HALF_UP))+" tCO₂e/an), comme le modèle actuel.";
+                anomalies.add(msg);out.add(new Contribution(secteur,"BATIMENTS!F"+r,msg,variation));
+            }
+            if(acv&&m!=null&&m.signum()>0){
+                String msg="BATIMENTS!M"+r+" : calcul par surface ("+fmt(m)+" tCO₂e/an) ajouté par le classeur à l'ACV déclarée ; la plateforme retient l'ACV seule.";
+                anomalies.add(msg);out.add(new Contribution(secteur,"BATIMENTS!M"+r,msg,m.negate()));
+            }
+            if(!acv&&!v.containsKey("M"+r)&&l!=null&&l.signum()>0&&h!=null&&h.signum()>0){
+                int seuil=b.annee()-50;
+                final int ligne=r;
+                boolean amorti=List.of("B","C").stream().anyMatch(c->anneeDe(v.get(c+ligne))>seuil);
+                if(!amorti)continue;
+                BigDecimal attendu=l.multiply(h).divide(BigDecimal.valueOf(50_000),10,java.math.RoundingMode.HALF_UP);
+                String msg="BATIMENTS!M"+r+" : formule absente, le classeur ne compte pas ce bâtiment ; calcul par surface "+fmt(attendu)+" tCO₂e/an dans la plateforme.";
+                anomalies.add(msg);out.add(new Contribution(secteur,"BATIMENTS!M"+r,msg,attendu));
+            }
+        }
+    }
+    /** Voyages vers une destination absente de la liste de la plateforme (ex. Kosovo) : non repris. */
+    private static void destinationsInconnues(LecteurBilan.Bilan b,List<String> anomalies,List<Contribution> out){
+        var v=cellules(b,"MOB INTERNATIO");
+        var d=FormatHistorique.decalage(v,FormatHistorique.MOBILITE);
+        if(d.isEmpty())return;
+        int s=d.getAsInt();
+        String total=null,distance=null;
+        for(char c='I';c<='U';c++){
+            Object t=v.get(""+c+(6+s));
+            if(FormatHistorique.texte(t,"EGES total avec trainées de condensation"))total=""+c;
+            if(t instanceof String x&&LecteurBilan.cle(x).startsWith("DISTANCE MOYENNE")&&distance==null)distance=""+c;
+        }
+        if(total==null)return;
+        boolean formation=FormatHistorique.texte(v.get("I"+(6+s)),"Formation continue / exec");
+        for(int r=9+s;r<=124+s;r++){
+            if(!(v.get("B"+r) instanceof String pays)||pays.isBlank())continue;
+            if(FormatHistorique.pays(pays,distance==null?null:v.get(distance+r))!=null)continue;
+            BigDecimal t=n(v,total+r);
+            if(t==null||t.signum()<=0)continue;
+            boolean trajets=false;
+            for(int j=0;j<(formation?8:6);j++){BigDecimal x=n(v,""+(char)('C'+j)+r);if(x!=null&&x.signum()>0)trajets=true;}
+            if(!trajets)continue;
+            String msg="MOB INTERNATIO!B"+r+" : destination « "+pays.strip()+" » absente de la liste des pays de la plateforme ; "+fmt(t)+" tCO₂e non reprises.";
+            anomalies.add(msg);out.add(new Contribution("Déplacements internationaux","MOB INTERNATIO!B"+r,msg,t.negate()));
+        }
+    }
+    /** Total déchets du classeur qui n'additionne pas toutes les lignes (ex. {@code SUM(F5:F8)} sans le textile). */
+    private static void dechets(LecteurBilan.Bilan b,List<String> anomalies,List<Contribution> out){
+        var v=cellules(b,"DECHETS");
+        if(!FormatHistorique.texte(v.get("F4"),"Emissions GES (TCO2e/an)")||!FormatHistorique.texte(v.get("A5"),"Ordures ménagères"))return;
+        BigDecimal total=n(v,"B11");
+        if(total==null||!(v.get("A11") instanceof String t)||!LecteurBilan.cle(t).startsWith("TOTAL"))return;
+        BigDecimal somme=BigDecimal.ZERO;
+        for(int r=5;r<=9;r++){BigDecimal x=n(v,"F"+r);if(x!=null)somme=somme.add(x);else if(v.get("F"+r)!=null)return;}
+        if(somme.subtract(total).abs().compareTo(new BigDecimal("0.01"))<=0)return;
+        String msg="DECHETS!B11 : total du classeur "+fmt(total)+" tCO₂e alors que les lignes F5:F9 totalisent "+fmt(somme)+" tCO₂e ; la plateforme additionne toutes les lignes.";
+        out.add(new Contribution("Déchets","DECHETS!B11",msg,somme.subtract(total)));
+    }
+    private static BigDecimal facteurClasseur(LecteurBilan.Bilan b,String type,String unite){
+        var l=b.facteurs().stream().filter(f->LecteurBilan.cle(f.categorie()).equals("ENERGIE")&&f.type()!=null&&f.unite()!=null
+            &&LecteurBilan.cle(f.type()).equals(LecteurBilan.cle(type))&&LecteurBilan.cle(f.unite()).equals(LecteurBilan.cle(unite))).map(LecteurBilan.LigneFacteur::valeur).distinct().toList();
+        return l.size()==1?l.get(0):null;
+    }
+    /** Différences de méthode entre l'ancien modèle (version 1.2) et le modèle actuel, chiffrées à partir du classeur. */
+    private static void ancienModele(LecteurBilan.Bilan b,List<String> anomalies,List<Contribution> out){
+        if(!AncienModeleV12.converti(b))return;
+        String ancien=AncienModeleV12.MARQUEUR+" — ";
+        // Facteurs saisis dans l'onglet ENERGIE alors que la plateforme reprend ceux de l'onglet FACTEURS EMISSION.
+        var e=cellules(b,"ENERGIE");
+        if(FormatHistorique.texte(e.get("C6"),"En Tonnes")&&FormatHistorique.texte(e.get("D6"),"En MWh PCS")&&FormatHistorique.texte(e.get("E6"),"En m3")){
+            Object[][] lignes={{7,"Gaz"},{8,"Fioul"},{9,"Bois granulé français"},{11,"Electricité usage chauffage"},{12,"Electricité tous usage"},{13,"Eau"}};
+            String[][] unites={{"C","kgCO2e/tonnes"},{"D","kgCO2e/MWh PCS"},{"E","kgCO2e/m3"}};
+            for(Object[] l:lignes){
+                int r=(Integer)l[0];BigDecimal saisi=n(e,"G"+r);
+                if(saisi==null)continue;
+                for(String[] u:unites){
+                    BigDecimal q=n(e,u[0]+r),ref=facteurClasseur(b,(String)l[1],u[1]);
+                    if(q==null||q.signum()<=0||ref==null||proche(ref,saisi))continue;
+                    String msg=ancien+"ENERGIE!G"+r+" : facteur saisi "+fmt(saisi)+" au lieu de "+fmt(ref)+" ("+l[1]+", "+u[1]+", onglet FACTEURS EMISSION) repris par la plateforme.";
+                    anomalies.add(msg);out.add(new Contribution("Energie","ENERGIE!G"+r,msg,q.multiply(ref.subtract(saisi)).movePointLeft(3)));
+                }
+            }
+        }
+        // Parc automobile : hors secteurs dans l'ancien accueil, compté dans « Autres déplacements France » aujourd'hui.
+        var auto=cellules(b,"AUTO");BigDecimal parc=n(auto,"C23");
+        if(parc!=null&&parc.signum()>0&&FormatHistorique.texte(auto.get("A23"),"Total - poste bâtiment")){
+            String msg=ancien+"AUTO!C23 : parc automobile ("+fmt(parc)+" tCO₂e selon l'ancien classeur) absent des secteurs de l'ancien accueil ; la plateforme le compte dans « Autres déplacements France » avec ses propres facteurs.";
+            anomalies.add(msg);out.add(new Contribution("Autres déplacements France","AUTO!C23",msg,parc));
+        }
+        // Numérique : le modèle actuel ajoute un forfait réseaux et data centers (19 % du total).
+        var num=cellules(b,"NUMERIQUE");BigDecimal equipements=n(num,"C47");
+        if(equipements!=null&&equipements.signum()>0){
+            BigDecimal forfait=equipements.multiply(new BigDecimal("0.19")).divide(new BigDecimal("0.81"),10,java.math.RoundingMode.HALF_UP);
+            String msg=ancien+"NUMERIQUE : réseaux et data centers absents du total de l'ancien classeur ; la plateforme ajoute le forfait du modèle actuel ("+fmt(forfait)+" tCO₂e, 19 % du total).";
+            anomalies.add(msg);out.add(new Contribution("Numérique","NUMERIQUE!C47",msg,forfait));
+        }
+        // Trains vers l'étranger saisis en km, sans nombre de trajets : non convertibles en voyages.
+        var ad=cellules(b,"AUTRES DEPLACEMENTS");
+        if(FormatHistorique.texte(ad.get("A8"),"Train")&&FormatHistorique.texte(ad.get("G4"),"Emissions GES (TCO2e)"))
+            for(int r:AncienModeleV12.TRAINS_ETRANGER){
+                BigDecimal g=n(ad,"G"+r);
+                if(g==null||g.signum()<=0)continue;
+                String msg=ancien+"AUTRES DEPLACEMENTS!B"+r+" : trains vers « "+Objects.toString(ad.get("B"+r),"?").strip()+" » saisis en km ("+fmt(g)+" tCO₂e), sans nombre de trajets ; non convertis en voyages.";
+                anomalies.add(msg);out.add(new Contribution("Déplacements internationaux","AUTRES DEPLACEMENTS!G"+r,msg,g.negate()));
+            }
+        // Traînées de condensation : 1,7 partout dans l'ancien modèle, 1 pour les destinations courtes aujourd'hui.
+        var mi=cellules(b,"MOB INTERNATIO");
+        BigDecimal ecart=AncienModeleV12.TRAINEES_ANCIEN.subtract(BigDecimal.ONE);
+        for(int r=9;r<=124;r++){
+            BigDecimal brut=n(mi,"N"+r);
+            if(!AncienModeleV12.sansTrainees(mi.get("B"+r))||brut==null||brut.signum()<=0)continue;
+            String msg=ancien+"MOB INTERNATIO!B"+r+" : avion vers « "+mi.get("B"+r)+" » compté avec traînées ×1,7 par l'ancien classeur, ×1 dans le modèle actuel.";
+            anomalies.add(msg);out.add(new Contribution("Déplacements internationaux","MOB INTERNATIO!O"+r,msg,brut.multiply(ecart).negate()));
+        }
+        // « Autres immobilisations » saisi à la main dans l'accueil, différent du total de l'onglet.
+        var ai=cellules(b,"AUTRES IMMOB");BigDecimal historique=b.secteurs().get("Autres immobilisations");
+        if(historique!=null&&FormatHistorique.texte(ai.get("A11"),"Total - poste photovoltaïque")&&FormatHistorique.texte(ai.get("A25"),"Total - poste bâtiment")){
+            BigDecimal pv=n(ai,"F11"),autres=n(ai,"C25");
+            if(pv!=null&&autres!=null&&pv.add(autres).subtract(historique).abs().compareTo(new BigDecimal("0.01"))>0){
+                String msg=ancien+"ACCUEIL : « Autres immobilisations » saisi "+fmt(historique)+" tCO₂e alors que l'onglet AUTRES IMMOB totalise "+fmt(pv.add(autres))+" tCO₂e (F11 + C25).";
+                anomalies.add(msg);out.add(new Contribution("Autres immobilisations","AUTRES IMMOB!F11",msg,pv.add(autres).subtract(historique)));
+            }
+        }
     }
     static List<BilanEcart> bilan(List<Contribution> contributions,List<ControleRecalculHistorique.Ecart> secteurs){
         var sommes=new LinkedHashMap<String,BigDecimal>();

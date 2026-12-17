@@ -80,9 +80,12 @@ final class ImportPatrimoine {
         boolean formation=headers(v,"I"+(6+d),"Formation continue / exec","I"+(7+d),"Avion","J"+(7+d),"Train");
         if(!formation && (eq(v.get("I"+(7+d)),"Avion")||eq(v.get("J"+(7+d)),"Train")))format=false;
         var candidats=new ArrayList<ImportListesHistoriques.Proposition>();
+        String colDistance=null;
+        for(char col='I';col<='M';col++)
+            if(LecteurBilan.cle(java.util.Objects.toString(v.get(""+col+(6+d)),"")).startsWith("DISTANCE MOYENNE")){colDistance=""+col;break;}
         for(int r=9+d;r<=124+d;r++){
             if(!present(v,r,formation?"CDEFGHIJ":"CDEFGH"))continue;
-            Object pays=v.get("B"+r); var p=FormatHistorique.pays(pays);
+            Object pays=v.get("B"+r); var p=FormatHistorique.pays(pays,colDistance==null?null:v.get(colDistance+r));
             var n=new int[8];boolean valide=format&&p!=null;
             for(int j=0;j<(formation?8:6);j++){
                 Object x=v.get(""+(char)('C'+j)+r);
@@ -146,12 +149,25 @@ final class ImportPatrimoine {
             var type=enumNom(EnumBatiment_TypeBatiment.values(),v.get("G"+r));
             var structure=enumNom(EnumBatiment_TypeStructure.values(),v.get("J"+r));
             Boolean acv=ouiNon(v.get("E"+r));
+            // « ACV réalisée ? » laissé vide : la formule du classeur ne compte alors pas les émissions réelles.
+            if(acv==null&&v.get("E"+r)==null)acv=Boolean.FALSE;
             String source="BATIMENTS!A"+r, construction=date(dc,b.annee()), renovation=dr==null?null:date(dr,b.annee());
-            if(!format||!nom(nom)||construction==null||(dr!=null&&(renovation==null||renovation.compareTo(construction)<0))||!positive(surface)||acv==null
-                ||(acv&&(!num(e)||(type!=null&&type!=EnumBatiment_TypeBatiment.NA)||(structure!=null&&structure!=EnumBatiment_TypeStructure.NA)))
-                ||(!acv&&(!zero(e)&&!eq(e,"a renseigner !!")||type==null||type==EnumBatiment_TypeBatiment.NA||structure==null||structure==EnumBatiment_TypeStructure.NA))){
+            // Sans structure, le classeur applique le facteur « Réhabilitation » à un bâtiment réhabilité :
+            // structure « NA » dans la plateforme, qui retient alors ce même facteur.
+            boolean rehabSansStructure=acv!=null&&!acv&&structure==null&&v.get("J"+r)==null&&renovation!=null;
+            if(!format||!nom(nom)||(construction==null&&(dc!=null||renovation==null))
+                ||(dr!=null&&(renovation==null||construction!=null&&renovation.compareTo(construction)<0))||!positive(surface)||acv==null
+                ||(acv&&!num(e))
+                ||(!acv&&(type==null||type==EnumBatiment_TypeBatiment.NA
+                    ||!rehabSansStructure&&(structure==null||structure==EnumBatiment_TypeStructure.NA)))){
                 warn(b,source,"identité, date, surface ou données ACV/structure incomplètes");continue;
             }
+            if(construction==null)
+                b.avertissements().add(source+" : date de construction absente ; bâtiment amorti à partir de sa dernière grosse rénovation ("+renovation.substring(0,4)+").");
+            if(rehabSansStructure)
+                b.avertissements().add(source+" : structure non renseignée ; facteur « Réhabilitation » appliqué, comme dans le classeur.");
+            if(!acv&&!zero(e)&&!eq(e,"a renseigner !!"))
+                b.avertissements().add(source+" : émissions réelles ("+FormatHistorique.nombre(e)+" tCO₂e) saisies sans ACV ; le classeur ne les compte pas, elles ne sont pas reprises.");
             dateApprox(b,"BATIMENTS!B"+r,dc);dateApprox(b,"BATIMENTS!C"+r,dr);
             if(repetitions.getOrDefault(LecteurBilan.cle((String)nom),0)>1){
                 String distinct=distincts.get(r);
@@ -161,7 +177,9 @@ final class ImportPatrimoine {
                     nom=distinct;
                 }
             }
-            add(out,"BATIMENTS",source,nom+" · "+FormatHistorique.nombre(surface)+" m²",nom,construction,renovation,acv,acv?f(e):0f,acv?null:type.getCode(),f(surface),acv?null:structure.getCode());
+            Integer codeType=type==null||type==EnumBatiment_TypeBatiment.NA?(acv?null:type.getCode()):type.getCode();
+            Integer codeStructure=structure==null?(rehabSansStructure?EnumBatiment_TypeStructure.NA.getCode():null):structure.getCode();
+            add(out,"BATIMENTS",source,nom+" · "+FormatHistorique.nombre(surface)+" m²",nom,construction,renovation,acv,acv?f(e):0f,codeType,f(surface),codeStructure);
         }
     }
 
@@ -202,7 +220,7 @@ final class ImportPatrimoine {
             }
             Object annuel=v.get("G"+r);
             boolean compte=annuel instanceof BigDecimal g&&g.signum()>0&&(Boolean.TRUE.equals(connu)||facteurMobilierVerifie(v,r));
-            if(date==null&&v.get("DATE"+r)==null&&compte){
+            if(date==null&&v.get("DATE"+r)==null&&compte&&b.annee()>=1800){
                 // Le modèle normalisé n'a pas de colonne « date d'achat » : un bien dont le classeur compte
                 // l'amortissement dans le bilan est, par construction, en cours d'amortissement cette année-là.
                 date=b.annee()+"-01-01";
