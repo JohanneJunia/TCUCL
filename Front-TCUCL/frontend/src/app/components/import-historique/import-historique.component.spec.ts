@@ -248,13 +248,47 @@ describe('ImportHistoriqueComponent — suppression', () => {
     component.fichier = new File(['test'], 'test.xlsx');
     component.analyser();
     http.expectOne(url+'/apercu').flush({
-      bilan:{annee:2024, erreurs:['Ancien modèle (version 1.2) — onglet DECHETS : structure non reconnue (A11) ; onglet non converti.'], avertissements:[], secteurs:{}},
+      bilan:{annee:2024, erreurs:['Feuille manquante : DECHETS'], avertissements:[], secteurs:{}},
       empreinte:'abc', etablissement:'Test', champs:[], lignes:[]
     });
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const bloc = el.querySelector('.blocages');
-    expect(bloc?.textContent).toContain('onglet DECHETS : structure non reconnue');
+    expect(bloc?.textContent).toContain('Feuille manquante : DECHETS');
     expect((el.querySelector('.confirm-row button') as HTMLButtonElement).disabled).toBeTrue();
+  });
+  it('fait vérifier la lecture d’un classeur recalé et renvoie les correspondances choisies', () => {
+    const bilan = {annee:2024, erreurs:[], avertissements:[], secteurs:{}, correspondancesAVerifier:true,
+      correspondances:[{onglet:'ENERGIE', source:'ENERGIE', statut:'REALIGNE', lignesDeplacees:9, colonnesDeplacees:0, aVerifier:true,
+        ecarts:[{type:'NON_REPRIS', attendu:null, trouve:'Électricité hors chauffage', adresse:'ENERGIE!D14', valeurs:'1200'},
+                {type:'ABSENT', attendu:'Consommation Electricité spécifique', trouve:null, adresse:'A12'}]}]};
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({bilan, empreinte:'e1', etablissement:'Test', champs:[], lignes:[]});
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.lecture')?.textContent).toContain('Électricité hors chauffage');
+    const bouton = () => el.querySelector('.confirm-row button') as HTMLButtonElement;
+    expect(bouton().disabled).toBeTrue();
+
+    const o = component.ongletsLecture[0];
+    component.associer(o, o.ecarts[0], 'A12');
+    component.relancerAvecCorrespondances();
+    const relance = http.expectOne(url+'/apercu');
+    expect(JSON.parse((relance.request.body as FormData).get('correspondances') as string))
+      .toEqual([{onglet:'ENERGIE', adresse:'A12', libelle:'Électricité hors chauffage'}]);
+    relance.flush({bilan:{...bilan, correspondances:[{...bilan.correspondances[0], ecarts:[]}]}, empreinte:'e2', etablissement:'Test', champs:[], lignes:[]});
+    fixture.detectChanges();
+    component.lectureVerifiee = true;
+    fixture.detectChanges();
+    expect(bouton().disabled).toBeFalse();
+    component.confirmer();
+    const confirmation = http.expectOne(url+'/confirmer');
+    const corps = confirmation.request.body as FormData;
+    expect(corps.get('correspondancesVerifiees')).toBe('true');
+    expect(corps.get('empreinte')).toBe('e2');
+    expect(corps.get('correspondances')).toContain('Électricité hors chauffage');
+    confirmation.flush({annee:2024});
+    http.match(() => true).forEach(r => r.flush({rapport:{activationPossible:true}}));
   });
 });

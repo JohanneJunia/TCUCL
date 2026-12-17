@@ -99,6 +99,14 @@ tfoot td, tfoot th { border-bottom: 0; }
 .cells td { overflow-wrap: anywhere; }
 .report-button { display: flex; gap: 9px; align-items: center; }
 .count { padding: 3px 9px; background: #ffe9ce; color: #864b10; }
+.lecture { margin-top: 20px; padding: 14px 16px; border-radius: 8px; border: 1px solid #e3c98f; background: #fff8e8; }
+.lecture h3 { margin: 0 0 6px; }
+.lecture-onglet { margin-top: 12px; }
+.lecture-onglet header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.lecture-onglet ul { margin: 6px 0 0; padding-left: 20px; }
+.lecture-onglet li + li { margin-top: 4px; }
+.lecture-onglet select { margin-left: 6px; max-width: 100%; }
+.lecture-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 14px; }
 .blocages { margin-top: 20px; padding: 12px 14px; border-radius: 8px; background: #fde7e7; color: #962b2b; }
 .blocages ul { margin: 8px 0 0; padding-left: 20px; }
 .blocages li + li { margin-top: 4px; }

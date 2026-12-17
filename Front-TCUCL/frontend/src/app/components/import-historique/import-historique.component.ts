@@ -10,11 +10,15 @@ import { AuthService } from '../../services/auth.service';
 registerLocaleData(localeFr);
 
 interface Cellule { adresse: string; valeur: number | boolean | string; formule: boolean }
+interface EcartLecture { type: 'ONGLET' | 'APPROCHE' | 'ABSENT' | 'NON_REPRIS'; attendu: string | null; trouve: string | null; adresse: string | null; valeurs?: string | null }
+interface RapportOnglet { onglet: string; source: string | null; statut: 'CONFORME' | 'REALIGNE' | 'ABSENT'; lignesDeplacees: number; colonnesDeplacees: number; ecarts: EcartLecture[]; aVerifier: boolean }
+interface CorrespondanceLibelle { onglet: string; adresse: string; libelle: string }
 interface Bilan {
   annee: number; salaries: number; etudiants: number; nomSource: string; total: number;
   details?: { valeurs: Record<string, number> };
   secteurs: Record<string, number>; avertissements: string[]; erreurs: string[];
   postes: { nom: string; cellules: Cellule[] }[];
+  correspondances?: RapportOnglet[]; correspondancesAVerifier?: boolean;
 }
 interface Champ { cle: string; source: string; unite: string; actuelle: number | null; proposee: number; conflit: boolean }
 interface EtatChamp {
@@ -415,20 +419,46 @@ export class ImportHistoriqueComponent implements OnInit {
     this.http.get<number[]>(this.url,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
       .subscribe({next: a => this.annees=a, error: e=>this.erreur(e)});
   }
-  reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; }
-  choisir(input: HTMLInputElement) { this.reinitialiser(); this.fichier=input.files?.[0]; }
+  reinitialiser() { this.prioriteClasseur=true; this.reprisesZero=[]; this.remplacements.clear(); this.apercu=undefined; this.bilan=undefined; this.poste=''; this.message=''; this.lectureVerifiee=false; }
+  choisir(input: HTMLInputElement) { this.reinitialiser(); this.correspondances.clear(); this.fichier=input.files?.[0]; }
+
+  /** Lecture du classeur recalé sur le modèle : correspondances proposées par l'utilisateur, clé « onglet|libellé lu ». */
+  correspondances = new Map<string, CorrespondanceLibelle>();
+  lectureVerifiee = false;
+  get ongletsLecture(): RapportOnglet[] {
+    return (this.apercu?.bilan.correspondances ?? []).filter(o => o.statut !== 'CONFORME' || o.ecarts.some(e => e.type !== 'ABSENT'));
+  }
+  ecartsLecture(o: RapportOnglet, type: EcartLecture['type']): EcartLecture[] { return o.ecarts.filter(e => e.type === type); }
+  libelleOnglet(o: RapportOnglet): string {
+    return o.statut === 'ABSENT' ? 'Absent du classeur' : o.statut === 'CONFORME' ? 'Conforme'
+      : 'Recalé (' + o.lignesDeplacees + ' ligne(s), ' + o.colonnesDeplacees + ' colonne(s) déplacées)';
+  }
+  cleCorrespondance(o: RapportOnglet, e: EcartLecture): string { return o.onglet + '|' + (e.trouve ?? ''); }
+  cibleCorrespondance(o: RapportOnglet, e: EcartLecture): string { return this.correspondances.get(this.cleCorrespondance(o, e))?.adresse ?? ''; }
+  associer(o: RapportOnglet, e: EcartLecture, adresse: string) {
+    const cle = this.cleCorrespondance(o, e);
+    if (!adresse || !e.trouve) this.correspondances.delete(cle);
+    else this.correspondances.set(cle, { onglet: o.onglet, adresse, libelle: e.trouve });
+  }
+  private ajouterCorrespondances(body: FormData) {
+    if (this.correspondances.size) body.append('correspondances', JSON.stringify([...this.correspondances.values()]));
+  }
+  relancerAvecCorrespondances() { this.analyser(true); }
   private erreur(e: HttpErrorResponse) {
     this.message=typeof e.error==='string' ? e.error : 'La demande a échoué (HTTP '+e.status+').';
   }
-  analyser() {
+  analyser(garderCorrespondances = false) {
     if(!this.fichier) return;
+    if (!garderCorrespondances) this.correspondances.clear();
     this.reinitialiser(); this.occupe=true;
     const body=new FormData(); body.append('file',this.fichier);
+    this.ajouterCorrespondances(body);
     this.http.post<Apercu>(this.url+'/apercu',body,{headers:this.headers}).pipe(finalize(()=>this.occupe=false))
       .subscribe({next:a=>{ this.preparerImport(a); },error:e=>this.erreur(e)});
   }
   confirmer(dialogue?: HTMLDialogElement) {
     if(!this.apercu || !this.fichier || this.apercu.existe || this.apercu.bilan.erreurs.length) return;
+    if(this.apercu.bilan.correspondancesAVerifier && !this.lectureVerifiee) return;
     const ecart = this.ecartScopesImport;
     const entiteImport = this.entiteId;
     const ouvrir = !!this.apercu.propositionScopes?.eligible || (ecart != null && Math.abs(ecart) > 0.01);
@@ -437,6 +467,8 @@ export class ImportHistoriqueComponent implements OnInit {
     if (this.prioriteClasseur && this.nombreFacteursClasseur)
       body.append('prioriteClasseur','true');
     for (const cle of this.remplacements) body.append("remplacer",cle);
+    this.ajouterCorrespondances(body);
+    if (this.lectureVerifiee) body.append('correspondancesVerifiees','true');
     this.occupe=true;
     this.http.post<{annee:number}>(this.url+'/confirmer',body,{headers:this.headers})
       .pipe(finalize(()=>{ this.occupe=false; if (ouvrir && nouvelAn != null && dialogue && this.entiteId === entiteImport) this.ouvrirReconciliation(nouvelAn,dialogue); })).subscribe({

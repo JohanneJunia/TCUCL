@@ -107,12 +107,45 @@
           <p>{{remplacements.size}} remplacement(s) sélectionné(s). Vérifiez les autres conflits dans le rapport de lecture.
             Après confirmation, la plateforme compare les résultats et conserve le classeur comme source active.</p>
         </section>
+        <section class="lecture" *ngIf="apercu && ongletsLecture.length" aria-labelledby="titre-lecture">
+          <h3 id="titre-lecture">Lecture du classeur à vérifier</h3>
+          <p>Ce classeur ne suit pas exactement le modèle actuel. Ses onglets ont été recalés d’après leurs libellés ;
+            vérifiez les points ci-dessous avant de confirmer. Une correspondance que vous choisissez est réutilisée
+            pour les prochains classeurs de l’établissement.</p>
+          <article class="lecture-onglet" *ngFor="let o of ongletsLecture">
+            <header><strong>{{o.onglet}}</strong>
+              <span class="tag" [class.warning]="o.statut !== 'CONFORME'">{{libelleOnglet(o)}}</span>
+              <span *ngIf="o.source && o.source !== o.onglet"> · lu dans l’onglet « {{o.source}} »</span></header>
+            <ul>
+              <li *ngFor="let e of ecartsLecture(o,'APPROCHE')">Libellé approché : « {{e.trouve}} » ({{e.adresse}})
+                lu comme « {{e.attendu}} ».</li>
+              <li *ngFor="let e of ecartsLecture(o,'NON_REPRIS')" class="non-repris">
+                Non repris : « {{e.trouve}} »<span *ngIf="e.valeurs"> ({{e.valeurs}})</span> — {{e.adresse}}
+                <label *ngIf="e.trouve && ecartsLecture(o,'ABSENT').length">Correspond à
+                  <select [ngModel]="cibleCorrespondance(o,e)" (ngModelChange)="associer(o,e,$event)"
+                    [attr.aria-label]="'Ligne du modèle pour ' + e.trouve">
+                    <option value="">aucune ligne du modèle</option>
+                    <option *ngFor="let a of ecartsLecture(o,'ABSENT')" [value]="a.adresse">{{a.attendu}} ({{a.adresse}})</option>
+                  </select></label>
+              </li>
+            </ul>
+            <details *ngIf="ecartsLecture(o,'ABSENT').length"><summary>{{ecartsLecture(o,'ABSENT').length}} ligne(s) du modèle sans équivalent dans le classeur</summary>
+              <ul><li *ngFor="let a of ecartsLecture(o,'ABSENT')">{{a.attendu}} ({{a.adresse}})</li></ul>
+            </details>
+          </article>
+          <div class="lecture-actions">
+            <button type="button" (click)="relancerAvecCorrespondances()" [disabled]="occupe || !correspondances.size">
+              Relancer l’analyse avec {{correspondances.size}} correspondance(s)</button>
+            <label class="choice" *ngIf="b.correspondancesAVerifier"><input type="checkbox" [(ngModel)]="lectureVerifiee">
+              J’ai vérifié la lecture du classeur</label>
+          </div>
+        </section>
         <div class="blocages" *ngIf="apercu && b.erreurs.length>0" role="alert" aria-live="polite">
           <strong>Import impossible : {{b.erreurs.length}} erreur(s) bloquante(s) à corriger dans le classeur.</strong>
           <ul><li *ngFor="let erreur of b.erreurs">{{erreur}}</li></ul>
         </div>
         <div class="confirm-row" *ngIf="apercu">
-          <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0"
+          <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0 || (b.correspondancesAVerifier && !lectureVerifiee)"
             (click)="confirmer(dialogueScopes)">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>
         </div>
 
