@@ -107,6 +107,10 @@
           <p>{{remplacements.size}} remplacement(s) sélectionné(s). Vérifiez les autres conflits dans le rapport de lecture.
             Après confirmation, la plateforme compare les résultats et conserve le classeur comme source active.</p>
         </section>
+        <div class="blocages" *ngIf="apercu && b.erreurs.length>0" role="alert" aria-live="polite">
+          <strong>Import impossible : {{b.erreurs.length}} erreur(s) bloquante(s) à corriger dans le classeur.</strong>
+          <ul><li *ngFor="let erreur of b.erreurs">{{erreur}}</li></ul>
+        </div>
         <div class="confirm-row" *ngIf="apercu">
           <button class="primary" type="button" [disabled]="apercu.existe || b.erreurs.length>0"
             (click)="confirmer(dialogueScopes)">Confirmer l’import pour {{apercu.etablissement}} en {{b.annee}}</button>

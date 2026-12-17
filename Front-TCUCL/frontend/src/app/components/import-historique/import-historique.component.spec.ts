@@ -244,4 +244,17 @@ describe('ImportHistoriqueComponent — suppression', () => {
     });
     expect([...component.remplacements].sort()).toEqual(['DECHETS:om:Q', 'DECHETS:om:T', 'ENERGIE:reseau_ville:Q']);
   });
+  it('affiche les erreurs bloquantes à côté du bouton de confirmation désactivé', () => {
+    component.fichier = new File(['test'], 'test.xlsx');
+    component.analyser();
+    http.expectOne(url+'/apercu').flush({
+      bilan:{annee:2024, erreurs:['Ancien modèle (version 1.2) — onglet DECHETS : structure non reconnue (A11) ; onglet non converti.'], avertissements:[], secteurs:{}},
+      empreinte:'abc', etablissement:'Test', champs:[], lignes:[]
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const bloc = el.querySelector('.blocages');
+    expect(bloc?.textContent).toContain('onglet DECHETS : structure non reconnue');
+    expect((el.querySelector('.confirm-row button') as HTMLButtonElement).disabled).toBeTrue();
+  });
 });
